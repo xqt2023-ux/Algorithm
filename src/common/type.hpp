@@ -11,96 +11,115 @@
 #include <list>
 #include <string>
 #include <vector>
-#include <map>
+#include <unordered_map>
 #include "opencv2/opencv.hpp"
+
 namespace Algorithm {
-struct RectInfo {
-        cv::Rect rect;
-        float score;
-        int label;
-    };
-const float EPS = 0.000001f;
 
-template <class Dtype>
-class Point {
- public:
-  Point() = default;
-  Point(Dtype x_t, Dtype y_t, float score_t = -1)
-      : x(x_t), y(y_t), score(score_t) {}
-  Point(const Point<int> &p) : x(p.x), y(p.y), score(p.score) {}
-  Point(const Point<float> &p) : x(p.x), y(p.y), score(p.score) {}
-  Dtype x = 0, y = 0;
-  float score = -1;
+struct Attr{
+    int type=-1;
+    float socre=0;
 };
 
-template <class Dtype>
-class Rect {
- public:
-  Rect() = default;
-  Rect(Dtype x_t, Dtype y_t, Dtype w_t, Dtype h_t)
-      : x(x_t), y(y_t), w(w_t), h(h_t) {}
-  Rect(const Rect<int> &rect) : x(rect.x), y(rect.y), w(rect.w), h(rect.h) {}
-  Rect(const Rect<float> &rect) : x(rect.x), y(rect.y), w(rect.w), h(rect.h) {}
-  Dtype x = 0, y = 0, w = 0, h = 0;
-};
-
-class Point2D{
-    public:
-    Point2D(float x_t, float y_t)
-            : x(x_t), y(y_t) {};
-    Point2D(const Point2D &p) : x(p.x), y(p.y) {};
-    float x=0,y=0;
-};
-class Object{
+class Plate{
 public:
-    Object(std::vector<Point2D> p,std::map<std::string,float> a,std::vector<std::string> c)
-    :position(std::move(p)),attribute(std::move(a)),content(std::move(c)){};
-    std::vector<Point2D> position;
+    std::vector<cv::Point2f> pos;
+    std::string content;
+    std::vector<float> scores;
+    std::unordered_map<std::string,std::vector<std::string>> attr;
+    std::unordered_map<std::string,std::vector<float>> attr_scores;
+    int label;
+    Plate()= default;
+
+    void setPos(std::vector<cv::Point2f> position){
+        for(auto p:position){
+            pos.push_back(p);
+        }
+    }
+
+    void setContent(const std::string &s){
+        content=s;
+    }
+
+};
+
+class Quad{
+public:
+    cv::Point2f p[4];
+};
+
+class Boxes{
+public:
+    float x1,x2,y1,y2;
     float score;
     int label;
-    std::map<std::string,float> attribute;
-    std::vector<std::string> content;
+
+    float BorderOverlap(float a1,float a2, float b1,float b2){
+        auto left = a1 > b1 ? a1 : b1, right = a2 < b2 ? a2 : b2;
+        return right - left;
+    } 
+
+    float Intersection(Boxes &a,Boxes &b){
+        auto width = BorderOverlap(a.x1, a.x2, b.x1, b.x2);
+        auto height = BorderOverlap(a.y1, a.y2, b.y1, b.y2);
+        if (width < 0 || height < 0) return 0;
+            return width * height;
+    }
+
+    float area(){
+        return (x2-x1)*(y2-y1);
+    }
+
+    float IOU(Boxes &a,Boxes &b){
+        return a.area()+b.area()-Intersection(a,b);
+    }
+    static std::vector<Boxes> NMS(std::vector<Boxes> & box,float threshold)
+    {
+        return box;
+    }
 };
 
-template <class Dtype>
-class Size {
- public:
-  Size() = default;
-  Size(Dtype w_t, Dtype h_t) : w(w_t), h(h_t) {}
-  Size(const Size<int> &size) : w(size.w), h(size.h) {}
-  Size(const Size<float> &size) : w(size.w), h(size.h) {}
-  Dtype w = 0, h = 0;
+class Object{
+public:
+    std::vector<cv::Point2f> pos;
+    int label;
+    float score;
+    std::unordered_map<std::string,std::vector<std::string>> attr;
+    std::unordered_map<std::string,std::vector<float>> attr_score;
+    std::vector<Plate> plate;
+    std::vector<cv::Point2f> keypoints;
+    Object(Boxes &box){
+        label=box.label;
+        score=box.score;
+        pos.clear();
+        pos.push_back(cv::Point2f(box.x1,box.y1));
+        pos.push_back(cv::Point2f(box.x2,box.y1));
+        pos.push_back(cv::Point2f(box.x2,box.y2));
+        pos.push_back(cv::Point2f(box.x1,box.y1));
+    }
+
+    Object(Quad &quad){
+        pos.clear();
+        for(int i=0;i<4;i++){
+            pos.push_back(quad.p[i]);
+        }
+    }
+
+    cv::Rect getBox(){
+        return cv::Rect(pos[0].x,pos[0].y,pos[2].x-pos[2].x,pos[2].y-pos[2].y);
+    }
 };
 
-using PointI = Point<int>;
-using PointF = Point<float>;
-using RectI = Rect<int>;
-using RectF = Rect<float>;
-using SizeI = Size<int>;
-using SizeF = Size<float>;
+class RectF{
 
-using VecPointI = std::vector<PointI>;
-using VecPointF = std::vector<PointF>;
-using VecRectI = std::vector<RectI>;
-using VecRectF = std::vector<RectF>;
-using VecSizeI = std::vector<SizeI>;
-using VecSizeF = std::vector<SizeF>;
+public:
+    float x,y,w,h;
+    RectF(float x_,float y_,float w_,float h_):x(x_),y(y_),w(w_),h(h_){}
+    RectF(const cv::Rect &rect){
+        x=rect.x,y=rect.y,w=rect.width,h=rect.height;
+    }
+};
 
-using VecChar = std::vector<char>;
-using VecUChar = std::vector<unsigned char>;
-using VecBool = std::vector<bool>;
-using VecInt = std::vector<int>;
-using VecFloat = std::vector<float>;
-using VecDouble = std::vector<double>;
-using VecString = std::vector<std::string>;
-using ListChar = std::list<char>;
-using ListUChar = std::list<unsigned char>;
-using ListBool = std::list<bool>;
-using ListInt = std::list<int>;
-using ListFloat = std::list<float>;
-using ListDouble = std::list<double>;
-using ListString = std::list<std::string>;
-
-}  // namespace TAD
+}  // namespace Algorithm
 
 #endif  // SCOPE_COMMON_TYPE_HPP

@@ -32,15 +32,15 @@ void CRNNImpl::Setup(const tron::MetaNetParam &meta_net_param, int gpu_id) {
   keys_ = net_.get_repeated_argument<std::string>("keys");
 }
 
-void CRNNImpl::Predict(const std::vector<cv::Mat> &im_mats, VecString *contents,
-                   std::vector<std::vector<float>> *scores) {
-  contents->clear(), scores->clear();
+void CRNNImpl::Predict(const std::vector<cv::Mat> &im_mats, std::vector<std::string> &contents,
+                   std::vector<std::vector<float>> &scores) {
+  contents.clear(), scores.clear();
 
   if (im_mats.empty()) return;
 
   int num_boxes = static_cast<int>(im_mats.size());
 
-  VecInt batch_sizes;
+  std::vector<int> batch_sizes;
   int num_batch = num_boxes / MAX_BATCH_SIZE;
   for (int n = 0; n < num_batch; ++n) {
     batch_sizes.push_back(MAX_BATCH_SIZE);
@@ -70,10 +70,10 @@ void CRNNImpl::Predict(const std::vector<cv::Mat> &im_mats, VecString *contents,
   }
 }
 
-void CRNNImpl::Process(const VecFloat &in_data, const VecInt &in_shape,
-                   VecString *contents, std::vector<VecFloat> *scores) {
+void CRNNImpl::Process(const std::vector<float> &in_data, const std::vector<int> &in_shape,
+                   std::vector<std::string> &contents, std::vector<std::vector<float>> &scores) {
   std::map<std::string, float *> data_map;
-  std::map<std::string, VecInt> shape_map;
+  std::map<std::string, std::vector<int>> shape_map;
   data_map[in_str_] = const_cast<float *>(in_data.data());
   shape_map[in_str_] = in_shape;
 
@@ -85,8 +85,8 @@ void CRNNImpl::Process(const VecFloat &in_data, const VecInt &in_shape,
   int batch = out_shape[0], out_c = out_shape[1], num_classes = out_shape[2];
 
   for (int b = 0; b < batch; ++b) {
-    VecInt seq(out_c);
-    VecFloat seq_score(out_c);
+    std::vector<int> seq(out_c);
+    std::vector<float> seq_score(out_c);
     for (int c = 0; c < out_c; ++c, out_data += num_classes) {
       const float *max_score =
           std::max_element(out_data, out_data + num_classes);
@@ -95,7 +95,7 @@ void CRNNImpl::Process(const VecFloat &in_data, const VecInt &in_shape,
     }
 
     std::string characters;
-    VecFloat seq_scores;
+    std::vector<float> seq_scores;
     for (int c = 0; c < out_c; ++c) {
       if (seq[c] != 0 && !(c > 0 and seq[c] == seq[c - 1])) {
         characters.append(keys_[seq[c] - 1]);
@@ -103,10 +103,36 @@ void CRNNImpl::Process(const VecFloat &in_data, const VecInt &in_shape,
       }
     }
 
-    contents->emplace_back(characters);
-    scores->push_back(seq_scores);
+    contents.emplace_back(characters);
+    scores.push_back(seq_scores);
   }
 }
+
+    void CRNNImpl::Predict(const cv::Mat &img,std::vector<cv::Rect> &rois, std::vector<std::string> &contents, std::vector<std::vector<float>> &scores) {
+        contents.clear(), scores.clear();
+        int batch=rois.size();
+
+        for (int b = 0; b < batch; ++b) {
+            cv::Mat im_gray;
+            cv::cvtColor(img, im_gray, cv::COLOR_BGR2GRAY);
+            cv::equalizeHist(im_gray, im_gray);
+            Helper::ConvertData(im_gray, in_data_.data() + b * in_num_,
+                                RectF(0, 0, im_gray.cols, im_gray.rows), in_c_, in_h_,
+                                in_w_);
+        }
+
+        Process(in_data_, in_shape_, contents, scores);
+    }
+
+    void CRNNImpl::Predict(const cv::Mat &img, std::string &content, std::vector<float> &score) {
+        std::vector<cv::Mat> im_mats;
+        std::vector<std::string> contents;
+        std::vector<std::vector<float>> scores;
+        im_mats.push_back(img);
+        Predict(im_mats,contents,scores);
+        content=contents[0];
+        score=scores[0];
+    }
 
 }  // namespace OCR
 

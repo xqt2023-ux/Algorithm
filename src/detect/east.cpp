@@ -194,38 +194,22 @@ void EAST::Setup(const tron::MetaNetParam &meta_net_param, int gpu_id) {
 }
 
 
-void EAST::PredictSingle(const cv::Mat &im_mat, std::vector<Object> &Gpoints) {
+void EAST::Predict(const cv::Mat &im_mat, std::vector<Object> &pos) {
 
     in_data_.resize( in_num_);
     RectF rois(0,0,im_mat.size().width-1,im_mat.size().height-1);
-
     Helper::ConvertData(im_mat, in_data_.data(),
             rois, in_c_, in_h_,
                         in_w_, 0);
-    VecBoxF boxes;
-    boxes.push_back(Box<float>(0,0,im_mat.size().width-1,im_mat.size().height-1));
-    Process(in_data_, in_shape_, 0, &boxes);
-    for(auto box:boxes){
-        std::vector<Point2D> position;
-        for(int i=0;i<box.plates[0].points.size();i++)
-        {
-            position.emplace_back(box.plates[0].points[i].x,box.plates[0].points[i].y);
-        }
-        std::map<std::string,float> attribute;
-        std::vector<std::string> content;
-        Object temp(position,attribute,content);
-        temp.score=boxes[0].plates[0].points[0].score;
-        temp.label=boxes[0].plates[0].label;
-        Gpoints.emplace_back(temp);
-    }
-
+    std::vector<std::vector<Quad>> quads;
+    Process(in_data_, in_shape_, 0, quads);
+    pos.push_back(Object(quads[0][0]));
 }
 
 
-void EAST::Process(const VecFloat &in_data, const VecInt &in_shape, int offset,
-                   VecBoxF *boxes) {
+void EAST::Process(const std::vector<float> &in_data, const std::vector<int> &in_shape, int offset,std::vector<std::vector<Quad>> &quad) {
   std::map<std::string, float *> data_map;
-  std::map<std::string, VecInt> shape_map;
+  std::map<std::string, std::vector<int>> shape_map;
   data_map[in_str_] = const_cast<float *>(in_data.data());
   shape_map[in_str_] = in_shape;
 
@@ -235,65 +219,37 @@ void EAST::Process(const VecFloat &in_data, const VecInt &in_shape, int offset,
   const auto &out_shape = net_.GetBlobShapeByName<float>(out_str_);
   int out_offset = out_shape[1] * out_shape[2] * out_shape[3];
   for (int b = 0; b < in_shape[0]; ++b) {
-    VecFloat buffer;
+    std::vector<float> buffer;
+    quad.push_back({});
     postProcessingEAST(out_data + b * out_offset, buffer, out_shape[1],
                        out_shape[2]);
-    auto &box = boxes->at(offset + b);
-    box.plates.clear();
-    float box_h = box.ymax - box.ymin + 1, box_w = box.xmax - box.xmin + 1;
     for (int n = 0; n < buffer.size() / 9; ++n) {
-      VecPointF points;
+      quad.back().push_back({});
       const float *buffer_data = buffer.data() + n * 9;
       for (int k = 0; k < 4; ++k, buffer_data += 2) {
-        float x = buffer_data[0] * box_w / in_w_ + box.xmin;
-        float y = buffer_data[1] * box_h / in_h_ + box.ymin;
-        points.emplace_back(x, y, buffer_data[8]);
+        float x = buffer_data[0] ;
+        float y = buffer_data[1] ;
+        quad.back().back().p[k]=cv::Point2f(x,y);
       }
-      box.plates.emplace_back(points);
     }
   }
 }
 
+void EAST::Predict(const std::vector<cv::Mat> &im_mats, std::vector<std::vector<Object>> &pos) {
+    for(const auto & im:im_mats){
+        pos.push_back({});
+        Predict(im,pos.back());
+    }
+}
 
-        void EAST::Predict(const std::vector<cv::Mat> &im_mats, std::vector<std::vector<Object>> *Gpoints) {
-            for(const auto & im:im_mats){
-                Gpoints->push_back({});
-                PredictSingle(im,Gpoints->back());
+        void EAST::Predict(const cv::Mat &img, std::vector<cv::Rect> &rois, std::vector<std::vector<Object>> &pos) {
+            for(auto roi:rois){
+                auto im=img(roi);
+                pos.push_back({});
+                Predict(im,pos.back());
             }
         }
 
-//        void EAST::Predict(const cv::Mat &im_mat, VecBoxF *boxes) {
-//            if (boxes->empty()) return;
-//
-//            int num_boxes = static_cast<int>(boxes->size());
-//
-//            VecInt batch_sizes;
-//            int num_batch = num_boxes / MAX_BATCH_SIZE;
-//            for (int n = 0; n < num_batch; ++n) {
-//                batch_sizes.push_back(MAX_BATCH_SIZE);
-//            }
-//            int left = num_boxes % MAX_BATCH_SIZE;
-//            if (left != 0) {
-//                batch_sizes.push_back(left);
-//            }
-//
-//            int offset = 0;
-//            for (auto batch : batch_sizes) {
-//                in_shape_[0] = batch;
-//                in_data_.resize(batch * in_num_);
-//                for (int b = 0; b < batch; ++b) {
-//                    Helper::ConvertData(im_mat, in_data_.data() + b * in_num_,
-//                                        boxes->at(offset + b).RectFloat(), in_c_, in_h_,
-//                                        in_w_, 0);
-//                }
-//
-//                Process(in_data_, in_shape_, offset, boxes);
-//
-//                offset += batch;
-//            }
-//        }
-
-
     }  // namespace Detect
 
-}  // namespace TAD
+}  // namespace Algorithm

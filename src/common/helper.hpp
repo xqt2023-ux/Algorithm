@@ -1,7 +1,6 @@
 #ifndef SRC_COMMON_HELPER_HPP
 #define SRC_COMMON_HELPER_HPP
 
-#include "boxes.hpp"
 #include "type.hpp"
 
 #include <opencv2/opencv.hpp>
@@ -13,7 +12,6 @@
 #endif
 
 namespace Algorithm {
-
 namespace Helper {
 
 void ConvertData(const cv::Mat &im_mat, float *data, const RectF &roi,

@@ -16,9 +16,18 @@ namespace Algorithm {
             impl->Setup(meta_net_param,gpu_id);
         }
 
-        void CRNN::Predict(const std::vector<cv::Mat> &im_mats, std::vector<std::string> *contents,
-                           std::vector<std::vector<float >> *scores) {
+        void CRNN::Predict(const std::vector<cv::Mat> &im_mats, std::vector<std::string> &contents,
+                           std::vector<std::vector<float >> &scores) {
             impl->Predict(im_mats,contents,scores);
+        }
+
+        void CRNN::Predict(const cv::Mat &img, std::string &contents, std::vector<float> &scores) {
+            impl->Predict(img,contents,scores);
+        }
+
+        void CRNN::Predict(const cv::Mat &img, std::vector<cv::Rect> &rois, std::vector<std::string> &contents,
+                           std::vector<std::vector<float>> &scores) {
+            impl->Predict(img,rois,contents,scores);
         }
 
     }
