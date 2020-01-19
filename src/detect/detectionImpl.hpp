@@ -12,10 +12,13 @@ namespace Algorithm {
 
 class DetectionImpl {
  public:
-    DetectionImpl(const tron::MetaNetParam &meta_net_param, int gpu_id);
+  DetectionImpl(const tron::MetaNetParam &meta_net_param, int gpu_id);
 
-  void Detect(const std::vector<cv::Mat> &im_mat, std::vector<std::vector<Algorithm::Object>> *Gpoints);
+  void Predict(const std::vector<cv::Mat> &im_mat, std::vector<std::vector<Object>> &pos);
 
+  void Predict(const cv::Mat &img,std::vector<Object> &pos);
+  
+  void Predict(const cv::Mat &img,std::vector<cv::Rect> &rois,std::vector<std::vector<Object>> &pos);
 
   void SetConfidenceThreshold(float confidence_threshold);
 

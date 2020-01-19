@@ -95,6 +95,7 @@ void ConvertData(const cv::Mat &im_mat, float *data, const RectF &roi,
   }
 }
 
+
 const cv::Mat decode_image_buffer(const std::string &im_data) {
   std::vector<char> im_buffer(im_data.begin(), im_data.end());
   try {

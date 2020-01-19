@@ -6,22 +6,21 @@
 
 namespace Algorithm {
 
-namespace Plate {
+namespace Waimai {
 
 class WaiMaiPlate {
  public:
   void Setup(const tron::MetaNetParam &meta_net_param, int gpu_id);
 
-  void Predict(const cv::Mat &im_mat, VecBoxF *boxes);
+  void Predict(const cv::Mat &im_mat,std::vector<Object> &pos);
 
  private:
-  const cv::RotatedRect Points2RotatedRect(const VecPointF &points);
-
-  const cv::Rect SafeRect(const cv::Mat &src, const cv::RotatedRect &src_rect);
-
-  const cv::Mat AffineCorrect(const cv::Mat &im_mat, const VecPointF &points,
-                              int dst_h, int dst_w);
-  void AssignArray(Object &boxes,VecBoxF &res);
+//  const cv::RotatedRect Points2RotatedRect(const VecPointF &points);
+//
+//  const cv::Rect SafeRect(const cv::Mat &src, const cv::RotatedRect &src_rect);
+//
+//  const cv::Mat AffineCorrect(const cv::Mat &im_mat, const VecPointF &points,
+//                              int dst_h, int dst_w);
 
   Detect::EAST east_;
   OCR::CRNN crnn_;

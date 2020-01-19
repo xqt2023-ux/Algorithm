@@ -21,9 +21,13 @@ namespace Algorithm {
             CRNN();
 
             void Setup(const tron::MetaNetParam &meta_net_param, int gpu_id);
+  
+            void Predict(const cv::Mat &img,std::string &contents,std::vector<float> &scores);
 
-            void Predict(const std::vector<cv::Mat> &im_mats, std::vector<std::string> *contents,
-                         std::vector<std::vector<float >> *scores);
+            void Predict(const cv::Mat &img,std::vector<cv::Rect> &rois,std::vector<std::string> &contents,std::vector<std::vector<float>> &scores);
+
+            void Predict(const std::vector<cv::Mat> &img,std::vector<std::string> &contents,std::vector<std::vector<float>> &scores);
+
 
         private:
             CRNNImpl *impl;

@@ -6,7 +6,7 @@
 
 namespace Algorithm {
 
-namespace Plate {
+namespace Vehicle {
 
 void VehiclePlate::Setup(const tron::MetaNetParam &meta_net_param, int gpu_id) {
   tron::MetaNetParam east_param;
@@ -26,104 +26,46 @@ void VehiclePlate::Setup(const tron::MetaNetParam &meta_net_param, int gpu_id) {
   crnn_double_.Setup(crnn_double_param, gpu_id);
 }
 
-void VehiclePlate::Predict(const cv::Mat &im_mat, VecBoxF *boxes) {
-//  if (boxes->empty()) return;
-  std::vector<std::vector<Object>> boxs;
-  std::vector<cv::Mat> input;
-  input.push_back(im_mat);
-  east_.Predict(input, &boxs);
+inline bool catagery(const std::vector<float> &scores){
+    return true;
+}
 
-  std::vector<cv::Mat> plates;
-  for (const auto &box :boxs[0]) {
-    std::vector<cv::Point> _points;
-    for (const auto &point : box.position) {
-        _points.emplace_back(point.x,point.y);
+void VehiclePlate::Predict(const cv::Mat &im_mat, std::vector<Object> &boxs) {
+
+    east_.Predict(im_mat,boxs);
+
+    std::vector<std::string> contents;
+    std::vector<std::vector<float>> scores;
+    std::vector<std::vector<float>> cls;
+    std::vector<cv::Rect> rois;
+    rois.push_back(boxs[0].getBox());
+    classify_.Predict(im_mat,rois,cls);
+
+    for(int i=0;i<rois.size();i++){
+        if(catagery(cls[i])){
+            crnn_single_.Predict(im_mat,rois,contents,scores);
+        }
+        else{
+            crnn_double_.Predict(im_mat,rois,contents,scores);
+        }
+        Object &box=boxs[i];
+        box.plate.push_back({});
+        box.plate.back().setPos(box.pos);
+        box.plate.back().setContent(contents[i]);
     }
-    const auto &rotated_rect=cv::minAreaRect(cv::Mat(_points));
-    const auto &rect = SafeRect(im_mat, rotated_rect);
-    plates.emplace_back(im_mat, rect);
-  }
-
-//  VecInt types;
-  std::vector<std::vector<float >> type;
-  classify_.Predict(plates, type);
-
-  std::vector<int> types;
-  for(auto t:type)
-  {
-      types.push_back(*std::max_element(t.begin(),t.end()));
-  }
-
-  std::vector<cv::Mat> single_plates, double_plates;
-  for (int n = 0; n < plates.size(); ++n) {
-    if (types[n] == 1) {
-      double_plates.push_back(std::move(plates[n]));
-    } else {
-      single_plates.push_back(std::move(plates[n]));
-    }
-  }
-
-  VecString single_contents, double_contents;
-  std::vector<VecFloat> single_scores, double_scores;
-  crnn_single_.Predict(single_plates, &single_contents, &single_scores);
-  crnn_double_.Predict(double_plates, &double_contents, &double_scores);
-
-  int s = 0, d = 0, k = 0;
-   for(int i=0;i<boxs[0].size();i++){
-      boxes->push_back({});
-      auto &last=boxes->back();
-      last.score=boxs[0][i].score;
-      last.plates.push_back({});
-      auto &plate=last.plates.back();
-      plate.label=types[k++];
-      plate.content=(plate.label == 1) ? double_contents[d] : single_contents[s];
-      const auto& t_scores = (plate.label == 1) ? double_scores[d++] : single_scores[s++];
-      plate.score=t_scores.empty()?0:*std::min_element(t_scores.begin(), t_scores.end());
-      if (plate.content.size() < 9 || plate.content.size() > 10) {
-          plate.content.clear();
-          plate.score = 0;
-      } else if ( (!t_scores.empty()) && t_scores[0] < first_character_min_score_  ) {
-          const size_t min_len = first_character_default_value_.size();
-          plate.content.replace(0, min_len, first_character_default_value_);
-      } else {
-          // nop
-      }
-       AssignArray(boxs[0][i],*boxes);
-  }
 
 }
 
-void VehiclePlate::AssignArray(Object &boxes,VecBoxF &res){
-    res[0].xmin=std::min(boxes.position[0].x,boxes.position[3].x);
-    res[0].xmax=std::max(boxes.position[1].x,boxes.position[2].x);
-    res[0].ymin=std::min(boxes.position[0].y,boxes.position[1].y);
-    res[0].ymax=std::max(boxes.position[2].y,boxes.position[3].y);
-    Point<float > p0,p1,p2,p3;
-    p0.x=boxes.position[0].x;
-    p1.x=boxes.position[1].x;
-    p2.x=boxes.position[2].x;
-    p3.x=boxes.position[3].x;
-    p0.y=boxes.position[0].y;
-    p1.y=boxes.position[1].y;
-    p2.y=boxes.position[2].y;
-    p3.y=boxes.position[3].y;
-    p0.score=boxes.score;
-    p1.score=boxes.score;
-    p2.score=boxes.score;
-    p3.score=boxes.score;
-    res[0].plates.back().points.push_back(p0);
-    res[0].plates.back().points.push_back(p1);
-    res[0].plates.back().points.push_back(p2);
-    res[0].plates.back().points.push_back(p3);
-}
-const cv::RotatedRect VehiclePlate::Points2RotatedRect(
-    const VecPointF &points) {
-  std::vector<cv::Point> _points;
-  for (auto &point : points) {
-    _points.emplace_back(point.x, point.y);
-  }
-  return cv::minAreaRect(cv::Mat(_points));
-}
+
+
+//const cv::RotatedRect VehiclePlate::Points2RotatedRect(
+//    const VecPointF &points) {
+//  std::vector<cv::Point> _points;
+//  for (auto &point : points) {
+//    _points.emplace_back(point.x, point.y);
+//  }
+//  return cv::minAreaRect(cv::Mat(_points));
+//}
 
 const cv::Rect VehiclePlate::SafeRect(const cv::Mat &src,
                                       const cv::RotatedRect &src_rect) {
@@ -210,28 +152,28 @@ inline const cv::Mat FindSimilarityTransform(
   return norm < norm_mirror ? trans : trans_mirror;
 }
 
-const cv::Mat VehiclePlate::AffineCorrect(const cv::Mat &im_mat,
-                                          const VecPointF &points, int dst_h,
-                                          int dst_w) {
-  CHECK_EQ(points.size(), 4);
-
-  std::vector<cv::Point2d> src_points;
-  for (const auto &point : points) {
-    src_points.emplace_back(point.x, point.y);
-  }
-
-  std::vector<cv::Point2d> dst_points{{0, 0},
-                                      {double(dst_w), 0},
-                                      {double(dst_w), double(dst_h)},
-                                      {0, double(dst_h)}};
-
-  const auto &transform = FindSimilarityTransform(src_points, dst_points);
-
-  cv::Mat aligned_plate;
-  cv::warpAffine(im_mat, aligned_plate, transform, cv::Size(dst_w, dst_h));
-
-  return aligned_plate;
-}
+//const cv::Mat VehiclePlate::AffineCorrect(const cv::Mat &im_mat,
+//                                          const VecPointF &points, int dst_h,
+//                                          int dst_w) {
+//  CHECK_EQ(points.size(), 4);
+//
+//  std::vector<cv::Point2d> src_points;
+//  for (const auto &point : points) {
+//    src_points.emplace_back(point.x, point.y);
+//  }
+//
+//  std::vector<cv::Point2d> dst_points{{0, 0},
+//                                      {double(dst_w), 0},
+//                                      {double(dst_w), double(dst_h)},
+//                                      {0, double(dst_h)}};
+//
+//  const auto &transform = FindSimilarityTransform(src_points, dst_points);
+//
+//  cv::Mat aligned_plate;
+//  cv::warpAffine(im_mat, aligned_plate, transform, cv::Size(dst_w, dst_h));
+//
+//  return aligned_plate;
+//}
 
 }  // namespace Plate
 

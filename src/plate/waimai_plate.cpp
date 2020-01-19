@@ -4,7 +4,7 @@
 
 namespace Algorithm {
 
-namespace Plate {
+namespace Waimai {
 
 void WaiMaiPlate::Setup(const tron::MetaNetParam &meta_net_param, int gpu_id) {
   tron::MetaNetParam east_param;
@@ -16,95 +16,54 @@ void WaiMaiPlate::Setup(const tron::MetaNetParam &meta_net_param, int gpu_id) {
   crnn_.Setup(crnn_single_param, gpu_id);
 }
 
-void WaiMaiPlate::Predict(const cv::Mat &im_mat, VecBoxF *boxes) {
-//  east_.Predict(im_mat, boxes);
-  std::vector<std::vector<Object>> boxs;
-  std::vector<cv::Mat> input;
-  input.push_back(im_mat);
-  east_.Predict(input,&boxs);
+void WaiMaiPlate::Predict(const cv::Mat &im_mat, std::vector<Object> &boxs) {
 
-  std::vector<cv::Mat> plates;
-  for (const auto &box :boxs[0]) {
-      std::vector<cv::Point> _points;
-      for (const auto &point : box.position) {
-          _points.emplace_back(point.x,point.y);
-      }
-      const auto &rotated_rect=cv::minAreaRect(cv::Mat(_points));
-      const auto &rect = SafeRect(im_mat, rotated_rect);
-      plates.emplace_back(im_mat, rect);
-  }
+  east_.Predict(im_mat,boxs);
 
-  VecString contents;
-  std::vector<VecFloat> scores;
-  crnn_.Predict(plates, &contents, &scores);
+  std::vector<std::string> contents;
+  std::vector<std::vector<float>> scores;
+  std::vector<cv::Rect> rois;
+  rois.push_back(boxs[0].getBox());
+  crnn_.Predict(im_mat, rois,contents, scores);
 
-  int s = 0;
+  //set plate
   for(int i=0;i<boxs.size();i++){
-      boxes->push_back({});
-      auto &last=boxes->back();
-      last.score=boxs[0][i].score;
-      last.plates.push_back({});
-      auto &plate=last.plates.back();
-      plate.content=contents[s];
-      plate.score=scores[s].empty()?0:\
-      *std::min_element(scores[s].begin(),scores[s].end());
-      s++;
-      AssignArray(boxs[0][i],*boxes);
+      Object &box=boxs[i];
+      box.plate.push_back({});
+      box.plate.back().setPos(box.pos);
+      box.plate.back().setContent(contents[i]);
   }
 }
 
 
-void WaiMaiPlate::AssignArray(Object &boxes,VecBoxF &res){
-    res[0].xmin=std::min(boxes.position[0].x,boxes.position[3].x);
-    res[0].xmax=std::max(boxes.position[1].x,boxes.position[2].x);
-    res[0].ymin=std::min(boxes.position[0].y,boxes.position[1].y);
-    res[0].ymax=std::max(boxes.position[2].y,boxes.position[3].y);
-    Point<float > p0,p1,p2,p3;
-    p0.x=boxes.position[0].x;
-    p1.x=boxes.position[1].x;
-    p2.x=boxes.position[2].x;
-    p3.x=boxes.position[3].x;
-    p0.y=boxes.position[0].y;
-    p1.y=boxes.position[1].y;
-    p2.y=boxes.position[2].y;
-    p3.y=boxes.position[3].y;
-    p0.score=boxes.score;
-    p1.score=boxes.score;
-    p2.score=boxes.score;
-    p3.score=boxes.score;
-    res[0].plates.back().points.push_back(p0);
-    res[0].plates.back().points.push_back(p1);
-    res[0].plates.back().points.push_back(p2);
-    res[0].plates.back().points.push_back(p3);
-}
-const cv::RotatedRect WaiMaiPlate::Points2RotatedRect(const VecPointF &points) {
-  std::vector<cv::Point> _points;
-  for (auto &point : points) {
-    _points.emplace_back(point.x, point.y);
-  }
-  return cv::minAreaRect(cv::Mat(_points));
-}
+//const cv::RotatedRect WaiMaiPlate::Points2RotatedRect(const VecPointF &points) {
+//  std::vector<cv::Point> _points;
+//  for (auto &point : points) {
+//    _points.emplace_back(point.x, point.y);
+//  }
+//  return cv::minAreaRect(cv::Mat(_points));
+//}
 
-const cv::Rect WaiMaiPlate::SafeRect(const cv::Mat &src,
-                                     const cv::RotatedRect &src_rect) {
-  const auto &bound_rect = src_rect.boundingRect();
-  float tl_x = bound_rect.x > 0 ? bound_rect.x : 0;
-  float tl_y = bound_rect.y > 0 ? bound_rect.y : 0;
-  float br_x = (bound_rect.x + bound_rect.width) < src.cols
-                   ? (bound_rect.x + bound_rect.width - 1)
-                   : (src.cols - 1);
-  float br_y = (bound_rect.y + bound_rect.height) < src.rows
-                   ? (bound_rect.y + bound_rect.height - 1)
-                   : (src.rows - 1);
-  float w = br_x - tl_x + 1;
-  float h = br_y - tl_y + 1;
-  cv::Rect dst_rect;
-  dst_rect.x = static_cast<int>(tl_x);
-  dst_rect.y = static_cast<int>(tl_y);
-  dst_rect.width = static_cast<int>(w);
-  dst_rect.height = static_cast<int>(h);
-  return dst_rect;
-}
+//const cv::Rect WaiMaiPlate::SafeRect(const cv::Mat &src,
+//                                     const cv::RotatedRect &src_rect) {
+//  const auto &bound_rect = src_rect.boundingRect();
+//  float tl_x = bound_rect.x > 0 ? bound_rect.x : 0;
+//  float tl_y = bound_rect.y > 0 ? bound_rect.y : 0;
+//  float br_x = (bound_rect.x + bound_rect.width) < src.cols
+//                   ? (bound_rect.x + bound_rect.width - 1)
+//                   : (src.cols - 1);
+//  float br_y = (bound_rect.y + bound_rect.height) < src.rows
+//                   ? (bound_rect.y + bound_rect.height - 1)
+//                   : (src.rows - 1);
+//  float w = br_x - tl_x + 1;
+//  float h = br_y - tl_y + 1;
+//  cv::Rect dst_rect;
+//  dst_rect.x = static_cast<int>(tl_x);
+//  dst_rect.y = static_cast<int>(tl_y);
+//  dst_rect.width = static_cast<int>(w);
+//  dst_rect.height = static_cast<int>(h);
+//  return dst_rect;
+//}
 
 inline const cv::Mat FindNonReflectiveTransform(
     const std::vector<cv::Point2d> &source_points,
@@ -170,28 +129,28 @@ inline const cv::Mat FindSimilarityTransform(
   return norm < norm_mirror ? trans : trans_mirror;
 }
 
-const cv::Mat WaiMaiPlate::AffineCorrect(const cv::Mat &im_mat,
-                                         const VecPointF &points, int dst_h,
-                                         int dst_w) {
-  CHECK_EQ(points.size(), 4);
-
-  std::vector<cv::Point2d> src_points;
-  for (const auto &point : points) {
-    src_points.emplace_back(point.x, point.y);
-  }
-
-  std::vector<cv::Point2d> dst_points{{0, 0},
-                                      {double(dst_w), 0},
-                                      {double(dst_w), double(dst_h)},
-                                      {0, double(dst_h)}};
-
-  const auto &transform = FindSimilarityTransform(src_points, dst_points);
-
-  cv::Mat aligned_plate;
-  cv::warpAffine(im_mat, aligned_plate, transform, cv::Size(dst_w, dst_h));
-
-  return aligned_plate;
-}
+//const cv::Mat WaiMaiPlate::AffineCorrect(const cv::Mat &im_mat,
+//                                         const VecPointF &points, int dst_h,
+//                                         int dst_w) {
+//  CHECK_EQ(points.size(), 4);
+//
+//  std::vector<cv::Point2d> src_points;
+//  for (const auto &point : points) {
+//    src_points.emplace_back(point.x, point.y);
+//  }
+//
+//  std::vector<cv::Point2d> dst_points{{0, 0},
+//                                      {double(dst_w), 0},
+//                                      {double(dst_w), double(dst_h)},
+//                                      {0, double(dst_h)}};
+//
+//  const auto &transform = FindSimilarityTransform(src_points, dst_points);
+//
+//  cv::Mat aligned_plate;
+//  cv::warpAffine(im_mat, aligned_plate, transform, cv::Size(dst_w, dst_h));
+//
+//  return aligned_plate;
+//}
 
 }  // namespace Plate
 

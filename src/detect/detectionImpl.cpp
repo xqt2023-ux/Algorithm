@@ -23,9 +23,9 @@ namespace Algorithm {
 }
 
 
-void DetectionImpl::Detect(const std::vector<cv::Mat> &im_mat, std::vector<std::vector<Algorithm::Object>> *Gpoints) {
+void DetectionImpl::Predict(const std::vector<cv::Mat> &im_mat, std::vector<std::vector<Algorithm::Object>> &pos) {
     auto *engine = reinterpret_cast<Algorithm::LocalMethod *>(engine_.get());
-    engine->Predict(im_mat,Gpoints);
+    engine->Predict(im_mat,pos);
 }
 
 void DetectionImpl::SetConfidenceThreshold(float confidence_threshold) {
@@ -36,6 +36,17 @@ void DetectionImpl::SetConfidenceThreshold(float confidence_threshold) {
   }
 }
 
+    void DetectionImpl::Predict(const cv::Mat &img, std::vector<Object> &pos) {
+        auto *engine = reinterpret_cast<Algorithm::LocalMethod *>(engine_.get());
+        engine->Predict(img,pos);
+    }
+
+    void DetectionImpl::Predict(const cv::Mat &img, std::vector<cv::Rect> &rois, std::vector<std::vector<Object>> &pos) {
+        auto *engine = reinterpret_cast<Algorithm::LocalMethod *>(engine_.get());
+
+        engine->Predict(img,rois,pos);
+
+    }
 
 
 }  // namespace Algorithm
