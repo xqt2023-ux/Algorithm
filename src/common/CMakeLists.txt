@@ -1,4 +1,4 @@
-file(GLOB_RECURSE tmp *.cpp *.hpp)
-set(analyzer_core_src ${analyzer_core_src} ${tmp})
+file(GLOB_RECURSE tmp "*.cpp" "*.hpp")
+set(algorithm_lib_src ${algorithm_lib_src} ${tmp})
 
-set(analyzer_core_src ${analyzer_core_src} PARENT_SCOPE)
+set(algorithm_lib_src ${algorithm_lib_src} PARENT_SCOPE)

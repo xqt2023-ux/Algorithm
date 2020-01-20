@@ -1,5 +1,26 @@
-file(GLOB_RECURSE tmp *.hpp *.cpp)
+set(algorithm_public_hdr)
+set(algorithm_lib_src)
+set(algorithm_examples_src)
 
-set(${PROJECT_NAME}_lib_src ${${PROJECT_NAME}_lib_src} ${tmp})
+add_subdirectory(algorithm)
+add_subdirectory(common)
+add_subdirectory(examples)
 
-set(${PROJECT_NAME}_lib_src ${${PROJECT_NAME}_lib_src} PARENT_SCOPE)
+include_directories(".")
+
+add_library(algorithm ${algorithm_public_hdr} ${algorithm_lib_src})
+target_link_libraries(algorithm ${Algorithm_LINKER_LIBS})
+install(TARGETS algorithm DESTINATION ${Algorithm_INSTALL_LIB_PREFIX})
+install(FILES algorithm/detect.hpp algorithm/extract.hpp algorithm/ocr.hpp
+        DESTINATION ${Algorithm_INSTALL_INCLUDE_PREFIX}/algorithm)
+install(FILES common/type.hpp
+        DESTINATION ${Algorithm_INSTALL_INCLUDE_PREFIX}/common)
+
+if (${BUILD_EXAMPLES})
+  foreach (algorithm_example_src ${algorithm_examples_src})
+    get_filename_component(algorithm_example_fil_we ${algorithm_example_src} NAME_WE)
+    add_executable(${algorithm_example_fil_we} ${algorithm_example_src})
+    target_link_libraries(${algorithm_example_fil_we} algorithm)
+    install(TARGETS ${algorithm_example_fil_we} DESTINATION ${Algorithm_INSTALL_BIN_PREFIX})
+  endforeach ()
+endif ()

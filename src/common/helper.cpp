@@ -1,13 +1,14 @@
 #include "helper.hpp"
 
-#include "json.hpp"
 #include "log.hpp"
+
+#include <algorithm>
 
 namespace Algorithm {
 
 namespace Helper {
 
-void ConvertData(const cv::Mat &im_mat, float *data, const RectF &roi,
+void ConvertData(const cv::Mat &im_mat, float *data, const cv::Rect2f &roi,
                  int channel, int height, int width, int flag, bool transpose) {
   CHECK(!im_mat.empty());
   CHECK_NOTNULL(data);
@@ -15,12 +16,14 @@ void ConvertData(const cv::Mat &im_mat, float *data, const RectF &roi,
   int c_ = im_mat.channels(), h_ = im_mat.rows, w_ = im_mat.cols;
   int dst_spatial_dim = height * width;
 
-  if (roi.w <= 1 && roi.h <= 1) {
-    if (roi.x < 0 || roi.y < 0 || roi.x + roi.w > 1 || roi.y + roi.h > 1) {
+  if (roi.width <= 1 && roi.height <= 1) {
+    if (roi.x < 0 || roi.y < 0 || roi.x + roi.width > 1 ||
+        roi.y + roi.height > 1) {
       LOG(FATAL) << "Crop region overflow!";
     }
-  } else if (roi.w > 1 && roi.h > 1) {
-    if (roi.x < 0 || roi.y < 0 || roi.x + roi.w > w_ || roi.y + roi.h > h_) {
+  } else if (roi.width > 1 && roi.height > 1) {
+    if (roi.x < 0 || roi.y < 0 || roi.x + roi.width > w_ ||
+        roi.y + roi.height > h_) {
       LOG(FATAL) << "Crop region overflow!";
     }
   } else {
@@ -46,10 +49,10 @@ void ConvertData(const cv::Mat &im_mat, float *data, const RectF &roi,
     LOG(FATAL) << "Unsupported flag " << flag;
   }
 
-  auto roi_x = static_cast<int>(roi.w <= 1 ? roi.x * w_ : roi.x);
-  auto roi_y = static_cast<int>(roi.h <= 1 ? roi.y * h_ : roi.y);
-  auto roi_w = static_cast<int>(roi.w <= 1 ? roi.w * w_ : roi.w);
-  auto roi_h = static_cast<int>(roi.h <= 1 ? roi.h * h_ : roi.h);
+  auto roi_x = static_cast<int>(roi.width <= 1 ? roi.x * w_ : roi.x);
+  auto roi_y = static_cast<int>(roi.height <= 1 ? roi.y * h_ : roi.y);
+  auto roi_w = static_cast<int>(roi.width <= 1 ? roi.width * w_ : roi.width);
+  auto roi_h = static_cast<int>(roi.height <= 1 ? roi.height * h_ : roi.height);
 
   cv::Rect cv_roi(roi_x, roi_y, roi_w, roi_h);
   cv::Size cv_size(width, height);
@@ -95,17 +98,83 @@ void ConvertData(const cv::Mat &im_mat, float *data, const RectF &roi,
   }
 }
 
-
-const cv::Mat decode_image_buffer(const std::string &im_data) {
-  std::vector<char> im_buffer(im_data.begin(), im_data.end());
-  try {
-    return cv::imdecode(cv::Mat(im_buffer), 1);
-  } catch (cv::Exception &e) {
-    LOG(WARNING) << e.msg;
-    return cv::Mat();
-  }
+template <typename T>
+inline T Size(const Box<T> &box) {
+  return (box.xmax - box.xmin) * (box.ymax - box.ymin);
 }
+
+template <typename T>
+inline T BorderOverlap(T a1, T a2, T b1, T b2) {
+  auto left = a1 > b1 ? a1 : b1, right = a2 < b2 ? a2 : b2;
+  return right - left;
+}
+
+template <typename T>
+float Intersection(const Box<T> &box_a, const Box<T> &box_b) {
+  auto width = BorderOverlap(box_a.xmin, box_a.xmax, box_b.xmin, box_b.xmax);
+  auto height = BorderOverlap(box_a.ymin, box_a.ymax, box_b.ymin, box_b.ymax);
+  if (width < 0 || height < 0) return 0;
+  return width * height;
+}
+
+template <typename T>
+float Union(const Box<T> &box_a, const Box<T> &box_b) {
+  return Size(box_a) + Size(box_b) - Intersection(box_a, box_b);
+}
+
+template <typename T>
+float IoU(const Box<T> &box_a, const Box<T> &box_b) {
+  return Intersection(box_a, box_b) / Union(box_a, box_b);
+}
+
+template <typename T>
+inline bool SortBoxesAscend(const Box<T> &box_a, const Box<T> &box_b) {
+  return box_a.score < box_b.score;
+}
+
+template <typename T>
+inline bool SortBoxesDescend(const Box<T> &box_a, const Box<T> &box_b) {
+  return box_a.score > box_b.score;
+}
+
+template <typename T>
+std::vector<Box<T>> NMS(const std::vector<Box<T>> &boxes, float iou_threshold) {
+  auto all_boxes = boxes;
+  std::stable_sort(all_boxes.begin(), all_boxes.end(), SortBoxesDescend<T>);
+  for (int i = 0; i < all_boxes.size(); ++i) {
+    auto &box_i = all_boxes[i];
+    if (box_i.label == -1) continue;
+    for (int j = i + 1; j < all_boxes.size(); ++j) {
+      auto &box_j = all_boxes[j];
+      if (box_j.label == -1 || box_i.label != box_j.label) continue;
+      if (IoU(box_i, box_j) > iou_threshold) {
+        box_j.label = -1;
+      }
+    }
+  }
+  std::vector<Box<T>> out_boxes;
+  for (const auto &box : all_boxes) {
+    if (box.label != -1) {
+      out_boxes.push_back(box);
+    }
+  }
+  all_boxes.clear();
+  return out_boxes;
+}
+
+// Explicit instantiation
+template float Intersection(const BoxI &, const BoxI &);
+template float Intersection(const BoxF &, const BoxF &);
+
+template float Union(const BoxI &, const BoxI &);
+template float Union(const BoxF &, const BoxF &);
+
+template float IoU(const BoxI &, const BoxI &);
+template float IoU(const BoxF &, const BoxF &);
+
+template VecBoxI NMS(const VecBoxI &, float);
+template VecBoxF NMS(const VecBoxF &, float);
 
 }  // namespace Helper
 
-}  // namespace TAD
+}  // namespace Algorithm

@@ -11,10 +11,6 @@
 
 #include <google/protobuf/io/coded_stream.h>
 #include <google/protobuf/io/zero_copy_stream_impl.h>
-#include <google/protobuf/text_format.h>
-#if defined(SUPPORT_JSON)
-#include <google/protobuf/util/json_util.h>
-#endif
 
 namespace Algorithm {
 
@@ -53,18 +49,6 @@ bool ReadProtoFromArray(const void* proto_data, int proto_size,
   return success;
 }
 
-using google::protobuf::util::JsonPrintOptions;
-using google::protobuf::util::MessageToJsonString;
-using google::protobuf::util::Status;
-
-bool WriteProtoToJsonText(const Message& proto, std::string* json_text,
-                          bool compact) {
-  JsonPrintOptions options;
-  options.add_whitespace = !compact;
-  options.preserve_proto_field_names = true;
-  return MessageToJsonString(proto, json_text, options).ok();
-}
-
 }  // namespace IO
 
-}  // namespace TAD
+}  // namespace Algorithm

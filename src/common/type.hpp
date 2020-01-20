@@ -1,125 +1,69 @@
-#ifndef ALG_COMMON_TYPE_HPP
-#define ALG_COMMON_TYPE_HPP
+#ifndef SRC_COMMON_TYPE_HPP
+#define SRC_COMMON_TYPE_HPP
 
-#if defined(_WIN32)
-#define _USE_MATH_DEFINES
-#endif
-
-#include <algorithm>
-#include <cfloat>
-#include <cstring>
-#include <list>
 #include <string>
 #include <vector>
-#include <unordered_map>
-#include "opencv2/opencv.hpp"
 
 namespace Algorithm {
 
-struct Attr{
-    int type=-1;
-    float socre=0;
+template <typename T>
+class Point {
+ public:
+  Point() = default;
+  Point(T x_t, T y_t, float score_t = -1) : x(x_t), y(y_t), score(score_t) {}
+  T x = 0, y = 0;
+  float score = -1;
 };
 
-class Plate{
-public:
-    std::vector<cv::Point2f> pos;
-    std::string content;
-    std::vector<float> scores;
-    std::unordered_map<std::string,std::vector<std::string>> attr;
-    std::unordered_map<std::string,std::vector<float>> attr_scores;
-    int label;
-    Plate()= default;
-
-    void setPos(std::vector<cv::Point2f> position){
-        for(auto p:position){
-            pos.push_back(p);
-        }
-    }
-
-    void setContent(const std::string &s){
-        content=s;
-    }
-
+template <typename T>
+class Rect {
+ public:
+  Rect() = default;
+  Rect(T x_t, T y_t, T w_t, T h_t) : x(x_t), y(y_t), w(w_t), h(h_t) {}
+  T x = 0, y = 0, w = 0, h = 0;
 };
 
-class Quad{
-public:
-    cv::Point2f p[4];
+template <typename T>
+class Box {
+ public:
+  Box() = default;
+  Box(T xmin_t, T ymin_t, T xmax_t, T ymax_t)
+      : xmin(xmin_t), ymin(ymin_t), xmax(xmax_t), ymax(ymax_t) {}
+
+  Rect<int> RectInt() const {
+    return Rect<int>(xmin, ymin, xmax - xmin, ymax - ymin);
+  }
+  Rect<float> RectFloat() const {
+    return Rect<float>(xmin, ymin, xmax - xmin, ymax - ymin);
+  }
+
+  T xmin = 0, ymin = 0, xmax = 0, ymax = 0;
+  float score = 0;
+  int label = -1;
 };
 
-class Boxes{
-public:
-    float x1,x2,y1,y2;
-    float score;
-    int label;
+using PointI = Point<int>;
+using PointF = Point<float>;
+using RectI = Rect<int>;
+using RectF = Rect<float>;
+using BoxI = Box<int>;
+using BoxF = Box<float>;
 
-    float BorderOverlap(float a1,float a2, float b1,float b2){
-        auto left = a1 > b1 ? a1 : b1, right = a2 < b2 ? a2 : b2;
-        return right - left;
-    } 
+using VecPointI = std::vector<PointI>;
+using VecPointF = std::vector<PointF>;
+using VecRectI = std::vector<RectI>;
+using VecRectF = std::vector<RectF>;
+using VecBoxI = std::vector<BoxI>;
+using VecBoxF = std::vector<BoxF>;
 
-    float Intersection(Boxes &a,Boxes &b){
-        auto width = BorderOverlap(a.x1, a.x2, b.x1, b.x2);
-        auto height = BorderOverlap(a.y1, a.y2, b.y1, b.y2);
-        if (width < 0 || height < 0) return 0;
-            return width * height;
-    }
-
-    float area(){
-        return (x2-x1)*(y2-y1);
-    }
-
-    float IOU(Boxes &a,Boxes &b){
-        return a.area()+b.area()-Intersection(a,b);
-    }
-    static std::vector<Boxes> NMS(std::vector<Boxes> & box,float threshold)
-    {
-        return box;
-    }
-};
-
-class Object{
-public:
-    std::vector<cv::Point2f> pos;
-    int label;
-    float score;
-    std::unordered_map<std::string,std::vector<std::string>> attr;
-    std::unordered_map<std::string,std::vector<float>> attr_score;
-    std::vector<Plate> plate;
-    std::vector<cv::Point2f> keypoints;
-    Object(Boxes &box){
-        label=box.label;
-        score=box.score;
-        pos.clear();
-        pos.push_back(cv::Point2f(box.x1,box.y1));
-        pos.push_back(cv::Point2f(box.x2,box.y1));
-        pos.push_back(cv::Point2f(box.x2,box.y2));
-        pos.push_back(cv::Point2f(box.x1,box.y1));
-    }
-
-    Object(Quad &quad){
-        pos.clear();
-        for(int i=0;i<4;i++){
-            pos.push_back(quad.p[i]);
-        }
-    }
-
-    cv::Rect getBox(){
-        return cv::Rect(pos[0].x,pos[0].y,pos[2].x-pos[2].x,pos[2].y-pos[2].y);
-    }
-};
-
-class RectF{
-
-public:
-    float x,y,w,h;
-    RectF(float x_,float y_,float w_,float h_):x(x_),y(y_),w(w_),h(h_){}
-    RectF(const cv::Rect &rect){
-        x=rect.x,y=rect.y,w=rect.width,h=rect.height;
-    }
-};
+using VecChar = std::vector<char>;
+using VecUChar = std::vector<unsigned char>;
+using VecBool = std::vector<bool>;
+using VecInt = std::vector<int>;
+using VecFloat = std::vector<float>;
+using VecDouble = std::vector<double>;
+using VecString = std::vector<std::string>;
 
 }  // namespace Algorithm
 
-#endif  // SCOPE_COMMON_TYPE_HPP
+#endif  // SRC_COMMON_TYPE_HPP

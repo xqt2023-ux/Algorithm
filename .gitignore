@@ -1,0 +1,59 @@
+### User template
+build
+data
+models
+third_party
+*_pb2.py
+*.pb.cc
+*.pb.h
+
+### IDE template
+# IntelliJ files
+.idea
+
+# Visual Studio files
+*.user
+*.suo
+*.sdf
+*.opensdf
+*.pdb
+
+### C++ template
+# Prerequisites
+*.d
+
+# Compiled Object files
+*.slo
+*.lo
+*.o
+*.obj
+
+# Precompiled Headers
+*.gch
+*.pch
+
+# Compiled Dynamic libraries
+*.so
+*.dylib
+*.dll
+
+# Fortran module files
+*.mod
+*.smod
+
+# Compiled Static libraries
+*.lai
+*.la
+*.a
+*.lib
+
+# Executables
+*.exe
+*.out
+*.app
+
+### Python template
+# Byte-compiled / optimized / DLL files
+__pycache__
+*.py[cod]
+*$py.class

@@ -1,5 +1,5 @@
-#ifndef SCOPE_COMMON_UTIL_HPP
-#define SCOPE_COMMON_UTIL_HPP
+#ifndef SRC_COMMON_UTIL_HPP
+#define SRC_COMMON_UTIL_HPP
 
 #include <algorithm>
 #include <cassert>
@@ -18,13 +18,13 @@
 #include <stdexcept>
 #include <string>
 #include <vector>
-#include "log.hpp"
 
 #if defined(__linux__) || defined(__APPLE__)
 #include <unistd.h>
 #include <chrono>
 #include <climits>
 #elif defined(_WIN32)
+#pragma warning(disable : 4018 4244 4267 4305 4996)
 #define NOMINMAX
 #include <windows.h>
 #endif
@@ -34,8 +34,8 @@ namespace Algorithm {
 
 namespace Util {
 
-template <typename Dtype>
-inline int round(Dtype x) {
+template <typename T>
+inline int round(T x) {
 #if (defined(__linux__) && !defined(ANDROID)) || defined(__APPLE__)
   return std::round(x);
 #elif defined(_WIN32) || defined(ANDROID)
@@ -50,8 +50,8 @@ inline float rand_uniform(float min, float max) {
   return distribute(generator);
 }
 
-template <typename Dtype>
-inline Dtype constrain(Dtype min, Dtype max, Dtype value) {
+template <typename T>
+inline T constrain(T min, T max, T value) {
   if (value < min) return min;
   if (value > max) return max;
   return value;
@@ -101,8 +101,8 @@ inline float stof(const std::string &str) {
   return num;
 }
 
-template <typename Dtype>
-inline std::string to_string(const Dtype val) {
+template <typename T>
+inline std::string to_string(const T &val) {
   std::stringstream ss;
   ss << val;
   return ss.str();
@@ -121,8 +121,8 @@ inline std::string format_process(int current, int total) {
   return ss.str();
 }
 
-template <typename Dtype>
-inline std::string format_vector(const std::vector<Dtype> &vector,
+template <typename T>
+inline std::string format_vector(const std::vector<T> &vector,
                                  const std::string &split = ",",
                                  const std::string &prefix = "",
                                  const std::string &postfix = "") {
@@ -653,12 +653,12 @@ class Profiler {
  private:
   bool enable_ = true;
   std::map<std::string, Timer> timers_;
-  std::map<std::string, std::pair<int, double>> stats_;
+  std::map<std::string, std::pair<unsigned int, double>> stats_;
 };
 
-class Process {
+class ProcessBar {
  public:
-  Process(int slice, int total, const std::string &prefix = "") {
+  ProcessBar(int slice, int total, const std::string &prefix = "") {
     slice_ = slice;
     total_ = total;
     prefix_ = prefix;
@@ -714,6 +714,6 @@ class Process {
   Timer timer_;
 };
 
-}  // namespace TAD
+}  // namespace Algorithm
 
-#endif  // SCOPE_COMMON_UTIL_HPP
+#endif  // SRC_COMMON_UTIL_HPP
