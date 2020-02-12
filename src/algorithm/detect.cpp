@@ -1,4 +1,4 @@
-#include "detect.hpp"
+#include "algorithm.hpp"
 
 #include "detect/ssd.hpp"
 #include "detect/yolo.hpp"

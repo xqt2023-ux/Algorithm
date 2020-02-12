@@ -1,4 +1,4 @@
-#include "algorithm/extract.hpp"
+#include "algorithm/algorithm.hpp"
 
 #include "common/io.hpp"
 #include "common/log.hpp"

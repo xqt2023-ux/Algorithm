@@ -1,11 +1,9 @@
 #ifndef SRC_COMMON_HELPER_HPP
 #define SRC_COMMON_HELPER_HPP
 
-#include "type.hpp"
-
-#include <opencv2/opencv.hpp>
-
 #include <string>
+
+#include "algorithm/algorithm.hpp"
 
 #define MAX_BATCH_SIZE 10
 

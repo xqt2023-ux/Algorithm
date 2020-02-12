@@ -7,13 +7,13 @@ set(shadow_DIR ${shadow_ROOT_DIR})
 find_path(shadow_INCLUDE_DIRS
           NAMES core/network.hpp
           PATHS ${shadow_DIR}
-          PATH_SUFFIXES include include/x86_64 include/x64
+          PATH_SUFFIXES include
           NO_DEFAULT_PATH)
 
 find_library(shadow_LIBRARIES
              NAMES shadow
              PATHS ${shadow_DIR}
-             PATH_SUFFIXES lib lib64 lib/x86_64 lib/x64 lib/x86_64-linux-gnu lib/aarch64-linux-gnu
+             PATH_SUFFIXES lib
              NO_DEFAULT_PATH)
 
 find_package_handle_standard_args(shadow DEFAULT_MSG shadow_INCLUDE_DIRS shadow_LIBRARIES)

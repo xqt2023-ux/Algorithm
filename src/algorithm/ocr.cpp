@@ -1,4 +1,4 @@
-#include "ocr.hpp"
+#include "algorithm.hpp"
 
 #include "ocr/crnn.hpp"
 

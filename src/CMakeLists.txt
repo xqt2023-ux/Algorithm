@@ -11,10 +11,8 @@ include_directories(".")
 add_library(algorithm ${algorithm_public_hdr} ${algorithm_lib_src})
 target_link_libraries(algorithm ${Algorithm_LINKER_LIBS})
 install(TARGETS algorithm DESTINATION ${Algorithm_INSTALL_LIB_PREFIX})
-install(FILES algorithm/detect.hpp algorithm/extract.hpp algorithm/ocr.hpp
+install(FILES algorithm/algorithm.hpp
         DESTINATION ${Algorithm_INSTALL_INCLUDE_PREFIX}/algorithm)
-install(FILES common/type.hpp
-        DESTINATION ${Algorithm_INSTALL_INCLUDE_PREFIX}/common)
 
 if (${BUILD_EXAMPLES})
   foreach (algorithm_example_src ${algorithm_examples_src})
