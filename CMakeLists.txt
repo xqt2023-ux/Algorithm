@@ -12,17 +12,17 @@ option(BUILD_SHARED_LIBS "Build shared library" ON)
 set(OpenCV_DIR "/usr/local" CACHE PATH "OpenCV root directory")
 
 if (NOT CMAKE_INSTALL_PREFIX)
-    message(STATUS "CMake install prefix not set - defaulting to ${CMAKE_BINARY_DIR}/distribute")
-    set(CMAKE_INSTALL_PREFIX ${CMAKE_BINARY_DIR}/distribute)
+  message(STATUS "CMake install prefix not set - defaulting to ${CMAKE_BINARY_DIR}/distribute")
+  set(CMAKE_INSTALL_PREFIX ${CMAKE_BINARY_DIR}/distribute)
 endif ()
 
 if (NOT CMAKE_BUILD_TYPE)
-    message(STATUS "Build type not set - defaulting to Release")
-    set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the type of build from: Release Debug." FORCE)
+  message(STATUS "Build type not set - defaulting to Release")
+  set(CMAKE_BUILD_TYPE "Release" CACHE STRING "Choose the type of build from: Release Debug." FORCE)
 endif ()
 
 if (UNIX)
-    set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++11 -fPIC")
+  set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -std=c++11 -fPIC")
 endif ()
 
 list(APPEND CMAKE_FIND_ROOT_PATH ${PROJECT_SOURCE_DIR})

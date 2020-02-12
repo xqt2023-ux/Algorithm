@@ -14,6 +14,8 @@ endif ()
 include_directories(SYSTEM ${shadow_INCLUDE_DIRS})
 list(APPEND Algorithm_LINKER_LIBS ${shadow_LIBRARIES})
 message(STATUS "Found Shadow: ${shadow_INCLUDE_DIRS}, ${shadow_LIBRARIES}")
+install(DIRECTORY ${shadow_INCLUDE_DIRS}/core ${shadow_INCLUDE_DIRS}/proto
+        DESTINATION ${Algorithm_INSTALL_INCLUDE_PREFIX})
 install(FILES ${shadow_LIBRARIES} DESTINATION ${Algorithm_INSTALL_LIB_PREFIX})
 
 find_package(Protobuf REQUIRED QUIET)
