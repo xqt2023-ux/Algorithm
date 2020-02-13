@@ -27,7 +27,8 @@ void OCRCRNN::Setup(const tron::MetaNetParam &meta_net_param,
   in_num_ = in_c_ * in_h_ * in_w_;
 
   max_batch_size_ =
-      net_.get_single_argument<int>("max_batch_size", MAX_BATCH_SIZE);
+      arguments.GetSingleArgument<int>("max_batch_size", MAX_BATCH_SIZE);
+
   keys_ = net_.get_repeated_argument<std::string>("keys");
 }
 
