@@ -17,7 +17,11 @@ int main(int argc, char const *argv[]) {
     LOG(FATAL) << "Load model " << model_file << " error";
   }
 
-  Detect method(meta_net_param, 0);
+  Argument arguments;
+  arguments.AddSingleArgument<int>("gpu_id", 0);
+  arguments.AddSingleArgument<std::string>("backend_type", "Native");
+
+  Detect method(meta_net_param, arguments);
 
   const auto &im_mat = cv::imread(im_file);
 

@@ -9,7 +9,8 @@ class DetectSSD final : public DetectMethod {
  public:
   DetectSSD() = default;
 
-  void Setup(const tron::MetaNetParam &meta_net_param, int gpu_id) override;
+  void Setup(const tron::MetaNetParam &meta_net_param,
+             const Shadow::ArgumentHelper &arguments) override;
 
   void Predict(const std::vector<cv::Mat> &im_mats,
                std::vector<VecBoxF> *Gboxes) override;

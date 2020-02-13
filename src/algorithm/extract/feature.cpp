@@ -5,10 +5,10 @@
 namespace Algorithm {
 
 void ExtractFeature::Setup(const tron::MetaNetParam &meta_net_param,
-                           int gpu_id) {
-  net_.Setup(gpu_id);
+                           const Shadow::ArgumentHelper &arguments) {
+  net_.Setup(arguments.GetSingleArgument<int>("gpu_id", 0));
 
-  net_.LoadModel(meta_net_param.network(0));
+  net_.LoadXModel(meta_net_param.network(0), arguments);
 
   const auto &in_blob = net_.in_blob();
   CHECK_EQ(in_blob.size(), 1);

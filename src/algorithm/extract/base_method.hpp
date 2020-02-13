@@ -12,7 +12,8 @@ class ExtractMethod {
   ExtractMethod() = default;
   virtual ~ExtractMethod() = default;
 
-  virtual void Setup(const tron::MetaNetParam &meta_net_param, int gpu_id) = 0;
+  virtual void Setup(const tron::MetaNetParam &meta_net_param,
+                     const Shadow::ArgumentHelper &arguments) = 0;
 
   virtual void Predict(
       const std::vector<cv::Mat> &im_mats,

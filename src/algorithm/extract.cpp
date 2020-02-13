@@ -6,14 +6,16 @@
 
 namespace Algorithm {
 
-Extract::Extract(const tron::MetaNetParam &meta_net_param, int gpu_id) {
+Extract::Extract(const tron::MetaNetParam &meta_net_param,
+                 const Argument &arguments) {
   const auto &method = meta_net_param.model_info().method();
   if (method == "feature" || method == "classify") {
     method_ = std::make_shared<ExtractFeature>();
   } else {
     LOG(FATAL) << "Unknown method " << method;
   }
-  method_->Setup(meta_net_param, gpu_id);
+  method_->Setup(meta_net_param,
+                 Shadow::ArgumentHelper(arguments.GetArguments()));
 }
 
 void Extract::Predict(const cv::Mat &im_mat, const VecBoxF &boxes,

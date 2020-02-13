@@ -7,7 +7,8 @@
 
 namespace Algorithm {
 
-Detect::Detect(const tron::MetaNetParam &meta_net_param, int gpu_id) {
+Detect::Detect(const tron::MetaNetParam &meta_net_param,
+               const Argument &arguments) {
   const auto &method = meta_net_param.model_info().method();
   if (method == "ssd" || method == "refinedet") {
     method_ = std::make_shared<DetectSSD>();
@@ -16,7 +17,8 @@ Detect::Detect(const tron::MetaNetParam &meta_net_param, int gpu_id) {
   } else {
     LOG(FATAL) << "Unknown method " << method;
   }
-  method_->Setup(meta_net_param, gpu_id);
+  method_->Setup(meta_net_param,
+                 Shadow::ArgumentHelper(arguments.GetArguments()));
 }
 
 void Detect::Predict(const std::vector<cv::Mat> &im_mats,

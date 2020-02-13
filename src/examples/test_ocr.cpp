@@ -19,7 +19,12 @@ int main(int argc, char const *argv[]) {
 
   meta_net_param.add_network()->CopyFrom(_meta_net_param.network(2));
   meta_net_param.mutable_model_info()->set_method("crnn");
-  OCR method(meta_net_param, 0);
+
+  Argument arguments;
+  arguments.AddSingleArgument<int>("gpu_id", 0);
+  arguments.AddSingleArgument<std::string>("backend_type", "Native");
+
+  OCR method(meta_net_param, arguments);
 
   const auto &im_mat = cv::imread(im_file);
 

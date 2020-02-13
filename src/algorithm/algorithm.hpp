@@ -1,6 +1,7 @@
 #ifndef SRC_ALGORITHM_ALGORITHM_HPP
 #define SRC_ALGORITHM_ALGORITHM_HPP
 
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -81,11 +82,27 @@ cv::Mat PerspectiveAlignment(const cv::Mat &im_mat,
 
 namespace Algorithm {
 
+class Argument {
+ public:
+  Argument() = default;
+
+  const std::map<std::string, tron::Argument> &GetArguments() const;
+
+  template <typename T>
+  void AddSingleArgument(const std::string &name, const T &value);
+  template <typename T>
+  void AddRepeatedArgument(const std::string &name,
+                           const std::vector<T> &value);
+
+ private:
+  std::map<std::string, tron::Argument> arguments_;
+};
+
 class DetectMethod;
 
 class Detect {
  public:
-  Detect(const tron::MetaNetParam &meta_net_param, int gpu_id);
+  Detect(const tron::MetaNetParam &meta_net_param, const Argument &arguments);
 
   void Predict(const std::vector<cv::Mat> &im_mats,
                std::vector<VecBoxF> *Gboxes);
@@ -98,7 +115,7 @@ class ExtractMethod;
 
 class Extract {
  public:
-  Extract(const tron::MetaNetParam &meta_net_param, int gpu_id);
+  Extract(const tron::MetaNetParam &meta_net_param, const Argument &arguments);
 
   void Predict(const cv::Mat &im_mat, const VecBoxF &boxes,
                std::vector<std::map<std::string, VecFloat>> *Gvalues);
@@ -114,7 +131,7 @@ class OCRMethod;
 
 class OCR {
  public:
-  OCR(const tron::MetaNetParam &meta_net_param, int gpu_id);
+  OCR(const tron::MetaNetParam &meta_net_param, const Argument &arguments);
 
   void Predict(const cv::Mat &im_mat, const VecBoxF &boxes,
                VecString *Gcontents, std::vector<VecFloat> *Gscores);

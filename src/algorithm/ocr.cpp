@@ -6,14 +6,15 @@
 
 namespace Algorithm {
 
-OCR::OCR(const tron::MetaNetParam &meta_net_param, int gpu_id) {
+OCR::OCR(const tron::MetaNetParam &meta_net_param, const Argument &arguments) {
   const auto &method = meta_net_param.model_info().method();
   if (method == "crnn") {
     method_ = std::make_shared<OCRCRNN>();
   } else {
     LOG(FATAL) << "Unknown method " << method;
   }
-  method_->Setup(meta_net_param, gpu_id);
+  method_->Setup(meta_net_param,
+                 Shadow::ArgumentHelper(arguments.GetArguments()));
 }
 
 void OCR::Predict(const cv::Mat &im_mat, const VecBoxF &boxes,

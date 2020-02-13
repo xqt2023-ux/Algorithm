@@ -4,8 +4,8 @@
 
 namespace Algorithm {
 
-cv::Mat PerspectiveAlignment(const cv::Mat &im_mat,
-                             const std::vector<cv::Point2f> &points, int dst_h,
+cv::Mat PerspectiveAlignment(const cv::Mat& im_mat,
+                             const std::vector<cv::Point2f>& points, int dst_h,
                              int dst_w) {
   CHECK_EQ(points.size(), 4);
 
@@ -14,12 +14,54 @@ cv::Mat PerspectiveAlignment(const cv::Mat &im_mat,
                                       {float(dst_w), float(dst_h)},
                                       {0, float(dst_h)}};
 
-  const auto &transform = cv::getPerspectiveTransform(points, dst_points);
+  const auto& transform = cv::getPerspectiveTransform(points, dst_points);
 
   cv::Mat aligned_mat;
   cv::warpPerspective(im_mat, aligned_mat, transform, cv::Size(dst_w, dst_h));
 
   return aligned_mat;
 }
+
+}  // namespace Algorithm
+
+namespace Algorithm {
+
+const std::map<std::string, tron::Argument>& Argument::GetArguments() const {
+  return arguments_;
+}
+
+#define INSTANTIATE_SINGLE_ARGUMENT(fieldname, T)                           \
+  template <>                                                               \
+  void Argument::AddSingleArgument<T>(const std::string& name,              \
+                                      const T& value) {                     \
+    CHECK(!arguments_.count(name)) << "Duplicated argument name: " << name; \
+    arguments_[name] = {};                                                  \
+    arguments_[name].set_name(name);                                        \
+    arguments_[name].set_##fieldname(value);                                \
+  }
+
+INSTANTIATE_SINGLE_ARGUMENT(s_f, float);
+INSTANTIATE_SINGLE_ARGUMENT(s_i, int);
+INSTANTIATE_SINGLE_ARGUMENT(s_i, bool);
+INSTANTIATE_SINGLE_ARGUMENT(s_s, std::string);
+#undef INSTANTIATE_SINGLE_ARGUMENT
+
+#define INSTANTIATE_REPEATED_ARGUMENT(fieldname, T)                         \
+  template <>                                                               \
+  void Argument::AddRepeatedArgument<T>(const std::string& name,            \
+                                        const std::vector<T>& value) {      \
+    CHECK(!arguments_.count(name)) << "Duplicated argument name: " << name; \
+    arguments_[name] = {};                                                  \
+    arguments_[name].set_name(name);                                        \
+    for (auto v : value) {                                                  \
+      arguments_[name].add_##fieldname(v);                                  \
+    }                                                                       \
+  }
+
+INSTANTIATE_REPEATED_ARGUMENT(v_f, float);
+INSTANTIATE_REPEATED_ARGUMENT(v_i, int);
+INSTANTIATE_REPEATED_ARGUMENT(v_i, bool);
+INSTANTIATE_REPEATED_ARGUMENT(v_s, std::string);
+#undef INSTANTIATE_REPEATED_ARGUMENT
 
 }  // namespace Algorithm
