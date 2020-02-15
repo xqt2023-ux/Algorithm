@@ -1,12 +1,11 @@
 #include "feature.hpp"
 
-#include "common/log.hpp"
-
 namespace Algorithm {
 
-void ExtractFeature::Setup(const tron::MetaNetParam &meta_net_param,
-                           const Shadow::ArgumentHelper &arguments) {
-  net_.Setup(arguments.GetSingleArgument<int>("gpu_id", 0));
+ExtractFeature::ExtractFeature(const tron::MetaNetParam &meta_net_param,
+                               const Shadow::ArgumentHelper &arguments)
+    : IExtractMethod(arguments) {
+  net_.Setup(device_id_);
 
   net_.LoadXModel(meta_net_param.network(0), arguments);
 
@@ -26,9 +25,6 @@ void ExtractFeature::Setup(const tron::MetaNetParam &meta_net_param,
   in_w_ = in_shape_[3];
   in_num_ = in_c_ * in_h_ * in_w_;
 
-  max_batch_size_ =
-      arguments.GetSingleArgument<int>("max_batch_size", MAX_BATCH_SIZE);
-
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", true);
   do_normalize_ = net_.get_single_argument<bool>("do_normalize", false);
 }
@@ -38,11 +34,8 @@ void ExtractFeature::Predict(
     std::vector<std::map<std::string, VecFloat>> *Gvalues) {
   Gvalues->clear();
 
-  VecInt batch_sizes(im_mats.size() / max_batch_size_, max_batch_size_);
-  auto left = im_mats.size() % max_batch_size_;
-  if (left != 0) {
-    batch_sizes.push_back(left);
-  }
+  const auto &batch_sizes =
+      Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
   for (auto batch : batch_sizes) {
@@ -95,8 +88,11 @@ void ExtractFeature::Process(
     std::map<std::string, VecFloat> fea_map;
     fea_map["feature"] = feature;
 
-    Gvalues->push_back(fea_map);
+    Gvalues->push_back(std::move(fea_map));
   }
 }
+
+REGISTER_EXTRACT_METHOD(feature, ExtractFeature);
+REGISTER_EXTRACT_METHOD(classify, ExtractFeature);
 
 }  // namespace Algorithm

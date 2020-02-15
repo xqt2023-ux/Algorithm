@@ -1,12 +1,11 @@
 #include "crnn.hpp"
 
-#include "common/log.hpp"
-
 namespace Algorithm {
 
-void OCRCRNN::Setup(const tron::MetaNetParam &meta_net_param,
-                    const Shadow::ArgumentHelper &arguments) {
-  net_.Setup(arguments.GetSingleArgument<int>("gpu_id", 0));
+OCRCRNN::OCRCRNN(const tron::MetaNetParam &meta_net_param,
+                 const Shadow::ArgumentHelper &arguments)
+    : IOCRMethod(arguments) {
+  net_.Setup(device_id_);
 
   net_.LoadXModel(meta_net_param.network(0), arguments);
 
@@ -26,9 +25,6 @@ void OCRCRNN::Setup(const tron::MetaNetParam &meta_net_param,
   in_w_ = in_shape_[3];
   in_num_ = in_c_ * in_h_ * in_w_;
 
-  max_batch_size_ =
-      arguments.GetSingleArgument<int>("max_batch_size", MAX_BATCH_SIZE);
-
   keys_ = net_.get_repeated_argument<std::string>("keys");
 }
 
@@ -36,11 +32,8 @@ void OCRCRNN::Predict(const std::vector<cv::Mat> &im_mats,
                       std::vector<OCRObject> *objects) {
   objects->clear();
 
-  VecInt batch_sizes(im_mats.size() / max_batch_size_, max_batch_size_);
-  auto left = im_mats.size() % max_batch_size_;
-  if (left != 0) {
-    batch_sizes.push_back(left);
-  }
+  const auto &batch_sizes =
+      Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
   for (auto batch : batch_sizes) {
@@ -91,8 +84,10 @@ void OCRCRNN::Process(const VecFloat &in_data, const VecInt &in_shape,
       }
     }
 
-    objects->push_back(object);
+    objects->push_back(std::move(object));
   }
 }
+
+REGISTER_OCR_METHOD(crnn, OCRCRNN);
 
 }  // namespace Algorithm

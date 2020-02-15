@@ -1,16 +1,14 @@
 #ifndef SRC_ALGORITHM_DETECT_YOLO_HPP
 #define SRC_ALGORITHM_DETECT_YOLO_HPP
 
-#include "base_method.hpp"
+#include "module.hpp"
 
 namespace Algorithm {
 
-class DetectYOLO final : public DetectMethod {
+class DetectYOLO final : public IDetectMethod {
  public:
-  DetectYOLO() = default;
-
-  void Setup(const tron::MetaNetParam &meta_net_param,
-             const Shadow::ArgumentHelper &arguments) override;
+  DetectYOLO(const tron::MetaNetParam &meta_net_param,
+             const Shadow::ArgumentHelper &arguments);
 
   void Predict(const std::vector<cv::Mat> &im_mats,
                std::vector<VecBoxF> *Gboxes) override;
@@ -28,7 +26,7 @@ class DetectYOLO final : public DetectMethod {
   VecFloat biases_;
   std::string in_str_;
   VecString out_str_;
-  int max_batch_size_, in_num_, in_c_, in_h_, in_w_;
+  int in_num_, in_c_, in_h_, in_w_;
   int num_classes_, num_km_, version_;
   float threshold_, nms_threshold_;
 };

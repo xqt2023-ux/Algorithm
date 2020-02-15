@@ -1,15 +1,13 @@
 #ifndef SRC_COMMON_HELPER_HPP
 #define SRC_COMMON_HELPER_HPP
 
-#include <string>
-
 #include "algorithm/algorithm.hpp"
-
-#define MAX_BATCH_SIZE 10
 
 namespace Algorithm {
 
 namespace Helper {
+
+VecInt SplitBatch(int num, int max_batch_size);
 
 void ConvertData(const cv::Mat &im_mat, float *data, const cv::Rect2f &roi,
                  int channel, int height, int width, int flag = 1,

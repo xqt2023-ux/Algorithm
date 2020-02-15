@@ -1,16 +1,14 @@
 #ifndef SRC_ALGORITHM_OCR_CRNN_HPP
 #define SRC_ALGORITHM_OCR_CRNN_HPP
 
-#include "base_method.hpp"
+#include "module.hpp"
 
 namespace Algorithm {
 
-class OCRCRNN final : public OCRMethod {
+class OCRCRNN final : public IOCRMethod {
  public:
-  OCRCRNN() = default;
-
-  void Setup(const tron::MetaNetParam &meta_net_param,
-             const Shadow::ArgumentHelper &arguments) override;
+  OCRCRNN(const tron::MetaNetParam &meta_net_param,
+          const Shadow::ArgumentHelper &arguments);
 
   void Predict(const std::vector<cv::Mat> &im_mats,
                std::vector<OCRObject> *objects) override;
@@ -24,7 +22,7 @@ class OCRCRNN final : public OCRMethod {
   VecInt in_shape_;
   std::string in_str_, out_str_;
   std::vector<std::string> keys_;
-  int max_batch_size_, in_num_, in_c_, in_h_, in_w_;
+  int in_num_, in_c_, in_h_, in_w_;
 };
 
 }  // namespace Algorithm

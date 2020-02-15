@@ -7,8 +7,8 @@
 using namespace Algorithm;
 
 int main(int argc, char const *argv[]) {
-  std::string model_file("models/ssd/vehicle_plate_v9_merged.tronmodel");
-  std::string im_file("data/static/s_green.png");
+  std::string model_file("models/ssd/vehicle_plate_v8_merged.tronmodel");
+  std::string im_file("data/static/single.png");
 
   int loop_count = 1, batch_size = 1;
 
@@ -21,16 +21,17 @@ int main(int argc, char const *argv[]) {
   meta_net_param.mutable_model_info()->set_method("crnn");
 
   Argument arguments;
-  arguments.AddSingleArgument<int>("gpu_id", 0);
   arguments.AddSingleArgument<std::string>("backend_type", "Native");
+  arguments.AddSingleArgument<int>("device_id", 0);
+  arguments.AddSingleArgument<int>("max_batch_size", 8);
 
-  OCR method(meta_net_param, arguments);
+  OCR ocr(meta_net_param, arguments);
 
   const auto &im_mat = cv::imread(im_file);
 
   Profiler profiler;
   VecString Gcontents;
-  std::vector<std::vector<float>> Gscores;
+  std::vector<VecFloat> Gscores;
   for (int n = 0; n < loop_count; ++n) {
     VecBoxF boxes;
     for (int b = 0; b < batch_size; ++b) {
@@ -38,7 +39,8 @@ int main(int argc, char const *argv[]) {
     }
 
     profiler.tic("Predict");
-    method.Predict(im_mat, boxes, &Gcontents, &Gscores);
+    ocr.Run<const cv::Mat &, const VecBoxF &, VecString &,
+            std::vector<VecFloat> &>(im_mat, boxes, Gcontents, Gscores);
     profiler.toc("Predict");
   }
   LOG(INFO) << profiler.get_stats_str();

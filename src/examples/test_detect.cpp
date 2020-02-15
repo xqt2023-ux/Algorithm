@@ -7,7 +7,8 @@
 using namespace Algorithm;
 
 int main(int argc, char const *argv[]) {
-  std::string model_file("models/yolo/yolov2-tiny.tronmodel");
+  std::string model_file(
+      "models/ssd/refinedet_mobilenetv2_face_merged.tronmodel");
   std::string im_file("data/static/demo.png");
 
   int loop_count = 1;
@@ -18,10 +19,11 @@ int main(int argc, char const *argv[]) {
   }
 
   Argument arguments;
-  arguments.AddSingleArgument<int>("gpu_id", 0);
   arguments.AddSingleArgument<std::string>("backend_type", "Native");
+  arguments.AddSingleArgument<int>("device_id", 0);
+  arguments.AddSingleArgument<int>("max_batch_size", 8);
 
-  Detect method(meta_net_param, arguments);
+  Detect detect(meta_net_param, arguments);
 
   const auto &im_mat = cv::imread(im_file);
 
@@ -29,7 +31,8 @@ int main(int argc, char const *argv[]) {
   std::vector<VecBoxF> Gboxes;
   for (int n = 0; n < loop_count; ++n) {
     profiler.tic("Predict");
-    method.Predict({im_mat}, &Gboxes);
+    detect.Run<const std::vector<cv::Mat> &, std::vector<VecBoxF> &>({im_mat},
+                                                                     Gboxes);
     profiler.toc("Predict");
   }
   LOG(INFO) << profiler.get_stats_str();

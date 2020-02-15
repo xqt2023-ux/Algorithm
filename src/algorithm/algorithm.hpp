@@ -36,11 +36,9 @@ class Box {
   Box(T xmin_t, T ymin_t, T xmax_t, T ymax_t)
       : xmin(xmin_t), ymin(ymin_t), xmax(xmax_t), ymax(ymax_t) {}
 
-  Rect<int> RectInt() const {
-    return Rect<int>(xmin, ymin, xmax - xmin, ymax - ymin);
-  }
-  Rect<float> RectFloat() const {
-    return Rect<float>(xmin, ymin, xmax - xmin, ymax - ymin);
+  template <typename V>
+  Rect<V> rect() const {
+    return Rect<V>(xmin, ymin, xmax - xmin, ymax - ymin);
   }
 
   T xmin = 0, ymin = 0, xmax = 0, ymax = 0;
@@ -98,50 +96,26 @@ class Argument {
   std::map<std::string, tron::Argument> arguments_;
 };
 
-class DetectMethod;
+class DetectModule;
+class ExtractModule;
+class OCRModule;
 
-class Detect {
+template <typename Impl>
+class ModuleHandle {
  public:
-  Detect(const tron::MetaNetParam &meta_net_param, const Argument &arguments);
+  ModuleHandle(const tron::MetaNetParam &meta_net_param,
+               const Argument &arguments);
 
-  void Predict(const std::vector<cv::Mat> &im_mats,
-               std::vector<VecBoxF> *Gboxes);
+  template <typename... Args>
+  void Run(Args &&... args);
 
  private:
-  std::shared_ptr<DetectMethod> method_ = nullptr;
+  std::shared_ptr<Impl> impl_ = nullptr;
 };
 
-class ExtractMethod;
-
-class Extract {
- public:
-  Extract(const tron::MetaNetParam &meta_net_param, const Argument &arguments);
-
-  void Predict(const cv::Mat &im_mat, const VecBoxF &boxes,
-               std::vector<std::map<std::string, VecFloat>> *Gvalues);
-
-  void Predict(const std::vector<cv::Mat> &im_mats,
-               std::vector<std::map<std::string, VecFloat>> *Gvalues);
-
- private:
-  std::shared_ptr<ExtractMethod> method_ = nullptr;
-};
-
-class OCRMethod;
-
-class OCR {
- public:
-  OCR(const tron::MetaNetParam &meta_net_param, const Argument &arguments);
-
-  void Predict(const cv::Mat &im_mat, const VecBoxF &boxes,
-               VecString *Gcontents, std::vector<VecFloat> *Gscores);
-
-  void Predict(const std::vector<cv::Mat> &im_mats, VecString *Gcontents,
-               std::vector<VecFloat> *Gscores);
-
- private:
-  std::shared_ptr<OCRMethod> method_ = nullptr;
-};
+using Detect = ModuleHandle<DetectModule>;
+using Extract = ModuleHandle<ExtractModule>;
+using OCR = ModuleHandle<OCRModule>;
 
 }  // namespace Algorithm
 

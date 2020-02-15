@@ -1,13 +1,11 @@
 #include "yolo.hpp"
 
-#include "common/log.hpp"
-#include "common/util.hpp"
-
 namespace Algorithm {
 
-void DetectYOLO::Setup(const tron::MetaNetParam &meta_net_param,
-                       const Shadow::ArgumentHelper &arguments) {
-  net_.Setup(arguments.GetSingleArgument<int>("gpu_id", 0));
+DetectYOLO::DetectYOLO(const tron::MetaNetParam &meta_net_param,
+                       const Shadow::ArgumentHelper &arguments)
+    : IDetectMethod(arguments) {
+  net_.Setup(device_id_);
 
   net_.LoadXModel(meta_net_param.network(0), arguments);
 
@@ -23,9 +21,6 @@ void DetectYOLO::Setup(const tron::MetaNetParam &meta_net_param,
   in_w_ = in_shape_[3];
   in_num_ = in_c_ * in_h_ * in_w_;
 
-  max_batch_size_ =
-      arguments.GetSingleArgument<int>("max_batch_size", MAX_BATCH_SIZE);
-
   threshold_ = net_.get_single_argument<float>("threshold", 0.6);
   nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3);
   num_classes_ = net_.get_single_argument<int>("num_classes", 80);
@@ -40,11 +35,8 @@ void DetectYOLO::Predict(const std::vector<cv::Mat> &im_mats,
                          std::vector<VecBoxF> *Gboxes) {
   Gboxes->clear();
 
-  VecInt batch_sizes(im_mats.size() / max_batch_size_, max_batch_size_);
-  auto left = im_mats.size() % max_batch_size_;
-  if (left != 0) {
-    batch_sizes.push_back(left);
-  }
+  const auto &batch_sizes =
+      Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
   for (auto batch : batch_sizes) {
@@ -80,7 +72,6 @@ void DetectYOLO::Process(const VecFloat &in_data, const VecInt &in_shape,
 
   net_.Forward(data_map, shape_map);
 
-  Gboxes->clear();
   for (int b = 0; b < in_shape[0]; ++b) {
     VecBoxF all_boxes;
     for (int n = 0; n < out_str_.size(); ++n) {
@@ -98,7 +89,7 @@ void DetectYOLO::Process(const VecFloat &in_data, const VecInt &in_shape,
                         &boxes);
       all_boxes.insert(all_boxes.begin(), boxes.begin(), boxes.end());
     }
-    Gboxes->push_back(Helper::NMS(all_boxes, nms_threshold_));
+    Gboxes->push_back(std::move(Helper::NMS(all_boxes, nms_threshold_)));
   }
 }
 
@@ -187,5 +178,7 @@ void DetectYOLO::ConvertDetections(float *data, const float *biases, int out_h,
   ConvertBoxes(version_, data, biases, num_classes_, num_km_, in_h_, in_w_,
                out_h, out_w, threshold_, boxes);
 }
+
+REGISTER_DETECT_METHOD(yolo, DetectYOLO);
 
 }  // namespace Algorithm

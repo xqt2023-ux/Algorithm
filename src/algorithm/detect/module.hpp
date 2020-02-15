@@ -1,0 +1,45 @@
+#ifndef SRC_ALGORITHM_DETECT_MODULE_HPP
+#define SRC_ALGORITHM_DETECT_MODULE_HPP
+
+#include "algorithm/method.hpp"
+
+namespace Algorithm {
+
+class IDetectMethod : public IMethod {
+ public:
+  explicit IDetectMethod(const Shadow::ArgumentHelper &arguments)
+      : IMethod(arguments) {}
+  ~IDetectMethod() override = default;
+
+  static std::string GetModuleName() { return "Detect"; }
+
+  virtual void Predict(const std::vector<cv::Mat> &im_mats,
+                       std::vector<VecBoxF> *Gboxes) = 0;
+
+  DISABLE_COPY_AND_ASSIGN(IDetectMethod);
+};
+
+#define REGISTER_DETECT_METHOD(name, ...) \
+  REGISTER_METHOD(Detect(name), __VA_ARGS__)
+
+class DetectModule {
+ public:
+  DetectModule(const tron::MetaNetParam &meta_net_param,
+               const Argument &arguments) {
+    method_ = std::dynamic_pointer_cast<IDetectMethod>(CreateMethod(
+        IDetectMethod::GetModuleName(), meta_net_param, arguments));
+  }
+
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat> &im_mats,
+                              std::vector<VecBoxF> &Gboxes);
+
+ private:
+  std::shared_ptr<IDetectMethod> method_ = nullptr;
+};
+
+#define DEFINE_DETECT_MODULE_RUN_FUNCTION(...) \
+  DEFINE_MODULE_RUN_FUNCTION(DetectModule, __VA_ARGS__)
+
+}  // namespace Algorithm
+
+#endif  // SRC_ALGORITHM_DETECT_MODULE_HPP

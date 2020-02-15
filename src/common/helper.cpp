@@ -8,6 +8,15 @@ namespace Algorithm {
 
 namespace Helper {
 
+VecInt SplitBatch(int num, int max_batch_size) {
+  VecInt batch_sizes(num / max_batch_size, max_batch_size);
+  auto left = num % max_batch_size;
+  if (left != 0) {
+    batch_sizes.push_back(left);
+  }
+  return batch_sizes;
+}
+
 void ConvertData(const cv::Mat &im_mat, float *data, const cv::Rect2f &roi,
                  int channel, int height, int width, int flag, bool transpose) {
   CHECK(!im_mat.empty());

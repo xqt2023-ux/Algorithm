@@ -20,15 +20,16 @@ int main(int argc, char const *argv[]) {
   meta_net_param.mutable_model_info()->set_method("feature");
 
   Argument arguments;
-  arguments.AddSingleArgument<int>("gpu_id", 0);
   arguments.AddSingleArgument<std::string>("backend_type", "Native");
+  arguments.AddSingleArgument<int>("device_id", 0);
+  arguments.AddSingleArgument<int>("max_batch_size", 8);
 
-  Extract method(meta_net_param, arguments);
+  Extract extract(meta_net_param, arguments);
 
   const auto &im_mat = cv::imread(im_file);
 
   Profiler profiler;
-  std::vector<std::map<std::string, std::vector<float>>> Gvalues;
+  std::vector<std::map<std::string, VecFloat>> Gvalues;
   for (int n = 0; n < loop_count; ++n) {
     VecBoxF boxes;
     for (int b = 0; b < batch_size; ++b) {
@@ -36,7 +37,9 @@ int main(int argc, char const *argv[]) {
     }
 
     profiler.tic("Predict");
-    method.Predict(im_mat, boxes, &Gvalues);
+    extract.Run<const cv::Mat &, const VecBoxF &,
+                std::vector<std::map<std::string, VecFloat>> &>(im_mat, boxes,
+                                                                Gvalues);
     profiler.toc("Predict");
   }
   LOG(INFO) << profiler.get_stats_str();

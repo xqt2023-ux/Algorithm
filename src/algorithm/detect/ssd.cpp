@@ -1,12 +1,11 @@
 #include "ssd.hpp"
 
-#include "common/log.hpp"
-
 namespace Algorithm {
 
-void DetectSSD::Setup(const tron::MetaNetParam &meta_net_param,
-                      const Shadow::ArgumentHelper &arguments) {
-  net_.Setup(arguments.GetSingleArgument<int>("gpu_id", 0));
+DetectSSD::DetectSSD(const tron::MetaNetParam &meta_net_param,
+                     const Shadow::ArgumentHelper &arguments)
+    : IDetectMethod(arguments) {
+  net_.Setup(device_id_);
 
   net_.LoadXModel(meta_net_param.network(0), arguments);
 
@@ -26,9 +25,6 @@ void DetectSSD::Setup(const tron::MetaNetParam &meta_net_param,
   in_w_ = in_shape_[3];
   in_num_ = in_c_ * in_h_ * in_w_;
 
-  max_batch_size_ =
-      arguments.GetSingleArgument<int>("max_batch_size", MAX_BATCH_SIZE);
-
   threshold_ = net_.get_single_argument<float>("threshold", 0.6);
   background_label_id_ = 0;
   nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3);
@@ -43,11 +39,8 @@ void DetectSSD::Predict(const std::vector<cv::Mat> &im_mats,
                         std::vector<VecBoxF> *Gboxes) {
   Gboxes->clear();
 
-  VecInt batch_sizes(im_mats.size() / max_batch_size_, max_batch_size_);
-  auto left = im_mats.size() % max_batch_size_;
-  if (left != 0) {
-    batch_sizes.push_back(left);
-  }
+  const auto &batch_sizes =
+      Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
   for (auto batch : batch_sizes) {
@@ -103,11 +96,14 @@ void DetectSSD::Process(const VecFloat &in_data, const VecInt &in_shape,
         box.ymin = out_data[3];
         box.xmax = out_data[4];
         box.ymax = out_data[5];
-        boxes.push_back(box);
+        boxes.push_back(std::move(box));
       }
     }
-    Gboxes->push_back(Helper::NMS(boxes, nms_threshold_));
+    Gboxes->push_back(std::move(Helper::NMS(boxes, nms_threshold_)));
   }
 }
+
+REGISTER_DETECT_METHOD(ssd, DetectSSD);
+REGISTER_DETECT_METHOD(refinedet, DetectSSD);
 
 }  // namespace Algorithm

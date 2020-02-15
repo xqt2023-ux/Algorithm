@@ -12,7 +12,7 @@ ExternalProject_Add(shadow
                     CMAKE_ARGS "-DCMAKE_INSTALL_PREFIX=${PROJECT_SOURCE_DIR}/third_party/shadow/build"
                                "-DUSE_CUDA=${USE_CUDA}"
                                "-DUSE_CUDNN=${USE_CUDNN}"
-                               "-DUSE_TensorRT=ON"
+                               "-DUSE_TensorRT=${USE_TensorRT}"
                     BUILD_COMMAND ""
                     INSTALL_COMMAND ""
                     TEST_COMMAND ""
