@@ -46,12 +46,48 @@ class Box {
   int label = -1;
 };
 
+template <typename T>
+class Polygon {
+ public:
+  Polygon() = default;
+  explicit Polygon(const std::vector<Point<T>> &points_t) : points(points_t) {}
+  Polygon(const std::vector<T> &x_t, const std::vector<T> &y_t) {
+    for (int n = 0; n < std::min(x_t.size(), y_t.size()); ++n) {
+      points.emplace_back(x_t[n], y_t[n]);
+    }
+  }
+
+  template <typename V>
+  Box<V> box() const {
+    Box<V> box;
+    if (!points.empty()) {
+      box.xmin = points[0].x, box.ymin = points[0].y;
+      box.xmax = points[0].x, box.ymax = points[0].y;
+      for (const auto &point : points) {
+        box.xmin = std::min(box.xmin, point.x);
+        box.ymin = std::min(box.ymin, point.y);
+        box.xmax = std::max(box.xmax, point.x);
+        box.ymax = std::max(box.ymax, point.y);
+      }
+      box.score = score;
+      box.label = label;
+    }
+    return box;
+  }
+
+  std::vector<Point<T>> points;
+  float score = 0;
+  int label = -1;
+};
+
 using PointI = Point<int>;
 using PointF = Point<float>;
 using RectI = Rect<int>;
 using RectF = Rect<float>;
 using BoxI = Box<int>;
 using BoxF = Box<float>;
+using PolygonI = Polygon<int>;
+using PolygonF = Polygon<float>;
 
 using VecPointI = std::vector<PointI>;
 using VecPointF = std::vector<PointF>;
@@ -59,6 +95,8 @@ using VecRectI = std::vector<RectI>;
 using VecRectF = std::vector<RectF>;
 using VecBoxI = std::vector<BoxI>;
 using VecBoxF = std::vector<BoxF>;
+using VecPolygonI = std::vector<PolygonI>;
+using VecPolygonF = std::vector<PolygonF>;
 
 using VecChar = std::vector<char>;
 using VecUChar = std::vector<unsigned char>;
@@ -72,8 +110,9 @@ using VecString = std::vector<std::string>;
 
 namespace Algorithm {
 
+template <typename T>
 cv::Mat PerspectiveAlignment(const cv::Mat &im_mat,
-                             const std::vector<cv::Point2f> &points, int dst_h,
+                             const std::vector<Point<T>> &points, int dst_h,
                              int dst_w);
 
 }  // namespace Algorithm
@@ -99,6 +138,7 @@ class Argument {
 class DetectModule;
 class ExtractModule;
 class OCRModule;
+class LandmarkModule;
 
 template <typename Impl>
 class ModuleHandle {
@@ -116,6 +156,7 @@ class ModuleHandle {
 using Detect = ModuleHandle<DetectModule>;
 using Extract = ModuleHandle<ExtractModule>;
 using OCR = ModuleHandle<OCRModule>;
+using Landmark = ModuleHandle<LandmarkModule>;
 
 }  // namespace Algorithm
 

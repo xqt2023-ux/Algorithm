@@ -1,0 +1,220 @@
+#include "east.hpp"
+
+#include "lanms.hpp"
+
+namespace Algorithm {
+
+#define MUTILFACTOR 10000.0f
+
+void polys2floats(const std::vector<lanms::Polygon> &polys,
+                  std::vector<float> &boxes) {
+  boxes.clear();
+  for (const auto &p : polys) {
+    const auto &poly = p.poly;
+    boxes.push_back(float(poly[0].X) / MUTILFACTOR);
+    boxes.push_back(float(poly[0].Y) / MUTILFACTOR);
+    boxes.push_back(float(poly[1].X) / MUTILFACTOR);
+    boxes.push_back(float(poly[1].Y) / MUTILFACTOR);
+    boxes.push_back(float(poly[2].X) / MUTILFACTOR);
+    boxes.push_back(float(poly[2].Y) / MUTILFACTOR);
+    boxes.push_back(float(poly[3].X) / MUTILFACTOR);
+    boxes.push_back(float(poly[3].Y) / MUTILFACTOR);
+    boxes.push_back(p.score);
+  }
+}
+
+void post_process(const float *data, int out_h, int out_w,
+                  VecPolygonF *polygons) {
+  polygons->clear();
+
+  cv::Mat score_map(out_h, out_w, CV_32F);
+  auto *score_ptr = reinterpret_cast<float *>(score_map.data);
+
+  std::vector<float> boxes;
+  for (int h = 0; h < out_h; ++h) {
+    for (int w = 0; w < out_w; ++w) {
+      float box_score = *data++;
+      *score_ptr++ = box_score;
+      if (box_score < 0.2) {
+        data += 5;
+      } else {
+        float p[10], rotate_matrix_x[2], rotate_matrix_y[2];
+
+        float d0 = *data++;
+        float d1 = *data++;
+        float d2 = *data++;
+        float d3 = *data++;
+        float angle = *data++;
+        if (angle > 0) {
+          p[0] = 0;
+          p[1] = -d0 - d2;
+          p[2] = d1 + d3;
+          p[3] = p[1];
+          p[4] = p[2];
+          p[5] = 0;
+          p[6] = 0;
+          p[7] = 0;
+          p[8] = d3;
+          p[9] = -d2;
+          rotate_matrix_x[0] = std::cos(angle);
+          rotate_matrix_x[1] = std::sin(angle);
+          rotate_matrix_y[0] = -std::sin(angle);
+          rotate_matrix_y[1] = std::cos(angle);
+        } else {
+          p[0] = -d1 - d3;
+          p[1] = -d0 - d2;
+          p[2] = 0;
+          p[3] = p[1];
+          p[4] = 0;
+          p[5] = 0;
+          p[6] = p[0];
+          p[7] = 0;
+          p[8] = -d1;
+          p[9] = -d2;
+          rotate_matrix_x[0] = std::cos(-angle);
+          rotate_matrix_x[1] = -std::sin(-angle);
+          rotate_matrix_y[0] = std::sin(-angle);
+          rotate_matrix_y[1] = std::cos(-angle);
+        }
+
+        float temp_rx[5], temp_ry[5];
+        temp_rx[0] = p[0] * rotate_matrix_x[0] + p[1] * rotate_matrix_x[1];
+        temp_rx[1] = p[2] * rotate_matrix_x[0] + p[3] * rotate_matrix_x[1];
+        temp_rx[2] = p[4] * rotate_matrix_x[0] + p[5] * rotate_matrix_x[1];
+        temp_rx[3] = p[6] * rotate_matrix_x[0] + p[7] * rotate_matrix_x[1];
+        temp_rx[4] = p[8] * rotate_matrix_x[0] + p[9] * rotate_matrix_x[1];
+        temp_ry[0] = p[0] * rotate_matrix_y[0] + p[1] * rotate_matrix_y[1];
+        temp_ry[1] = p[2] * rotate_matrix_y[0] + p[3] * rotate_matrix_y[1];
+        temp_ry[2] = p[4] * rotate_matrix_y[0] + p[5] * rotate_matrix_y[1];
+        temp_ry[3] = p[6] * rotate_matrix_y[0] + p[7] * rotate_matrix_y[1];
+        temp_ry[4] = p[8] * rotate_matrix_y[0] + p[9] * rotate_matrix_y[1];
+
+        float p3_in_origin_x = w * 4 - temp_rx[4];
+        float p3_in_origin_y = h * 4 - temp_ry[4];
+
+        boxes.push_back((temp_rx[0] + p3_in_origin_x) * MUTILFACTOR);
+        boxes.push_back((temp_ry[0] + p3_in_origin_y) * MUTILFACTOR);
+        boxes.push_back((temp_rx[1] + p3_in_origin_x) * MUTILFACTOR);
+        boxes.push_back((temp_ry[1] + p3_in_origin_y) * MUTILFACTOR);
+        boxes.push_back((temp_rx[2] + p3_in_origin_x) * MUTILFACTOR);
+        boxes.push_back((temp_ry[2] + p3_in_origin_y) * MUTILFACTOR);
+        boxes.push_back((temp_rx[3] + p3_in_origin_x) * MUTILFACTOR);
+        boxes.push_back((temp_ry[3] + p3_in_origin_y) * MUTILFACTOR);
+        boxes.push_back(box_score);
+      }
+    }
+  }
+
+  const auto &polys =
+      lanms::merge_quadrangle_n9(boxes.data(), boxes.size() / 9, 0.2);
+
+  polys2floats(polys, boxes);
+
+  const auto *boxes_ptr = boxes.data();
+  for (int n = 0; n < boxes.size() / 9; ++n, boxes_ptr += 9) {
+    std::vector<std::vector<cv::Point>> points(1);
+    for (int k = 0; k < 4; ++k) {
+      points[0].emplace_back(boxes_ptr[2 * k] / 4, boxes_ptr[2 * k + 1] / 4);
+    }
+    cv::Mat mask(out_h, out_w, CV_8U, cv::Scalar(0));
+    cv::fillPoly(mask, points, cv::Scalar(255));
+
+    const auto &mean = cv::mean(score_map, mask);
+
+    if (mean[0] > 0.1) {
+      PolygonF polygon{};
+      for (int k = 0; k < 4; ++k) {
+        polygon.points.emplace_back(boxes_ptr[2 * k], boxes_ptr[2 * k + 1]);
+      }
+      polygon.score = boxes_ptr[8];
+      polygon.label = 1;
+      polygons->push_back(std::move(polygon));
+    }
+  }
+}
+
+LandmarkEAST::LandmarkEAST(const tron::MetaNetParam &meta_net_param,
+                           const Shadow::ArgumentHelper &arguments)
+    : ILandmarkMethod(arguments) {
+  net_.Setup(device_id_);
+
+  net_.LoadXModel(meta_net_param.network(0), arguments);
+
+  const auto &in_blob = net_.in_blob();
+  CHECK_EQ(in_blob.size(), 1);
+  in_str_ = in_blob[0];
+
+  const auto &out_blob = net_.out_blob();
+  CHECK_EQ(out_blob.size(), 1);
+  out_str_ = out_blob[0];
+
+  in_shape_ = net_.GetBlobShapeByName<float>(in_str_);
+  CHECK_EQ(in_shape_.size(), 4);
+
+  in_c_ = in_shape_[1];
+  in_h_ = in_shape_[2];
+  in_w_ = in_shape_[3];
+  in_num_ = in_c_ * in_h_ * in_w_;
+}
+
+void LandmarkEAST::Predict(const std::vector<cv::Mat> &im_mats,
+                           std::vector<VecPolygonF> *Gpolygons) {
+  Gpolygons->clear();
+
+  const auto &batch_sizes =
+      Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
+
+  int count = 0;
+  for (auto batch : batch_sizes) {
+    in_shape_[0] = batch;
+    in_data_.resize(batch * in_num_);
+    for (int b = 0; b < batch; ++b) {
+      const auto &im_resize =
+          Helper::ResizeWithRatio(im_mats[count++], in_h_, in_w_);
+      Helper::ConvertData(im_resize, in_data_.data() + b * in_num_,
+                          cv::Rect2f(0, 0, 1, 1), in_c_, in_h_, in_w_, 0);
+    }
+
+    Process(in_data_, in_shape_, Gpolygons);
+  }
+
+  CHECK_EQ(im_mats.size(), Gpolygons->size());
+
+  for (int n = 0; n < im_mats.size(); ++n) {
+    const auto &im_mat = im_mats[n];
+    float r = std::max(im_mat.rows / static_cast<float>(in_h_),
+                       im_mat.cols / static_cast<float>(in_w_));
+    for (auto &polygon : Gpolygons->at(n)) {
+      for (auto &point : polygon.points) {
+        point.x *= r;
+        point.y *= r;
+      }
+    }
+  }
+}
+
+void LandmarkEAST::Process(const VecFloat &in_data, const VecInt &in_shape,
+                           std::vector<VecPolygonF> *Gpolygons) {
+  std::map<std::string, void *> data_map;
+  std::map<std::string, VecInt> shape_map;
+  data_map[in_str_] = const_cast<float *>(in_data.data());
+  shape_map[in_str_] = in_shape;
+
+  net_.Forward(data_map, shape_map);
+
+  const auto *out_data = net_.GetBlobDataByName<float>(out_str_);
+  const auto &out_shape = net_.GetBlobShapeByName<float>(out_str_);
+
+  int batch = out_shape[0],
+      out_offset = out_shape[1] * out_shape[2] * out_shape[3];
+
+  for (int b = 0; b < batch; ++b, out_data += out_offset) {
+    VecPolygonF landmarks;
+    post_process(out_data, out_shape[1], out_shape[2], &landmarks);
+    Gpolygons->push_back(std::move(landmarks));
+  }
+}
+
+REGISTER_LANDMARK_METHOD(east, LandmarkEAST);
+
+}  // namespace Algorithm

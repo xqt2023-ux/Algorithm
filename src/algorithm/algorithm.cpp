@@ -4,23 +4,34 @@
 
 namespace Algorithm {
 
+template <typename T>
 cv::Mat PerspectiveAlignment(const cv::Mat& im_mat,
-                             const std::vector<cv::Point2f>& points, int dst_h,
+                             const std::vector<Point<T>>& points, int dst_h,
                              int dst_w) {
   CHECK_EQ(points.size(), 4);
 
-  std::vector<cv::Point2f> dst_points{{0, 0},
-                                      {float(dst_w), 0},
-                                      {float(dst_w), float(dst_h)},
-                                      {0, float(dst_h)}};
+  std::vector<cv::Point2f> cv_points;
+  for (const auto& point : points) {
+    cv_points.emplace_back(point.x, point.y);
+  }
 
-  const auto& transform = cv::getPerspectiveTransform(points, dst_points);
+  std::vector<cv::Point2f> dst_points{{0.f, 0.f},
+                                      {float(dst_w), 0.f},
+                                      {float(dst_w), float(dst_h)},
+                                      {0.f, float(dst_h)}};
+
+  const auto& transform = cv::getPerspectiveTransform(cv_points, dst_points);
 
   cv::Mat aligned_mat;
   cv::warpPerspective(im_mat, aligned_mat, transform, cv::Size(dst_w, dst_h));
 
-  return aligned_mat;
+  return std::move(aligned_mat);
 }
+
+template cv::Mat PerspectiveAlignment(const cv::Mat&, const VecPointF&, int,
+                                      int);
+template cv::Mat PerspectiveAlignment(const cv::Mat&, const VecPointI&, int,
+                                      int);
 
 }  // namespace Algorithm
 

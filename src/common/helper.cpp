@@ -107,6 +107,23 @@ void ConvertData(const cv::Mat &im_mat, float *data, const cv::Rect2f &roi,
   }
 }
 
+cv::Mat ResizeWithRatio(const cv::Mat &im_mat, int height, int width) {
+  float im_h = im_mat.rows, im_w = im_mat.cols;
+
+  float r = std::min(height / im_h, width / im_w);
+
+  int im_r_h = static_cast<int>(im_h * r), im_r_w = static_cast<int>(im_w * r);
+
+  cv::Mat im_resize;
+  cv::resize(im_mat, im_resize, cv::Size(im_r_w, im_r_h));
+
+  cv::Mat im_out;
+  cv::copyMakeBorder(im_resize, im_out, 0, height - im_r_h, 0, width - im_r_w,
+                     cv::BORDER_CONSTANT, cv::Scalar(0));
+
+  return im_out;
+}
+
 template <typename T>
 inline T Size(const Box<T> &box) {
   return (box.xmax - box.xmin) * (box.ymax - box.ymin);
