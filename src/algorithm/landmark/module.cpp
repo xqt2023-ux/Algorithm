@@ -19,8 +19,8 @@ DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const cv::Mat &im_mat, const VecBoxF &boxes,
     int im_h = im_mat.rows, im_w = im_mat.cols;
     for (auto &polygon : Gpolygons[n]) {
       for (auto &point : polygon.points) {
-        point.x = std::max(std::min(point.x + box.xmin, im_w - 1.f), 0.f);
-        point.y = std::max(std::min(point.y + box.ymin, im_h - 1.f), 0.f);
+        point.x = Util::constrain(0.f, im_w - 1.f, point.x + box.xmin);
+        point.y = Util::constrain(0.f, im_h - 1.f, point.y + box.ymin);
       }
     }
   }
@@ -29,6 +29,17 @@ DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const cv::Mat &im_mat, const VecBoxF &boxes,
 DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const std::vector<cv::Mat> &im_mats,
                                     std::vector<VecPolygonF> &Gpolygons) {
   method_->Predict(im_mats, &Gpolygons);
+
+  for (int n = 0; n < im_mats.size(); ++n) {
+    const auto &im_mat = im_mats[n];
+    int im_h = im_mat.rows, im_w = im_mat.cols;
+    for (auto &polygon : Gpolygons[n]) {
+      for (auto &point : polygon.points) {
+        point.x = Util::constrain(0.f, im_w - 1.f, point.x);
+        point.y = Util::constrain(0.f, im_h - 1.f, point.y);
+      }
+    }
+  }
 }
 
 }  // namespace Algorithm

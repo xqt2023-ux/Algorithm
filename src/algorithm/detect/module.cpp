@@ -12,10 +12,10 @@ DEFINE_DETECT_MODULE_RUN_FUNCTION(const std::vector<cv::Mat> &im_mats,
     const auto &im_mat = im_mats[n];
     int im_h = im_mat.rows, im_w = im_mat.cols;
     for (auto &object : Gboxes[n]) {
-      object.xmin = std::max(std::min(object.xmin, im_w - 1.f), 0.f);
-      object.ymin = std::max(std::min(object.ymin, im_h - 1.f), 0.f);
-      object.xmax = std::max(std::min(object.xmax, im_w - 1.f), 0.f);
-      object.ymax = std::max(std::min(object.ymax, im_h - 1.f), 0.f);
+      object.xmin = Util::constrain(0.f, im_w - 1.f, object.xmin);
+      object.ymin = Util::constrain(0.f, im_h - 1.f, object.ymin);
+      object.xmax = Util::constrain(0.f, im_w - 1.f, object.xmax);
+      object.ymax = Util::constrain(0.f, im_h - 1.f, object.ymax);
     }
   }
 }
