@@ -37,18 +37,27 @@ template cv::Mat PerspectiveAlignment(const cv::Mat&, const VecPointI&, int,
 
 namespace Algorithm {
 
-const std::map<std::string, tron::Argument>& Argument::GetArguments() const {
-  return arguments_;
+bool Argument::HasArgument(const std::string& name) const {
+  return arguments_.count(name) > 0;
 }
 
-#define INSTANTIATE_SINGLE_ARGUMENT(fieldname, T)                           \
-  template <>                                                               \
-  void Argument::AddSingleArgument<T>(const std::string& name,              \
-                                      const T& value) {                     \
-    CHECK(!arguments_.count(name)) << "Duplicated argument name: " << name; \
-    arguments_[name] = {};                                                  \
-    arguments_[name].set_name(name);                                        \
-    arguments_[name].set_##fieldname(value);                                \
+#define INSTANTIATE_SINGLE_ARGUMENT(fieldname, T)                      \
+  template <>                                                          \
+  T Argument::GetSingleArgument<T>(const std::string& name,            \
+                                   const T& default_value) const {     \
+    if (!HasArgument(name)) {                                          \
+      return default_value;                                            \
+    }                                                                  \
+    CHECK(arguments_.at(name).has_##fieldname());                      \
+    return arguments_.at(name).fieldname();                            \
+  }                                                                    \
+  template <>                                                          \
+  void Argument::AddSingleArgument<T>(const std::string& name,         \
+                                      const T& value) {                \
+    CHECK(!HasArgument(name)) << "Duplicated argument name: " << name; \
+    arguments_[name] = {};                                             \
+    arguments_[name].set_name(name);                                   \
+    arguments_[name].set_##fieldname(value);                           \
   }
 
 INSTANTIATE_SINGLE_ARGUMENT(s_f, float);
@@ -59,9 +68,21 @@ INSTANTIATE_SINGLE_ARGUMENT(s_s, std::string);
 
 #define INSTANTIATE_REPEATED_ARGUMENT(fieldname, T)                         \
   template <>                                                               \
+  std::vector<T> Argument::GetRepeatedArgument<T>(                          \
+      const std::string& name, const std::vector<T>& default_value) const { \
+    if (!HasArgument(name)) {                                               \
+      return default_value;                                                 \
+    }                                                                       \
+    std::vector<T> values;                                                  \
+    for (auto v : arguments_.at(name).fieldname()) {                        \
+      values.push_back(v);                                                  \
+    }                                                                       \
+    return values;                                                          \
+  }                                                                         \
+  template <>                                                               \
   void Argument::AddRepeatedArgument<T>(const std::string& name,            \
                                         const std::vector<T>& value) {      \
-    CHECK(!arguments_.count(name)) << "Duplicated argument name: " << name; \
+    CHECK(!HasArgument(name)) << "Duplicated argument name: " << name;      \
     arguments_[name] = {};                                                  \
     arguments_[name].set_name(name);                                        \
     for (auto v : value) {                                                  \
@@ -74,5 +95,9 @@ INSTANTIATE_REPEATED_ARGUMENT(v_i, int);
 INSTANTIATE_REPEATED_ARGUMENT(v_i, bool);
 INSTANTIATE_REPEATED_ARGUMENT(v_s, std::string);
 #undef INSTANTIATE_REPEATED_ARGUMENT
+
+const std::map<std::string, tron::Argument>& Argument::GetArguments() const {
+  return arguments_;
+}
 
 }  // namespace Algorithm

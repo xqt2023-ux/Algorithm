@@ -123,13 +123,22 @@ class Argument {
  public:
   Argument() = default;
 
-  const std::map<std::string, tron::Argument> &GetArguments() const;
+  bool HasArgument(const std::string &name) const;
+
+  template <typename T>
+  T GetSingleArgument(const std::string &name, const T &default_value) const;
+  template <typename T>
+  std::vector<T> GetRepeatedArgument(
+      const std::string &name,
+      const std::vector<T> &default_value = std::vector<T>()) const;
 
   template <typename T>
   void AddSingleArgument(const std::string &name, const T &value);
   template <typename T>
   void AddRepeatedArgument(const std::string &name,
                            const std::vector<T> &value);
+
+  const std::map<std::string, tron::Argument> &GetArguments() const;
 
  private:
   std::map<std::string, tron::Argument> arguments_;
