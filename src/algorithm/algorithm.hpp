@@ -10,6 +10,8 @@
 
 #include "proto/tron.pb.h"
 
+#include "version.hpp"
+
 namespace Algorithm {
 
 template <typename T>

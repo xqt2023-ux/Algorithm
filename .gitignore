@@ -3,6 +3,7 @@ build
 data
 models
 third_party
+src/algorithm/version.hpp
 *_pb2.py
 *.pb.cc
 *.pb.h

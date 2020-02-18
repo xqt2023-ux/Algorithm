@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.5)
-project(algorithm)
+project(algorithm VERSION 0.0.1)
 
 option(USE_Protobuf "Use Protobuf" ON)
 option(USE_OpenCV "Use OpenCV to read, write and show image" ON)

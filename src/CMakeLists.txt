@@ -10,7 +10,7 @@ include_directories(".")
 add_library(algorithm ${algorithm_public_hdr} ${algorithm_lib_src})
 target_link_libraries(algorithm ${Algorithm_LINKER_LIBS})
 install(TARGETS algorithm DESTINATION ${Algorithm_INSTALL_LIB_PREFIX})
-install(FILES algorithm/algorithm.hpp
+install(FILES algorithm/algorithm.hpp algorithm/version.hpp
         DESTINATION ${Algorithm_INSTALL_INCLUDE_PREFIX}/algorithm)
 
 if (${BUILD_EXAMPLES})
