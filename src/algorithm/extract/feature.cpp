@@ -13,9 +13,12 @@ ExtractFeature::ExtractFeature(const tron::MetaNetParam &meta_net_param,
   CHECK_EQ(in_blob.size(), 1);
   in_str_ = in_blob[0];
 
-  const auto &out_blob = net_.out_blob();
-  CHECK_EQ(out_blob.size(), 1);
-  out_str_ = out_blob[0];
+  if (net_.has_argument("out_blob")) {
+    out_str_ = net_.get_repeated_argument<std::string>("out_blob");
+  } else {
+    out_str_ = net_.out_blob();
+  }
+  CHECK_GE(out_str_.size(), 1);
 
   in_shape_ = net_.GetBlobShapeByName<float>(in_str_);
   CHECK_EQ(in_shape_.size(), 4);
@@ -27,6 +30,9 @@ ExtractFeature::ExtractFeature(const tron::MetaNetParam &meta_net_param,
 
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", true);
   do_normalize_ = net_.get_single_argument<bool>("do_normalize", false);
+
+  categories_ = arguments.GetRepeatedArgument<std::string>("categories");
+  CHECK_EQ(out_str_.size(), categories_.size());
 }
 
 void ExtractFeature::Predict(
@@ -66,28 +72,27 @@ void ExtractFeature::Process(
 
   net_.Forward(data_map, shape_map);
 
-  const auto *out_data = net_.GetBlobDataByName<float>(out_str_);
-  const auto &out_shape = net_.GetBlobShapeByName<float>(out_str_);
+  std::vector<const float *> out_data;
+  VecInt out_c;
+  for (const auto &out_str : out_str_) {
+    out_data.push_back(net_.GetBlobDataByName<float>(out_str));
+    const auto &shape = net_.GetBlobShapeByName<float>(out_str);
+    CHECK_GE(shape.size(), 2);
+    CHECK_EQ(shape[0], in_shape[0]);
+    out_c.push_back(std::accumulate(shape.begin() + 1, shape.end(), 1,
+                                    std::multiplies<int>()));
+  }
 
-  int batch = out_shape[0], out_c = out_shape[1];
-
-  for (int b = 0; b < batch; ++b, out_data += out_c) {
-    VecFloat feature(out_data, out_data + out_c);
-
-    if (do_normalize_) {
-      double sum_f = 0;
-      for (auto f : feature) {
-        sum_f += f * f;
-      }
-      double norm = std::sqrt(sum_f);
-      for (auto &f : feature) {
-        f /= norm;
-      }
-    }
-
+  for (int b = 0; b < in_shape[0]; ++b) {
     std::map<std::string, VecFloat> fea_map;
-    fea_map["feature"] = feature;
-
+    for (int n = 0; n < out_str_.size(); ++n) {
+      VecFloat feature(out_data[n], out_data[n] + out_c[n]);
+      if (do_normalize_) {
+        Helper::Normalize(feature);
+      }
+      fea_map.insert({categories_[n], feature});
+      out_data[n] += out_c[n];
+    }
     Gvalues->push_back(std::move(fea_map));
   }
 }

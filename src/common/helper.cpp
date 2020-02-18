@@ -17,6 +17,17 @@ VecInt SplitBatch(int num, int max_batch_size) {
   return batch_sizes;
 }
 
+void Normalize(VecFloat &feature) {
+  double sum_f = 0;
+  for (auto f : feature) {
+    sum_f += f * f;
+  }
+  double norm = std::sqrt(sum_f);
+  for (auto &f : feature) {
+    f /= norm;
+  }
+}
+
 void ConvertData(const cv::Mat &im_mat, float *data, const cv::Rect2f &roi,
                  int channel, int height, int width, int flag, bool transpose) {
   CHECK(!im_mat.empty());

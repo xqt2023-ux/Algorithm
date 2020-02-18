@@ -23,6 +23,7 @@ int main(int argc, char const *argv[]) {
   arguments.AddSingleArgument<std::string>("backend_type", "Native");
   arguments.AddSingleArgument<int>("device_id", 0);
   arguments.AddSingleArgument<int>("max_batch_size", 8);
+  arguments.AddRepeatedArgument<std::string>("categories", {"feature"});
 
   Extract extract(meta_net_param, arguments);
 

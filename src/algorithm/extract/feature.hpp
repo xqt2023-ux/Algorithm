@@ -20,7 +20,9 @@ class ExtractFeature final : public IExtractMethod {
   Shadow::Network net_;
   VecFloat in_data_;
   VecInt in_shape_;
-  std::string in_str_, out_str_;
+  VecString categories_;
+  std::string in_str_;
+  VecString out_str_;
   int in_num_, in_c_, in_h_, in_w_;
   bool is_bgr_, do_normalize_;
 };
