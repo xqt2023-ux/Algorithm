@@ -33,6 +33,8 @@ DetectSSD::DetectSSD(const tron::MetaNetParam &meta_net_param,
   for (auto label : selected_labels) {
     selected_labels_.insert(label);
   }
+
+  pipeline_ = std::make_shared<CommonPipeLine>(in_c_, in_h_, in_w_);
 }
 
 void DetectSSD::Predict(const std::vector<cv::Mat> &im_mats,
@@ -44,14 +46,16 @@ void DetectSSD::Predict(const std::vector<cv::Mat> &im_mats,
 
   int count = 0;
   for (auto batch : batch_sizes) {
-    in_shape_[0] = batch;
     in_data_.resize(batch * in_num_);
     for (int b = 0; b < batch; ++b) {
-      Helper::ConvertData(im_mats[count++], in_data_.data() + b * in_num_,
-                          cv::Rect2f(0, 0, 1, 1), in_c_, in_h_, in_w_);
+      std::vector<const void *> inputs = {&im_mats[count++]};
+      std::vector<void *> outputs = {in_data_.data() + b * in_num_};
+      pipeline_->Run(inputs, outputs);
     }
 
-    Process(in_data_, in_shape_, Gboxes);
+    in_shape_[0] = batch;
+
+    Process({{in_str_, in_data_.data()}}, {{in_str_, in_shape_}}, Gboxes);
   }
 
   CHECK_EQ(im_mats.size(), Gboxes->size());
@@ -67,13 +71,9 @@ void DetectSSD::Predict(const std::vector<cv::Mat> &im_mats,
   }
 }
 
-void DetectSSD::Process(const VecFloat &in_data, const VecInt &in_shape,
+void DetectSSD::Process(const std::map<std::string, void *> &data_map,
+                        const std::map<std::string, VecInt> &shape_map,
                         std::vector<VecBoxF> *Gboxes) {
-  std::map<std::string, void *> data_map;
-  std::map<std::string, VecInt> shape_map;
-  data_map[in_str_] = const_cast<float *>(in_data.data());
-  shape_map[in_str_] = in_shape;
-
   net_.Forward(data_map, shape_map);
 
   const auto *out_data = net_.GetBlobDataByName<float>(out_str_);

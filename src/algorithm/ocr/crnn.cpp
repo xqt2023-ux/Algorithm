@@ -26,6 +26,8 @@ OCRCRNN::OCRCRNN(const tron::MetaNetParam &meta_net_param,
   in_num_ = in_c_ * in_h_ * in_w_;
 
   keys_ = net_.get_repeated_argument<std::string>("keys");
+
+  pipeline_ = std::make_shared<CommonPipeLine>(in_c_, in_h_, in_w_);
 }
 
 void OCRCRNN::Predict(const std::vector<cv::Mat> &im_mats,
@@ -37,28 +39,27 @@ void OCRCRNN::Predict(const std::vector<cv::Mat> &im_mats,
 
   int count = 0;
   for (auto batch : batch_sizes) {
-    in_shape_[0] = batch;
     in_data_.resize(batch * in_num_);
     for (int b = 0; b < batch; ++b) {
       const auto &im_mat = im_mats[count++];
       cv::Mat im_gray;
       cv::cvtColor(im_mat, im_gray, cv::COLOR_BGR2GRAY);
       cv::equalizeHist(im_gray, im_gray);
-      Helper::ConvertData(im_gray, in_data_.data() + b * in_num_,
-                          cv::Rect2f(0, 0, 1, 1), in_c_, in_h_, in_w_);
+
+      std::vector<const void *> inputs = {&im_gray};
+      std::vector<void *> outputs = {in_data_.data() + b * in_num_};
+      pipeline_->Run(inputs, outputs);
     }
 
-    Process(in_data_, in_shape_, objects);
+    in_shape_[0] = batch;
+
+    Process({{in_str_, in_data_.data()}}, {{in_str_, in_shape_}}, objects);
   }
 }
 
-void OCRCRNN::Process(const VecFloat &in_data, const VecInt &in_shape,
+void OCRCRNN::Process(const std::map<std::string, void *> &data_map,
+                      const std::map<std::string, VecInt> &shape_map,
                       std::vector<OCRObject> *objects) {
-  std::map<std::string, void *> data_map;
-  std::map<std::string, VecInt> shape_map;
-  data_map[in_str_] = const_cast<float *>(in_data.data());
-  shape_map[in_str_] = in_shape;
-
   net_.Forward(data_map, shape_map);
 
   const auto *out_data = net_.GetBlobDataByName<float>(out_str_);

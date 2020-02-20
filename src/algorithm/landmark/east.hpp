@@ -14,7 +14,8 @@ class LandmarkEAST final : public ILandmarkMethod {
                std::vector<VecPolygonF> *Gpolygons) override;
 
  private:
-  void Process(const VecFloat &in_data, const VecInt &in_shape,
+  void Process(const std::map<std::string, void *> &data_map,
+               const std::map<std::string, VecInt> &shape_map,
                std::vector<VecPolygonF> *Gpolygons);
 
   Shadow::Network net_;

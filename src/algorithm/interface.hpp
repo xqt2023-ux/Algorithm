@@ -2,6 +2,7 @@
 #define SRC_ALGORITHM_INTERFACE_HPP
 
 #include "algorithm.hpp"
+#include "pipeline.hpp"
 
 #include "common/common.hpp"
 #include "common/helper.hpp"
@@ -22,8 +23,16 @@ class IMethod {
   }
   virtual ~IMethod() = default;
 
+  virtual bool SupportExternalPipeLine() const { return false; };
+
+  void SetPipeLine(const std::shared_ptr<IPipeLine> &pipeline) {
+    pipeline_ = pipeline;
+  }
+
  protected:
   int device_id_ = 0, max_batch_size_ = 8;
+
+  std::shared_ptr<IPipeLine> pipeline_ = nullptr;
 
   DISABLE_COPY_AND_ASSIGN(IMethod);
 };
@@ -54,11 +63,17 @@ namespace Algorithm {
     impl_->Run(std::forward<Args>(args)...);                              \
   }
 
-#define DEFINE_MODULE_COMMON_FIELD(Type)                               \
-  Type##Module(const tron::MetaNetParam &meta_net_param,               \
-               const Argument &arguments) {                            \
-    method_ = std::dynamic_pointer_cast<I##Type##Method>(CreateMethod( \
-        I##Type##Method::GetModuleName(), meta_net_param, arguments)); \
+#define DEFINE_MODULE_COMMON_FIELD(Type)                                   \
+  Type##Module(const tron::MetaNetParam &meta_net_param,                   \
+               const Argument &arguments) {                                \
+    method_ = std::dynamic_pointer_cast<I##Type##Method>(CreateMethod(     \
+        I##Type##Method::GetModuleName(), meta_net_param, arguments));     \
+  }                                                                        \
+  void SetPipeLine(const std::shared_ptr<IPipeLine> &pipeline) {           \
+    CHECK(method_->SupportExternalPipeLine())                              \
+        << "External pipeline is not supported";                           \
+    method_->SetPipeLine(pipeline);                                        \
+    LOG(INFO) << "Finished setup external pipeline: " << pipeline->Name(); \
   }
 
 #define DECLARE_MODULE_RUN_FUNCTION(...) void Run(__VA_ARGS__)

@@ -155,6 +155,8 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam &meta_net_param,
   in_h_ = in_shape_[2];
   in_w_ = in_shape_[3];
   in_num_ = in_c_ * in_h_ * in_w_;
+
+  pipeline_ = std::make_shared<CommonPipeLine>(in_c_, in_h_, in_w_, 0, true);
 }
 
 void LandmarkEAST::Predict(const std::vector<cv::Mat> &im_mats,
@@ -166,16 +168,16 @@ void LandmarkEAST::Predict(const std::vector<cv::Mat> &im_mats,
 
   int count = 0;
   for (auto batch : batch_sizes) {
-    in_shape_[0] = batch;
     in_data_.resize(batch * in_num_);
     for (int b = 0; b < batch; ++b) {
-      const auto &im_resize =
-          Helper::ResizeWithRatio(im_mats[count++], in_h_, in_w_);
-      Helper::ConvertData(im_resize, in_data_.data() + b * in_num_,
-                          cv::Rect2f(0, 0, 1, 1), in_c_, in_h_, in_w_, 0);
+      std::vector<const void *> inputs = {&im_mats[count++]};
+      std::vector<void *> outputs = {in_data_.data() + b * in_num_};
+      pipeline_->Run(inputs, outputs);
     }
 
-    Process(in_data_, in_shape_, Gpolygons);
+    in_shape_[0] = batch;
+
+    Process({{in_str_, in_data_.data()}}, {{in_str_, in_shape_}}, Gpolygons);
   }
 
   CHECK_EQ(im_mats.size(), Gpolygons->size());
@@ -193,13 +195,9 @@ void LandmarkEAST::Predict(const std::vector<cv::Mat> &im_mats,
   }
 }
 
-void LandmarkEAST::Process(const VecFloat &in_data, const VecInt &in_shape,
+void LandmarkEAST::Process(const std::map<std::string, void *> &data_map,
+                           const std::map<std::string, VecInt> &shape_map,
                            std::vector<VecPolygonF> *Gpolygons) {
-  std::map<std::string, void *> data_map;
-  std::map<std::string, VecInt> shape_map;
-  data_map[in_str_] = const_cast<float *>(in_data.data());
-  shape_map[in_str_] = in_shape;
-
   net_.Forward(data_map, shape_map);
 
   const auto *out_data = net_.GetBlobDataByName<float>(out_str_);

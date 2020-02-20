@@ -29,6 +29,8 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam &meta_net_param,
   biases_ = net_.get_repeated_argument<float>("biases");
 
   CHECK_EQ(out_str_.size(), biases_.size() / num_km_ / 2);
+
+  pipeline_ = std::make_shared<CommonPipeLine>(in_c_, in_h_, in_w_, 0);
 }
 
 void DetectYOLO::Predict(const std::vector<cv::Mat> &im_mats,
@@ -40,14 +42,16 @@ void DetectYOLO::Predict(const std::vector<cv::Mat> &im_mats,
 
   int count = 0;
   for (auto batch : batch_sizes) {
-    in_shape_[0] = batch;
     in_data_.resize(batch * in_num_);
     for (int b = 0; b < batch; ++b) {
-      Helper::ConvertData(im_mats[count++], in_data_.data() + b * in_num_,
-                          cv::Rect2f(0, 0, 1, 1), in_c_, in_h_, in_w_, 0);
+      std::vector<const void *> inputs = {&im_mats[count++]};
+      std::vector<void *> outputs = {in_data_.data() + b * in_num_};
+      pipeline_->Run(inputs, outputs);
     }
 
-    Process(in_data_, in_shape_, Gboxes);
+    in_shape_[0] = batch;
+
+    Process({{in_str_, in_data_.data()}}, {{in_str_, in_shape_}}, Gboxes);
   }
 
   CHECK_EQ(im_mats.size(), Gboxes->size());
@@ -63,16 +67,12 @@ void DetectYOLO::Predict(const std::vector<cv::Mat> &im_mats,
   }
 }
 
-void DetectYOLO::Process(const VecFloat &in_data, const VecInt &in_shape,
+void DetectYOLO::Process(const std::map<std::string, void *> &data_map,
+                         const std::map<std::string, VecInt> &shape_map,
                          std::vector<VecBoxF> *Gboxes) {
-  std::map<std::string, void *> data_map;
-  std::map<std::string, VecInt> shape_map;
-  data_map[in_str_] = const_cast<float *>(in_data.data());
-  shape_map[in_str_] = in_shape;
-
   net_.Forward(data_map, shape_map);
 
-  for (int b = 0; b < in_shape[0]; ++b) {
+  for (int b = 0; b < in_shape_[0]; ++b) {
     VecBoxF all_boxes;
     for (int n = 0; n < out_str_.size(); ++n) {
       const auto &out_shape = net_.GetBlobShapeByName<float>(out_str_[n]);

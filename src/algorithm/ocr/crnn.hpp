@@ -14,7 +14,8 @@ class OCRCRNN final : public IOCRMethod {
                std::vector<OCRObject> *objects) override;
 
  private:
-  void Process(const VecFloat &in_data, const VecInt &in_shape,
+  void Process(const std::map<std::string, void *> &data_map,
+               const std::map<std::string, VecInt> &shape_map,
                std::vector<OCRObject> *objects);
 
   Shadow::Network net_;

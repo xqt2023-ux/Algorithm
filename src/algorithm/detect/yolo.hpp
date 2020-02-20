@@ -14,7 +14,8 @@ class DetectYOLO final : public IDetectMethod {
                std::vector<VecBoxF> *Gboxes) override;
 
  private:
-  void Process(const VecFloat &in_data, const VecInt &in_shape,
+  void Process(const std::map<std::string, void *> &data_map,
+               const std::map<std::string, VecInt> &shape_map,
                std::vector<VecBoxF> *Gboxes);
 
   void ConvertDetections(float *data, const float *biases, int out_h, int out_w,

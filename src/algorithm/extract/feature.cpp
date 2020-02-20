@@ -33,6 +33,9 @@ ExtractFeature::ExtractFeature(const tron::MetaNetParam &meta_net_param,
 
   categories_ = arguments.GetRepeatedArgument<std::string>("categories");
   CHECK_EQ(out_str_.size(), categories_.size());
+
+  pipeline_ =
+      std::make_shared<CommonPipeLine>(in_c_, in_h_, in_w_, is_bgr_ ? 1 : 0);
 }
 
 void ExtractFeature::Predict(
@@ -45,31 +48,23 @@ void ExtractFeature::Predict(
 
   int count = 0;
   for (auto batch : batch_sizes) {
-    in_shape_[0] = batch;
     in_data_.resize(batch * in_num_);
     for (int b = 0; b < batch; ++b) {
-      const auto &im_mat = im_mats[count++];
-      if (is_bgr_) {
-        Helper::ConvertData(im_mat, in_data_.data() + b * in_num_,
-                            cv::Rect2f(0, 0, 1, 1), in_c_, in_h_, in_w_, 1);
-      } else {
-        Helper::ConvertData(im_mat, in_data_.data() + b * in_num_,
-                            cv::Rect2f(0, 0, 1, 1), in_c_, in_h_, in_w_, 0);
-      }
+      std::vector<const void *> inputs = {&im_mats[count++]};
+      std::vector<void *> outputs = {in_data_.data() + b * in_num_};
+      pipeline_->Run(inputs, outputs);
     }
 
-    Process(in_data_, in_shape_, Gvalues);
+    in_shape_[0] = batch;
+
+    Process({{in_str_, in_data_.data()}}, {{in_str_, in_shape_}}, Gvalues);
   }
 }
 
 void ExtractFeature::Process(
-    const VecFloat &in_data, const VecInt &in_shape,
+    const std::map<std::string, void *> &data_map,
+    const std::map<std::string, VecInt> &shape_map,
     std::vector<std::map<std::string, VecFloat>> *Gvalues) {
-  std::map<std::string, void *> data_map;
-  std::map<std::string, VecInt> shape_map;
-  data_map[in_str_] = const_cast<float *>(in_data.data());
-  shape_map[in_str_] = in_shape;
-
   net_.Forward(data_map, shape_map);
 
   std::vector<const float *> out_data;
@@ -78,12 +73,12 @@ void ExtractFeature::Process(
     out_data.push_back(net_.GetBlobDataByName<float>(out_str));
     const auto &shape = net_.GetBlobShapeByName<float>(out_str);
     CHECK_GE(shape.size(), 2);
-    CHECK_EQ(shape[0], in_shape[0]);
+    CHECK_EQ(shape[0], in_shape_[0]);
     out_c.push_back(std::accumulate(shape.begin() + 1, shape.end(), 1,
                                     std::multiplies<int>()));
   }
 
-  for (int b = 0; b < in_shape[0]; ++b) {
+  for (int b = 0; b < in_shape_[0]; ++b) {
     std::map<std::string, VecFloat> fea_map;
     for (int n = 0; n < out_str_.size(); ++n) {
       VecFloat feature(out_data[n], out_data[n] + out_c[n]);
