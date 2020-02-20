@@ -1,7 +1,7 @@
 #ifndef SRC_ALGORITHM_LANDMARK_MODULE_HPP
 #define SRC_ALGORITHM_LANDMARK_MODULE_HPP
 
-#include "algorithm/method.hpp"
+#include "algorithm/interface.hpp"
 
 namespace Algorithm {
 
@@ -24,11 +24,7 @@ class ILandmarkMethod : public IMethod {
 
 class LandmarkModule {
  public:
-  LandmarkModule(const tron::MetaNetParam &meta_net_param,
-                 const Argument &arguments) {
-    method_ = std::dynamic_pointer_cast<ILandmarkMethod>(CreateMethod(
-        ILandmarkMethod::GetModuleName(), meta_net_param, arguments));
-  }
+  DEFINE_MODULE_COMMON_FIELD(Landmark);
 
   DECLARE_MODULE_RUN_FUNCTION(const cv::Mat &im_mat, const VecBoxF &boxes,
                               std::vector<VecPolygonF> &Gpolygons);

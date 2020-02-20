@@ -1,7 +1,7 @@
 #ifndef SRC_ALGORITHM_DETECT_MODULE_HPP
 #define SRC_ALGORITHM_DETECT_MODULE_HPP
 
-#include "algorithm/method.hpp"
+#include "algorithm/interface.hpp"
 
 namespace Algorithm {
 
@@ -24,11 +24,7 @@ class IDetectMethod : public IMethod {
 
 class DetectModule {
  public:
-  DetectModule(const tron::MetaNetParam &meta_net_param,
-               const Argument &arguments) {
-    method_ = std::dynamic_pointer_cast<IDetectMethod>(CreateMethod(
-        IDetectMethod::GetModuleName(), meta_net_param, arguments));
-  }
+  DEFINE_MODULE_COMMON_FIELD(Detect);
 
   DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat> &im_mats,
                               std::vector<VecBoxF> &Gboxes);

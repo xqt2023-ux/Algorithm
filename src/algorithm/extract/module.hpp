@@ -1,7 +1,7 @@
 #ifndef SRC_ALGORITHM_EXTRACT_MODULE_HPP
 #define SRC_ALGORITHM_EXTRACT_MODULE_HPP
 
-#include "algorithm/method.hpp"
+#include "algorithm/interface.hpp"
 
 namespace Algorithm {
 
@@ -25,11 +25,7 @@ class IExtractMethod : public IMethod {
 
 class ExtractModule {
  public:
-  ExtractModule(const tron::MetaNetParam &meta_net_param,
-                const Argument &arguments) {
-    method_ = std::dynamic_pointer_cast<IExtractMethod>(CreateMethod(
-        IExtractMethod::GetModuleName(), meta_net_param, arguments));
-  }
+  DEFINE_MODULE_COMMON_FIELD(Extract);
 
   DECLARE_MODULE_RUN_FUNCTION(
       const cv::Mat &im_mat, const VecBoxF &boxes,

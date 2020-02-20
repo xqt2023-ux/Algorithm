@@ -1,4 +1,4 @@
-#include "method.hpp"
+#include "interface.hpp"
 
 namespace Algorithm {
 

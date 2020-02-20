@@ -146,11 +146,6 @@ class Argument {
   std::map<std::string, tron::Argument> arguments_;
 };
 
-class DetectModule;
-class ExtractModule;
-class OCRModule;
-class LandmarkModule;
-
 template <typename Impl>
 class ModuleHandle {
  public:
@@ -163,6 +158,11 @@ class ModuleHandle {
  private:
   std::shared_ptr<Impl> impl_ = nullptr;
 };
+
+class DetectModule;
+class ExtractModule;
+class OCRModule;
+class LandmarkModule;
 
 using Detect = ModuleHandle<DetectModule>;
 using Extract = ModuleHandle<ExtractModule>;

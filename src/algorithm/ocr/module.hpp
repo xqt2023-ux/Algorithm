@@ -1,7 +1,7 @@
 #ifndef SRC_ALGORITHM_OCR_MODULE_HPP
 #define SRC_ALGORITHM_OCR_MODULE_HPP
 
-#include "algorithm/method.hpp"
+#include "algorithm/interface.hpp"
 
 namespace Algorithm {
 
@@ -28,11 +28,7 @@ class IOCRMethod : public IMethod {
 
 class OCRModule {
  public:
-  OCRModule(const tron::MetaNetParam &meta_net_param,
-            const Argument &arguments) {
-    method_ = std::dynamic_pointer_cast<IOCRMethod>(
-        CreateMethod(IOCRMethod::GetModuleName(), meta_net_param, arguments));
-  }
+  DEFINE_MODULE_COMMON_FIELD(OCR);
 
   DECLARE_MODULE_RUN_FUNCTION(const cv::Mat &im_mat, const VecBoxF &boxes,
                               VecString &Gcontents,
