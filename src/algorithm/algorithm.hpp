@@ -112,6 +112,12 @@ using VecString = std::vector<std::string>;
 
 namespace Algorithm {
 
+bool ReadProtoFromBinaryFile(const std::string &proto_file,
+                             google::protobuf::Message *proto);
+
+bool ReadProtoFromArray(const void *proto_data, int proto_size,
+                        google::protobuf::Message *proto);
+
 template <typename T>
 cv::Mat PerspectiveAlignment(const cv::Mat &im_mat,
                              const std::vector<Point<T>> &points, int dst_h,

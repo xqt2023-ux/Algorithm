@@ -1,6 +1,5 @@
 #include "algorithm/algorithm.hpp"
 
-#include "common/io.hpp"
 #include "common/log.hpp"
 #include "common/util.hpp"
 
@@ -13,7 +12,7 @@ int main(int argc, char const *argv[]) {
   int loop_count = 1, batch_size = 1;
 
   tron::MetaNetParam _meta_net_param, meta_net_param;
-  if (!IO::ReadProtoFromBinaryFile(model_file, &_meta_net_param)) {
+  if (!ReadProtoFromBinaryFile(model_file, &_meta_net_param)) {
     LOG(FATAL) << "Load model " << model_file << " error";
   }
 

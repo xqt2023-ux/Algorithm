@@ -1,8 +1,19 @@
 #include "algorithm.hpp"
 
+#include "common/io.hpp"
 #include "common/log.hpp"
 
 namespace Algorithm {
+
+bool ReadProtoFromBinaryFile(const std::string& proto_file,
+                             google::protobuf::Message* proto) {
+  return IO::ReadProtoFromBinaryFile(proto_file, proto);
+}
+
+bool ReadProtoFromArray(const void* proto_data, int proto_size,
+                        google::protobuf::Message* proto) {
+  return IO::ReadProtoFromArray(proto_data, proto_size, proto);
+}
 
 template <typename T>
 cv::Mat PerspectiveAlignment(const cv::Mat& im_mat,
