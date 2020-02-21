@@ -22,7 +22,7 @@ class ILandmarkMethod : public IMethod {
 #define REGISTER_LANDMARK_METHOD(name, ...) \
   REGISTER_METHOD(Landmark(name), __VA_ARGS__)
 
-class LandmarkModule {
+class LandmarkModule : public IModule {
  public:
   DEFINE_MODULE_COMMON_FIELD(Landmark);
 

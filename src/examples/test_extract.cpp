@@ -19,6 +19,7 @@ int main(int argc, char const *argv[]) {
   meta_net_param.mutable_model_info()->set_method("feature");
 
   Argument arguments;
+  arguments.AddSingleArgument<bool>("enable_profiler", true);
   arguments.AddSingleArgument<std::string>("backend_type", "Native");
   arguments.AddSingleArgument<int>("device_id", 0);
   arguments.AddSingleArgument<int>("max_batch_size", 8);
@@ -28,7 +29,6 @@ int main(int argc, char const *argv[]) {
 
   const auto &im_mat = cv::imread(im_file);
 
-  Profiler profiler;
   std::vector<std::map<std::string, VecFloat>> Gvalues;
   for (int n = 0; n < loop_count; ++n) {
     VecBoxF boxes;
@@ -36,13 +36,14 @@ int main(int argc, char const *argv[]) {
       boxes.push_back(BoxF(0, 0, im_mat.cols, im_mat.rows));
     }
 
-    profiler.tic("Predict");
     extract.Run<const cv::Mat &, const VecBoxF &,
                 std::vector<std::map<std::string, VecFloat>> &>(im_mat, boxes,
                                                                 Gvalues);
-    profiler.toc("Predict");
   }
-  LOG(INFO) << profiler.get_stats_str();
+
+  std::string stats_str;
+  extract.Run<std::string &>(stats_str);
+  LOG(INFO) << stats_str;
 
   const auto &scores = Gvalues[0].at("feature");
   const auto &top_index = Util::top_k(scores, 3);

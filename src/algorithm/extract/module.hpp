@@ -23,7 +23,7 @@ class IExtractMethod : public IMethod {
 #define REGISTER_EXTRACT_METHOD(name, ...) \
   REGISTER_METHOD(Extract(name), __VA_ARGS__)
 
-class ExtractModule {
+class ExtractModule : public IModule {
  public:
   DEFINE_MODULE_COMMON_FIELD(Extract);
 

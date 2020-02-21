@@ -14,6 +14,26 @@
 
 namespace Algorithm {
 
+class AutoProfiler {
+ public:
+  AutoProfiler(std::string name, std::shared_ptr<Profiler> profiler)
+      : name_(std::move(name)), profiler_(std::move(profiler)) {
+    profiler_->tic(name_);
+  }
+  ~AutoProfiler() { profiler_->toc(name_); }
+
+ private:
+  std::string name_;
+  std::shared_ptr<Profiler> profiler_;
+};
+
+#define INJECT_PROFILER(Name, Profiler) \
+  AutoProfiler ALGORITHM_ANONYMOUS_VARIABLE(l_auto_profiler)(Name, Profiler);
+
+}  // namespace Algorithm
+
+namespace Algorithm {
+
 class IMethod {
  public:
   explicit IMethod(const Shadow::ArgumentHelper &arguments) {
@@ -29,10 +49,16 @@ class IMethod {
     pipeline_ = pipeline;
   }
 
+  void SetProfiler(const std::shared_ptr<Profiler> &profiler) {
+    profiler_ = profiler;
+  }
+
  protected:
   int device_id_ = 0, max_batch_size_ = 8;
 
   std::shared_ptr<IPipeLine> pipeline_ = nullptr;
+
+  std::shared_ptr<Profiler> profiler_ = nullptr;
 
   DISABLE_COPY_AND_ASSIGN(IMethod);
 };
@@ -51,6 +77,22 @@ ALGORITHM_DECLARE_REGISTRY(MethodRegistry, IMethod, const tron::MetaNetParam &,
 
 namespace Algorithm {
 
+class IModule {
+ public:
+  explicit IModule(const Argument &arguments) {
+    profiler_ = std::make_shared<Profiler>(
+        arguments.GetSingleArgument<bool>("enable_profiler", false));
+  }
+  virtual ~IModule() = default;
+
+  std::shared_ptr<Profiler> GetProfiler() const { return profiler_; }
+
+ private:
+  std::shared_ptr<Profiler> profiler_;
+
+  DISABLE_COPY_AND_ASSIGN(IModule);
+};
+
 #define INSTANTIATE_MODULE(M)                                             \
   template <>                                                             \
   ModuleHandle<M>::ModuleHandle(const tron::MetaNetParam &meta_net_param, \
@@ -60,14 +102,22 @@ namespace Algorithm {
   template <>                                                             \
   template <typename... Args>                                             \
   void ModuleHandle<M>::Run(Args &&... args) {                            \
+    INJECT_PROFILER(#M, impl_->GetProfiler());                            \
     impl_->Run(std::forward<Args>(args)...);                              \
+  }                                                                       \
+  template <>                                                             \
+  template <>                                                             \
+  void ModuleHandle<M>::Run(std::string &stats_str) {                     \
+    stats_str = impl_->GetProfiler()->get_stats_str();                    \
   }
 
 #define DEFINE_MODULE_COMMON_FIELD(Type)                                   \
   Type##Module(const tron::MetaNetParam &meta_net_param,                   \
-               const Argument &arguments) {                                \
+               const Argument &arguments)                                  \
+      : IModule(arguments) {                                               \
     method_ = std::dynamic_pointer_cast<I##Type##Method>(CreateMethod(     \
         I##Type##Method::GetModuleName(), meta_net_param, arguments));     \
+    method_->SetProfiler(GetProfiler());                                   \
   }                                                                        \
   void SetPipeLine(const std::shared_ptr<IPipeLine> &pipeline) {           \
     CHECK(method_->SupportExternalPipeLine())                              \

@@ -22,7 +22,7 @@ class IDetectMethod : public IMethod {
 #define REGISTER_DETECT_METHOD(name, ...) \
   REGISTER_METHOD(Detect(name), __VA_ARGS__)
 
-class DetectModule {
+class DetectModule : public IModule {
  public:
   DEFINE_MODULE_COMMON_FIELD(Detect);
 

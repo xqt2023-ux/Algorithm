@@ -1,7 +1,6 @@
 #include "algorithm/algorithm.hpp"
 
 #include "common/log.hpp"
-#include "common/util.hpp"
 
 using namespace Algorithm;
 
@@ -18,6 +17,7 @@ int main(int argc, char const *argv[]) {
   }
 
   Argument arguments;
+  arguments.AddSingleArgument<bool>("enable_profiler", true);
   arguments.AddSingleArgument<std::string>("backend_type", "Native");
   arguments.AddSingleArgument<int>("device_id", 0);
   arguments.AddSingleArgument<int>("max_batch_size", 8);
@@ -26,15 +26,15 @@ int main(int argc, char const *argv[]) {
 
   const auto &im_mat = cv::imread(im_file);
 
-  Profiler profiler;
   std::vector<VecBoxF> Gboxes;
   for (int n = 0; n < loop_count; ++n) {
-    profiler.tic("Predict");
     detect.Run<const std::vector<cv::Mat> &, std::vector<VecBoxF> &>({im_mat},
                                                                      Gboxes);
-    profiler.toc("Predict");
   }
-  LOG(INFO) << profiler.get_stats_str();
+
+  std::string stats_str;
+  detect.Run<std::string &>(stats_str);
+  LOG(INFO) << stats_str;
 
   auto im_mat_show = im_mat.clone();
   for (const auto &box : Gboxes[0]) {

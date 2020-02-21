@@ -26,7 +26,7 @@ class IOCRMethod : public IMethod {
 
 #define REGISTER_OCR_METHOD(name, ...) REGISTER_METHOD(OCR(name), __VA_ARGS__)
 
-class OCRModule {
+class OCRModule : public IModule {
  public:
   DEFINE_MODULE_COMMON_FIELD(OCR);
 
