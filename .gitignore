@@ -2,6 +2,7 @@
 build
 data
 models
+cmake-build-debug
 third_party
 src/algorithm/version.hpp
 *_pb2.py
