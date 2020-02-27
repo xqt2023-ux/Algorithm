@@ -10,6 +10,10 @@ class ExtractFeature final : public IExtractMethod {
   ExtractFeature(const tron::MetaNetParam &meta_net_param,
                  const Shadow::ArgumentHelper &arguments);
 
+  std::vector<VecInt> GetNetworkInputShapes() const override {
+    return {in_shape_};
+  }
+
   void Predict(const std::vector<cv::Mat> &im_mats,
                std::vector<std::map<std::string, VecFloat>> *Gvalues) override;
 

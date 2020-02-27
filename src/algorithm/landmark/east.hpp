@@ -10,6 +10,10 @@ class LandmarkEAST final : public ILandmarkMethod {
   LandmarkEAST(const tron::MetaNetParam &meta_net_param,
                const Shadow::ArgumentHelper &arguments);
 
+  std::vector<VecInt> GetNetworkInputShapes() const override {
+    return {in_shape_};
+  }
+
   void Predict(const std::vector<cv::Mat> &im_mats,
                std::vector<VecPolygonF> *Gpolygons) override;
 

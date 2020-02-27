@@ -5,7 +5,7 @@
 using namespace Algorithm;
 
 int main(int argc, char const *argv[]) {
-  std::string model_file("models/ssd/vehicle_plate_v8_merged.tronmodel");
+  std::string model_file("models/ssd/vehicle_plate_v10_merged.tronmodel");
   std::string im_file("data/static/single.png");
 
   int loop_count = 1, batch_size = 1;
@@ -40,9 +40,9 @@ int main(int argc, char const *argv[]) {
             std::vector<VecFloat> &>(im_mat, boxes, Gcontents, Gscores);
   }
 
-  std::string stats_str;
-  ocr.Run<std::string &>(stats_str);
-  LOG(INFO) << stats_str;
+  std::string stats;
+  ocr.Run<const std::string &, std::string &>("GetStats", stats);
+  LOG(INFO) << stats;
 
   const auto &content = Gcontents[0];
   LOG(INFO) << "content: " << content;

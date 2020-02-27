@@ -32,9 +32,9 @@ int main(int argc, char const *argv[]) {
                                                                      Gboxes);
   }
 
-  std::string stats_str;
-  detect.Run<std::string &>(stats_str);
-  LOG(INFO) << stats_str;
+  std::string stats;
+  detect.Run<const std::string &, std::string &>("GetStats", stats);
+  LOG(INFO) << stats;
 
   auto im_mat_show = im_mat.clone();
   for (const auto &box : Gboxes[0]) {

@@ -41,9 +41,9 @@ int main(int argc, char const *argv[]) {
                                                                 Gvalues);
   }
 
-  std::string stats_str;
-  extract.Run<std::string &>(stats_str);
-  LOG(INFO) << stats_str;
+  std::string stats;
+  extract.Run<const std::string &, std::string &>("GetStats", stats);
+  LOG(INFO) << stats;
 
   const auto &scores = Gvalues[0].at("feature");
   const auto &top_index = Util::top_k(scores, 3);

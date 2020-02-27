@@ -53,6 +53,8 @@ class IMethod {
     profiler_ = profiler;
   }
 
+  virtual std::vector<VecInt> GetNetworkInputShapes() const = 0;
+
  protected:
   int device_id_ = 0, max_batch_size_ = 8;
 
@@ -93,22 +95,37 @@ class IModule {
   DISABLE_COPY_AND_ASSIGN(IModule);
 };
 
-#define INSTANTIATE_MODULE(M)                                             \
-  template <>                                                             \
-  ModuleHandle<M>::ModuleHandle(const tron::MetaNetParam &meta_net_param, \
-                                const Argument &arguments) {              \
-    impl_ = std::make_shared<M>(meta_net_param, arguments);               \
-  }                                                                       \
-  template <>                                                             \
-  template <typename... Args>                                             \
-  void ModuleHandle<M>::Run(Args &&... args) {                            \
-    INJECT_PROFILER(#M, impl_->GetProfiler());                            \
-    impl_->Run(std::forward<Args>(args)...);                              \
-  }                                                                       \
-  template <>                                                             \
-  template <>                                                             \
-  void ModuleHandle<M>::Run(std::string &stats_str) {                     \
-    stats_str = impl_->GetProfiler()->get_stats_str();                    \
+#define INSTANTIATE_MODULE(M)                                              \
+  template <>                                                              \
+  ModuleHandle<M>::ModuleHandle(const tron::MetaNetParam &meta_net_param,  \
+                                const Argument &arguments) {               \
+    impl_ = std::make_shared<M>(meta_net_param, arguments);                \
+  }                                                                        \
+  template <>                                                              \
+  template <typename... Args>                                              \
+  void ModuleHandle<M>::Run(Args &&... args) {                             \
+    INJECT_PROFILER(#M, impl_->GetProfiler());                             \
+    impl_->Run(std::forward<Args>(args)...);                               \
+  }                                                                        \
+  template <>                                                              \
+  template <>                                                              \
+  void ModuleHandle<M>::Run(const std::string &name,                       \
+                            const std::shared_ptr<IPipeLine> &pipeline) {  \
+    CHECK_EQ(name, "SetPipeLine");                                         \
+    impl_->SetPipeLine(pipeline);                                          \
+  }                                                                        \
+  template <>                                                              \
+  template <>                                                              \
+  void ModuleHandle<M>::Run(const std::string &name,                       \
+                            std::vector<VecInt> &network_input_shapes) {   \
+    CHECK_EQ(name, "GetNetworkInputShapes");                               \
+    network_input_shapes = impl_->GetNetworkInputShapes();                 \
+  }                                                                        \
+  template <>                                                              \
+  template <>                                                              \
+  void ModuleHandle<M>::Run(const std::string &name, std::string &stats) { \
+    CHECK_EQ(name, "GetStats");                                            \
+    stats = impl_->GetProfiler()->get_stats_str();                         \
   }
 
 #define DEFINE_MODULE_COMMON_FIELD(Type)                                   \
@@ -124,6 +141,9 @@ class IModule {
         << "External pipeline is not supported";                           \
     method_->SetPipeLine(pipeline);                                        \
     LOG(INFO) << "Finished setup external pipeline: " << pipeline->Name(); \
+  }                                                                        \
+  std::vector<VecInt> GetNetworkInputShapes() const {                      \
+    return method_->GetNetworkInputShapes();                               \
   }
 
 #define DECLARE_MODULE_RUN_FUNCTION(...) void Run(__VA_ARGS__)

@@ -5,7 +5,7 @@
 using namespace Algorithm;
 
 int main(int argc, char const *argv[]) {
-  std::string model_file("models/ssd/vehicle_plate_v8_merged.tronmodel");
+  std::string model_file("models/ssd/vehicle_plate_v10_merged.tronmodel");
   std::string im_file("data/static/new_plate_1.jpg");
 
   int loop_count = 1, batch_size = 1;
@@ -39,9 +39,9 @@ int main(int argc, char const *argv[]) {
         im_mat, boxes, Gpolygons);
   }
 
-  std::string stats_str;
-  landmark.Run<std::string &>(stats_str);
-  LOG(INFO) << stats_str;
+  std::string stats;
+  landmark.Run<const std::string &, std::string &>("GetStats", stats);
+  LOG(INFO) << stats;
 
   auto im_mat_show = im_mat.clone();
   for (const auto &polygon : Gpolygons[0]) {
