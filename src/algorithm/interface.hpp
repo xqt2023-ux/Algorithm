@@ -4,6 +4,7 @@
 #include "algorithm.hpp"
 #include "pipeline.hpp"
 
+#include "common/allocator.hpp"
 #include "common/common.hpp"
 #include "common/helper.hpp"
 #include "common/log.hpp"

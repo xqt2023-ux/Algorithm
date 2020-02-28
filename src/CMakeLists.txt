@@ -7,7 +7,11 @@ add_subdirectory(examples)
 
 include_directories(".")
 
-add_library(algorithm ${algorithm_public_hdr} ${algorithm_lib_src})
+if (${USE_CUDA})
+  cuda_add_library(algorithm ${algorithm_lib_src})
+else ()
+  add_library(algorithm ${algorithm_lib_src})
+endif ()
 target_link_libraries(algorithm ${Algorithm_LINKER_LIBS})
 install(TARGETS algorithm DESTINATION ${Algorithm_INSTALL_LIB_PREFIX})
 install(FILES algorithm/algorithm.hpp algorithm/version.hpp
