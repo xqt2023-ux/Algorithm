@@ -9,12 +9,25 @@ class DetectSSD final : public IDetectMethod {
  public:
   DetectSSD(const tron::MetaNetParam &meta_net_param,
             const Shadow::ArgumentHelper &arguments);
+  ~DetectSSD() override {
+    if (device_data_ != nullptr) {
+#if defined(USE_CUDA)
+      GPUAllocator::ReleaseBuffer<float>(device_data_);
+#else
+      CPUAllocator::ReleaseBuffer<float>(device_data_);
+#endif
+    }
+  }
 
   std::vector<VecInt> GetNetworkInputShapes() const override {
     return {in_shape_};
   }
 
   void Predict(const std::vector<cv::Mat> &im_mats,
+               std::vector<VecBoxF> *Gboxes) override;
+
+  void Predict(const std::vector<cv::Mat> &im_mats,
+               const std::vector<void *> &im_data,
                std::vector<VecBoxF> *Gboxes) override;
 
  private:
@@ -29,6 +42,8 @@ class DetectSSD final : public IDetectMethod {
   std::string in_str_, out_str_;
   int in_num_, in_c_, in_h_, in_w_, background_label_id_;
   float threshold_, nms_threshold_;
+
+  void *device_data_ = nullptr;
 };
 
 }  // namespace Algorithm

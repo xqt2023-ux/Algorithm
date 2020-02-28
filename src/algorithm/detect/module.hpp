@@ -16,6 +16,12 @@ class IDetectMethod : public IMethod {
   virtual void Predict(const std::vector<cv::Mat> &im_mats,
                        std::vector<VecBoxF> *Gboxes) = 0;
 
+  virtual void Predict(const std::vector<cv::Mat> &im_mats,
+                       const std::vector<void *> &im_data,
+                       std::vector<VecBoxF> *Gboxes) {
+    LOG(FATAL) << "Using device data to predict is not implement";
+  };
+
   DISABLE_COPY_AND_ASSIGN(IDetectMethod);
 };
 
@@ -27,6 +33,10 @@ class DetectModule : public IModule {
   DEFINE_MODULE_COMMON_FIELD(Detect);
 
   DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat> &im_mats,
+                              std::vector<VecBoxF> &Gboxes);
+
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat> &im_mats,
+                              const std::vector<void *> &im_data,
                               std::vector<VecBoxF> &Gboxes);
 
  private:
