@@ -5,21 +5,25 @@
 
 namespace Algorithm {
 
-template <typename Device>
 class Allocator {
  public:
-  template <typename T>
-  static void *MakeBuffer(size_t size, int align = 1);
+  virtual ~Allocator() = default;
 
-  template <typename T>
-  static void CopyBuffer(size_t size, const void *src, void *dst);
+  virtual DeviceType device_type() const = 0;
 
-  template <typename T>
-  static void ReleaseBuffer(void *ptr);
+  virtual void *malloc(size_t size, const void *host_ptr) const = 0;
+
+  virtual void read(size_t size, const void *src, void *dst) const = 0;
+
+  virtual void write(size_t size, const void *src, void *dst) const = 0;
+
+  virtual void copy(size_t size, const void *src, void *dst) const = 0;
+
+  virtual void free(void *ptr) const = 0;
 };
 
-using CPUAllocator = Allocator<Device::CPU>;
-using GPUAllocator = Allocator<Device::GPU>;
+template <DeviceType D>
+Allocator *GetAllocator();
 
 }  // namespace Algorithm
 

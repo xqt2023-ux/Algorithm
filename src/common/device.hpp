@@ -11,10 +11,7 @@
 
 namespace Algorithm {
 
-struct Device {
-  class CPU;
-  class GPU;
-};
+enum class DeviceType { kCPU, kGPU };
 
 #if defined(USE_CUDA)
 

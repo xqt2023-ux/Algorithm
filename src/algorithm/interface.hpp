@@ -41,6 +41,11 @@ class IMethod {
     device_id_ = arguments.GetSingleArgument<int>("device_id", device_id_);
     max_batch_size_ =
         arguments.GetSingleArgument<int>("max_batch_size", max_batch_size_);
+#if defined(USE_CUDA)
+    allocator_ = GetAllocator<DeviceType::kGPU>();
+#else
+    allocator_ = GetAllocator<DeviceType::kCPU>();
+#endif
   }
   virtual ~IMethod() = default;
 
@@ -62,6 +67,8 @@ class IMethod {
   std::shared_ptr<IPipeLine> pipeline_ = nullptr;
 
   std::shared_ptr<Profiler> profiler_ = nullptr;
+
+  Allocator *allocator_ = nullptr;
 
   DISABLE_COPY_AND_ASSIGN(IMethod);
 };

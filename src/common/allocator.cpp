@@ -4,6 +4,8 @@
 
 namespace Algorithm {
 
+inline size_t align_size(int sz, int n) { return (sz + n - 1) & -n; }
+
 template <typename T>
 inline T *align_ptr(T *ptr, int n = sizeof(T)) {
   return (T *)(((size_t)ptr + n - 1) & -n);
@@ -23,32 +25,37 @@ inline void fast_free(void *ptr) {
   }
 }
 
-template <>
-template <typename T>
-void *CPUAllocator::MakeBuffer(size_t size, int align) {
-  return fast_malloc(size * sizeof(T), align);
-}
+class CPUAllocator : public Allocator {
+ public:
+  DeviceType device_type() const override { return DeviceType::kCPU; }
+
+  void *malloc(size_t size, const void *host_ptr) const override {
+    auto *ptr = fast_malloc(size, 1);
+    if (host_ptr != nullptr) {
+      write(size, host_ptr, ptr);
+    }
+    return ptr;
+  }
+
+  void read(size_t size, const void *src, void *dst) const override {
+    memcpy(dst, src, size);
+  }
+
+  void write(size_t size, const void *src, void *dst) const override {
+    memcpy(dst, src, size);
+  }
+
+  void copy(size_t size, const void *src, void *dst) const override {
+    memcpy(dst, src, size);
+  }
+
+  void free(void *ptr) const override { fast_free(ptr); }
+};
 
 template <>
-template <typename T>
-void CPUAllocator::CopyBuffer(size_t size, const void *src, void *dst) {
-  memcpy(dst, src, size * sizeof(T));
+Allocator *GetAllocator<DeviceType::kCPU>() {
+  static CPUAllocator allocator;
+  return &allocator;
 }
-
-template <>
-template <typename T>
-void CPUAllocator::ReleaseBuffer(void *ptr) {
-  fast_free(ptr);
-}
-
-#define INSTANTIATE_ALLOCATOR(T)                                           \
-  template void *CPUAllocator::MakeBuffer<T>(size_t, int);                 \
-  template void CPUAllocator::CopyBuffer<T>(size_t, const void *, void *); \
-  template void CPUAllocator::ReleaseBuffer<T>(void *);
-
-INSTANTIATE_ALLOCATOR(int)
-INSTANTIATE_ALLOCATOR(float)
-INSTANTIATE_ALLOCATOR(unsigned char)
-#undef INSTANTIATE_BUFFER_OPERATION
 
 }  // namespace Algorithm

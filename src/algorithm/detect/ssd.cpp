@@ -37,11 +37,8 @@ DetectSSD::DetectSSD(const tron::MetaNetParam &meta_net_param,
   pipeline_ = std::make_shared<CommonPipeLine>(in_c_, in_h_, in_w_);
 
   if (arguments.GetSingleArgument<bool>("device_input", false)) {
-#if defined(USE_CUDA)
-    device_data_ = GPUAllocator::MakeBuffer<float>(max_batch_size_ * in_num_);
-#else
-    device_data_ = CPUAllocator::MakeBuffer<float>(max_batch_size_ * in_num_);
-#endif
+    device_data_ =
+        allocator_->malloc(max_batch_size_ * in_num_ * sizeof(float), nullptr);
   }
 }
 
@@ -93,15 +90,8 @@ void DetectSSD::Predict(const std::vector<cv::Mat> &im_mats,
   for (auto batch : batch_sizes) {
     for (int b = 0; b < batch; ++b) {
       CHECK_NOTNULL(device_data_);
-#if defined(USE_CUDA)
-      GPUAllocator::CopyBuffer<float>(
-          in_num_, im_data[count++],
-          static_cast<float *>(device_data_) + b * in_num_);
-#else
-      CPUAllocator::CopyBuffer<float>(
-          in_num_, im_data[count++],
-          static_cast<float *>(device_data_) + b * in_num_);
-#endif
+      allocator_->copy(in_num_ * sizeof(float), im_data[count++],
+                       static_cast<float *>(device_data_) + b * in_num_);
     }
 
     in_shape_[0] = batch;

@@ -11,11 +11,7 @@ class DetectYOLOPelee final : public IDetectMethod {
                   const Shadow::ArgumentHelper &arguments);
   ~DetectYOLOPelee() override {
     if (device_data_ != nullptr) {
-#if defined(USE_CUDA)
-      GPUAllocator::ReleaseBuffer<float>(device_data_);
-#else
-      CPUAllocator::ReleaseBuffer<float>(device_data_);
-#endif
+      allocator_->free(device_data_);
     }
   }
 

@@ -2,38 +2,38 @@
 
 namespace Algorithm {
 
-#if defined(USE_CUDA)
+class GPUAllocator : public Allocator {
+ public:
+  DeviceType device_type() const override { return DeviceType::kGPU; }
+
+  void *malloc(size_t size, const void *host_ptr) const override {
+    void *ptr;
+    CUDA_CHECK(cudaMalloc(&ptr, size));
+    if (host_ptr != nullptr) {
+      write(size, host_ptr, ptr);
+    }
+    return ptr;
+  }
+
+  void read(size_t size, const void *src, void *dst) const override {
+    CUDA_CHECK(cudaMemcpy(dst, src, size, cudaMemcpyDeviceToHost));
+  }
+
+  void write(size_t size, const void *src, void *dst) const override {
+    CUDA_CHECK(cudaMemcpy(dst, src, size, cudaMemcpyHostToDevice));
+  }
+
+  void copy(size_t size, const void *src, void *dst) const override {
+    CUDA_CHECK(cudaMemcpy(dst, src, size, cudaMemcpyDeviceToDevice));
+  }
+
+  void free(void *ptr) const override { CUDA_CHECK(cudaFree(ptr)); }
+};
 
 template <>
-template <typename T>
-void *GPUAllocator::MakeBuffer(size_t size, int align) {
-  T *device_ptr;
-  CUDA_CHECK(cudaMalloc(&device_ptr, size * sizeof(T)));
-  return device_ptr;
+Allocator *GetAllocator<DeviceType::kGPU>() {
+  static GPUAllocator allocator;
+  return &allocator;
 }
-
-template <>
-template <typename T>
-void GPUAllocator::CopyBuffer(size_t size, const void *src, void *dst) {
-  CUDA_CHECK(cudaMemcpy(dst, src, size * sizeof(T), cudaMemcpyDeviceToDevice));
-}
-
-template <>
-template <typename T>
-void GPUAllocator::ReleaseBuffer(void *ptr) {
-  CUDA_CHECK(cudaFree(ptr));
-}
-
-#define INSTANTIATE_ALLOCATOR(T)                                           \
-  template void *GPUAllocator::MakeBuffer<T>(size_t, int);                 \
-  template void GPUAllocator::CopyBuffer<T>(size_t, const void *, void *); \
-  template void GPUAllocator::ReleaseBuffer<T>(void *);
-
-INSTANTIATE_ALLOCATOR(int)
-INSTANTIATE_ALLOCATOR(float)
-INSTANTIATE_ALLOCATOR(unsigned char)
-#undef INSTANTIATE_BUFFER_OPERATION
-
-#endif
 
 }  // namespace Algorithm
