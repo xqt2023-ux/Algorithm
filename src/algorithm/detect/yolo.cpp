@@ -13,7 +13,11 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam &meta_net_param,
   CHECK_EQ(in_blob.size(), 1);
   in_str_ = in_blob[0];
 
-  out_str_ = net_.out_blob();
+  if (net_.has_argument("out_blob")) {
+    out_str_ = net_.get_repeated_argument<std::string>("out_blob");
+  } else {
+    out_str_ = net_.out_blob();
+  }
 
   in_shape_ = net_.GetBlobShapeByName<float>(in_str_);
   in_c_ = in_shape_[1];
@@ -21,7 +25,7 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam &meta_net_param,
   in_w_ = in_shape_[3];
   in_num_ = in_c_ * in_h_ * in_w_;
 
-  threshold_ = net_.get_single_argument<float>("threshold", 0.6);
+  threshold_ = net_.get_single_argument<float>("threshold", 0.3);
   nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3);
   num_classes_ = net_.get_single_argument<int>("num_classes", 80);
   version_ = net_.get_single_argument<int>("version", 3);
