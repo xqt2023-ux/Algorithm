@@ -11,7 +11,7 @@ echo "Building project ... "
 echo "Building directory $BUILD_ROOT"
 echo "============================================================"
 
-mkdir -p $BUILD_ROOT && cd $BUILD_ROOT
+mkdir -p "$BUILD_ROOT" && cd "$BUILD_ROOT"
 
 CMAKE_ARGS=()
 
@@ -30,7 +30,7 @@ CMAKE_ARGS+=("-DBUILD_EXAMPLES=ON")
 CMAKE_ARGS+=("-DBUILD_LINT=OFF")
 CMAKE_ARGS+=("-DBUILD_SHARED_LIBS=ON")
 
-CMAKE_ARGS+=($@)
+CMAKE_ARGS+=("$@")
 
 cmake .. ${CMAKE_ARGS[*]}
 
