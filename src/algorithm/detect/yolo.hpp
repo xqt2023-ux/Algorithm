@@ -9,12 +9,21 @@ class DetectYOLO final : public IDetectMethod {
  public:
   DetectYOLO(const tron::MetaNetParam &meta_net_param,
              const Shadow::ArgumentHelper &arguments);
+  ~DetectYOLO() override {
+    if (device_data_ != nullptr) {
+      allocator_->free(device_data_);
+    }
+  }
 
   std::vector<VecInt> GetNetworkInputShapes() const override {
     return {in_shape_};
   }
 
   void Predict(const std::vector<cv::Mat> &im_mats,
+               std::vector<VecBoxF> *Gboxes) override;
+
+  void Predict(const std::vector<cv::Mat> &im_mats,
+               const std::vector<void *> &im_data,
                std::vector<VecBoxF> *Gboxes) override;
 
  private:
@@ -34,6 +43,8 @@ class DetectYOLO final : public IDetectMethod {
   int in_num_, in_c_, in_h_, in_w_;
   int num_classes_, num_km_, version_;
   float threshold_, nms_threshold_;
+
+  void *device_data_ = nullptr;
 };
 
 }  // namespace Algorithm
