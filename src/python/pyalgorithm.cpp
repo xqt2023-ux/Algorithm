@@ -86,6 +86,18 @@ inline std::vector<cv::Mat> convert_array_to_mat(
   return std::move(im_mats);
 }
 
+inline std::vector<py::array_t<float>> convert_mat_to_array(
+    const std::vector<cv::Mat> &im_mats) {
+  std::vector<py::array_t<float>> im_arrays;
+  for (const auto &im_mat : im_mats) {
+    auto im_h = im_mat.rows, im_w = im_mat.cols, im_c = im_mat.channels();
+    CHECK_EQ(im_mat.type(), CV_32FC1);
+    im_arrays.emplace_back(VecInt{im_h, im_w, im_c},
+                           reinterpret_cast<float *>(im_mat.data));
+  }
+  return std::move(im_arrays);
+}
+
 class PyModuleHandle {
  public:
   explicit PyModuleHandle(const std::string &model_path) {
@@ -198,6 +210,25 @@ class PyLandmarkModule {
   std::shared_ptr<Landmark> module_ = nullptr;
 };
 
+class PyMapModule {
+ public:
+  DEFINE_PY_MODULE_COMMON_FIELD(Map);
+
+  std::vector<py::array_t<float>> run(
+      const std::vector<py::array_t<unsigned char>> &im_arrays) {
+    const auto &im_mats = convert_array_to_mat(im_arrays);
+
+    std::vector<cv::Mat> maps;
+    module_->Run<const std::vector<cv::Mat> &, std::vector<cv::Mat> &>(im_mats,
+                                                                       maps);
+
+    return std::move(convert_mat_to_array(maps));
+  }
+
+ private:
+  std::shared_ptr<Map> module_ = nullptr;
+};
+
 class PyOCRModule {
  public:
   DEFINE_PY_MODULE_COMMON_FIELD(OCR);
@@ -267,6 +298,7 @@ PYBIND11_MODULE(pyalgorithm, pyalgorithm) {
       .def("load_detect", &PyModuleHandle::load<PyDetectModule>)
       .def("load_extract", &PyModuleHandle::load<PyExtractModule>)
       .def("load_landmark", &PyModuleHandle::load<PyLandmarkModule>)
+      .def("load_map", &PyModuleHandle::load<PyMapModule>)
       .def("load_ocr", &PyModuleHandle::load<PyOCRModule>);
 
 #define DEFINE_PY_MODULE(Module)                                            \
@@ -277,6 +309,7 @@ PYBIND11_MODULE(pyalgorithm, pyalgorithm) {
   DEFINE_PY_MODULE(DetectModule);
   DEFINE_PY_MODULE(ExtractModule);
   DEFINE_PY_MODULE(LandmarkModule);
+  DEFINE_PY_MODULE(MapModule);
   DEFINE_PY_MODULE(OCRModule);
 }
 

@@ -167,13 +167,15 @@ class ModuleHandle {
 
 class DetectModule;
 class ExtractModule;
-class OCRModule;
 class LandmarkModule;
+class MapModule;
+class OCRModule;
 
 using Detect = ModuleHandle<DetectModule>;
 using Extract = ModuleHandle<ExtractModule>;
-using OCR = ModuleHandle<OCRModule>;
 using Landmark = ModuleHandle<LandmarkModule>;
+using Map = ModuleHandle<MapModule>;
+using OCR = ModuleHandle<OCRModule>;
 
 }  // namespace Algorithm
 

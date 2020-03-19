@@ -2,7 +2,7 @@
 
 ## 概述
 
- - 统一算法实现，提供检测，提取(包含分类及特征)，关键点，OCR等算法模块，每个模块具有相对统一的对外接口
+ - 统一算法实现，提供检测，提取(包含分类及特征)，关键点，特征图(密度图)，OCR等算法模块，每个模块具有相对统一的对外接口
  - 对模块内部的不同算法进行抽象、封装，方便维护及增加新的算法
 
 ## 编译
@@ -15,6 +15,7 @@
  - 检测模块位于 `src/algorithm/detect` 目录下，实现了 `ssd`, `yolo` 等算法
  - 提取模块位于 `src/algorithm/extract` 目录下，实现了 `feature` 等算法
  - 关键点模块位于 `src/algorithm/landmark` 目录下，实现了 `east` 等算法
+ - 特征图模块位于 `src/algorithm/map` 目录下，实现了 `density` 等算法
  - OCR模块位于 `src/algorithm/ocr` 目录下，实现了 `crnn` 等算法
 
 ## 结构体定义
@@ -172,17 +173,19 @@ class ModuleHandle {
 
 class DetectModule;
 class ExtractModule;
-class OCRModule;
 class LandmarkModule;
+class MapModule;
+class OCRModule;
 
 using Detect = ModuleHandle<DetectModule>;
 using Extract = ModuleHandle<ExtractModule>;
-using OCR = ModuleHandle<OCRModule>;
 using Landmark = ModuleHandle<LandmarkModule>;
+using Map = ModuleHandle<MapModule>;
+using OCR = ModuleHandle<OCRModule>;
 ```
 
  - `ModuleHandle` 为模板类，通过 IMPL 方法隐藏具体实现，使用 `tron::MetaNetParam` 及 `Argument` 作为构造函数入参
- - 调用者需要使用 `DetectModule`, `ExtractModule`, `OCRModule`, `LandmarkModule` 等实现类作为 `ModuleHandle` 的模板参数来实例化对应的模块
+ - 调用者需要使用 `DetectModule`, `ExtractModule`, `LandmarkModule`, `MapModule`, `OCRModule`等实现类作为 `ModuleHandle` 的模板参数来实例化对应的模块
  - 所有调用入口为 `ModuleHandle` 中的 `Run` 函数，该函数为不定长模板函数，每个模块支持的模板参数个数及类型都不相同
 
 ## 检测模块
@@ -204,6 +207,13 @@ using Landmark = ModuleHandle<LandmarkModule>;
  - `Run` 函数接受如下类型的入参
     - `Run<const cv::Mat &, const VecBoxF &, std::vector<VecPolygonF> &>`
     - `Run<const std::vector<cv::Mat> &, std::vector<VecPolygonF> &>`
+
+## 特征图模块
+
+ - 使用 `ModuleHandle<MapModule>` 来实例化
+ - `Run` 函数接受如下类型的入参
+    - `Run<const cv::Mat &, const VecBoxF &, std::vector<cv::Mat> &>`
+    - `Run<const std::vector<cv::Mat> &, std::vector<cv::Mat> &>`
 
 ## OCR模块
 
