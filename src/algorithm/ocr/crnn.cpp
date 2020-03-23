@@ -5,8 +5,6 @@ namespace Algorithm {
 OCRCRNN::OCRCRNN(const tron::MetaNetParam &meta_net_param,
                  const Shadow::ArgumentHelper &arguments)
     : IOCRMethod(arguments) {
-  net_.Setup(device_id_);
-
   net_.LoadXModel(meta_net_param.network(0), arguments);
 
   const auto &in_blob = net_.in_blob();

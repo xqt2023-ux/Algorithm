@@ -5,8 +5,6 @@ namespace Algorithm {
 MapDensity::MapDensity(const tron::MetaNetParam &meta_net_param,
                        const Shadow::ArgumentHelper &arguments)
     : IMapMethod(arguments) {
-  net_.Setup(device_id_);
-
   net_.LoadXModel(meta_net_param.network(0), arguments);
 
   const auto &in_blob = net_.in_blob();

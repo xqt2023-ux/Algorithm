@@ -38,7 +38,6 @@ namespace Algorithm {
 class IMethod {
  public:
   explicit IMethod(const Shadow::ArgumentHelper &arguments) {
-    device_id_ = arguments.GetSingleArgument<int>("device_id", device_id_);
     max_batch_size_ =
         arguments.GetSingleArgument<int>("max_batch_size", max_batch_size_);
 #if defined(USE_CUDA)
@@ -62,7 +61,7 @@ class IMethod {
   virtual std::vector<VecInt> GetNetworkInputShapes() const = 0;
 
  protected:
-  int device_id_ = 0, max_batch_size_ = 8;
+  int max_batch_size_ = 8;
 
   std::shared_ptr<IPipeLine> pipeline_ = nullptr;
 

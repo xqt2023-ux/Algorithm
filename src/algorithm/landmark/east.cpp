@@ -136,8 +136,6 @@ void post_process(const float *data, int out_h, int out_w,
 LandmarkEAST::LandmarkEAST(const tron::MetaNetParam &meta_net_param,
                            const Shadow::ArgumentHelper &arguments)
     : ILandmarkMethod(arguments) {
-  net_.Setup(device_id_);
-
   net_.LoadXModel(meta_net_param.network(0), arguments);
 
   const auto &in_blob = net_.in_blob();
