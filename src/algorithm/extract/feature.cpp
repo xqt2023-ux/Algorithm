@@ -94,5 +94,6 @@ void ExtractFeature::Process(
 
 REGISTER_EXTRACT_METHOD(feature, ExtractFeature);
 REGISTER_EXTRACT_METHOD(classify, ExtractFeature);
+REGISTER_EXTRACT_METHOD(classification, ExtractFeature);
 
 }  // namespace Algorithm
