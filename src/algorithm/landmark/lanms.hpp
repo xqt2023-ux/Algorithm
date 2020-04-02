@@ -76,7 +76,7 @@ class PolyMerger {
     data[6] += poly[3].X * s;
     data[7] += poly[3].Y * s;
 
-    score += p.score;
+    score = std::max(score, p.score);
 
     nr_polys += 1;
   }
