@@ -19,7 +19,7 @@ void polys2floats(const std::vector<lanms::Polygon> &polys,
     boxes.push_back(float(poly[2].Y) / MUTILFACTOR);
     boxes.push_back(float(poly[3].X) / MUTILFACTOR);
     boxes.push_back(float(poly[3].Y) / MUTILFACTOR);
-    boxes.push_back(p.score);
+    boxes.push_back(p.score / p.count);
   }
 }
 

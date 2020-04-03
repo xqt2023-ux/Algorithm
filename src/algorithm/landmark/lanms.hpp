@@ -15,6 +15,7 @@ namespace cl = ClipperLib;
 struct Polygon {
   cl::Path poly;
   float score;
+  int count;
 };
 
 float paths_area(const ClipperLib::Paths &ps) {
@@ -76,7 +77,7 @@ class PolyMerger {
     data[6] += poly[3].X * s;
     data[7] += poly[3].Y * s;
 
-    score = std::max(score, p.score);
+    score += p.score;
 
     nr_polys += 1;
   }
@@ -197,15 +198,14 @@ std::vector<Polygon> merge_quadrangle_n9(const float *data, size_t n,
   std::vector<Polygon> polys;
   for (size_t i = 0; i < n; i++) {
     auto p = data + i * 9;
-    Polygon poly{
-        {
-            {cInt(p[0]), cInt(p[1])},
-            {cInt(p[2]), cInt(p[3])},
-            {cInt(p[4]), cInt(p[5])},
-            {cInt(p[6]), cInt(p[7])},
-        },
-        p[8],
-    };
+    Polygon poly{{
+                     {cInt(p[0]), cInt(p[1])},
+                     {cInt(p[2]), cInt(p[3])},
+                     {cInt(p[4]), cInt(p[5])},
+                     {cInt(p[6]), cInt(p[7])},
+                 },
+                 p[8],
+                 1};
 
     if (polys.size()) {
       // merge with the last one
@@ -214,7 +214,9 @@ std::vector<Polygon> merge_quadrangle_n9(const float *data, size_t n,
         PolyMerger merger;
         merger.add(bpoly);
         merger.add(poly);
+        int count = bpoly.count;
         bpoly = merger.get();
+        bpoly.count = count + 1;
       } else {
         polys.emplace_back(poly);
       }
@@ -222,6 +224,7 @@ std::vector<Polygon> merge_quadrangle_n9(const float *data, size_t n,
       polys.emplace_back(poly);
     }
   }
+
   return standard_nms(polys, iou_threshold);
 }
 
