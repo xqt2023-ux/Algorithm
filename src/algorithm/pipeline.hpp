@@ -3,6 +3,8 @@
 
 #include "algorithm.hpp"
 
+#include "common/util.hpp"
+
 namespace Algorithm {
 
 class IPipeLine {
@@ -15,7 +17,8 @@ class IPipeLine {
   virtual int NumOutput() const = 0;
 
   virtual void Run(const std::vector<const void *> &inputs,
-                   std::vector<void *> &outputs) = 0;
+                   std::vector<void *> &outputs,
+                   std::shared_ptr<Profiler> profiler) = 0;
 };
 
 class CommonPipeLine : public IPipeLine {
@@ -36,7 +39,8 @@ class CommonPipeLine : public IPipeLine {
   int NumOutput() const override { return 1; }
 
   void Run(const std::vector<const void *> &inputs,
-           std::vector<void *> &outputs) override;
+           std::vector<void *> &outputs,
+           std::shared_ptr<Profiler> profiler) override;
 
  private:
   int channel_, height_, width_, flag_;

@@ -19,9 +19,15 @@ class AutoProfiler {
  public:
   AutoProfiler(std::string name, std::shared_ptr<Profiler> profiler)
       : name_(std::move(name)), profiler_(std::move(profiler)) {
-    profiler_->tic(name_);
+    if (profiler_ != nullptr) {
+      profiler_->tic(name_);
+    }
   }
-  ~AutoProfiler() { profiler_->toc(name_); }
+  ~AutoProfiler() {
+    if (profiler_ != nullptr) {
+      profiler_->toc(name_);
+    }
+  }
 
  private:
   std::string name_;

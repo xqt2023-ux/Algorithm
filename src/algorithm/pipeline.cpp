@@ -1,12 +1,17 @@
 #include "pipeline.hpp"
 
+#include "interface.hpp"
+
 #include "common/helper.hpp"
 #include "common/log.hpp"
 
 namespace Algorithm {
 
 void CommonPipeLine::Run(const std::vector<const void *> &inputs,
-                         std::vector<void *> &outputs) {
+                         std::vector<void *> &outputs,
+                         std::shared_ptr<Profiler> profiler) {
+  INJECT_PROFILER("PipeLine", profiler);
+
   CHECK_EQ(inputs.size(), NumInput());
   CHECK_EQ(outputs.size(), NumOutput());
 

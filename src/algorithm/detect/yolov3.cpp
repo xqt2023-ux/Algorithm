@@ -3,7 +3,10 @@
 namespace Algorithm {
 
 void YOLOV3PipeLine::Run(const std::vector<const void *> &inputs,
-                         std::vector<void *> &outputs) {
+                         std::vector<void *> &outputs,
+                         std::shared_ptr<Profiler> profiler) {
+  INJECT_PROFILER("PipeLine", profiler);
+
   CHECK_EQ(inputs.size(), NumInput());
   CHECK_EQ(outputs.size(), NumOutput());
 
@@ -140,7 +143,7 @@ void DetectYOLOV3::Predict(const std::vector<cv::Mat> &im_mats,
     for (int b = 0; b < batch; ++b) {
       std::vector<const void *> inputs = {&im_mats[count++]};
       std::vector<void *> outputs = {in_data_.data() + b * in_num_};
-      pipeline_->Run(inputs, outputs);
+      pipeline_->Run(inputs, outputs, profiler_);
     }
 
     in_shape_[0] = batch;
@@ -240,7 +243,11 @@ void DetectYOLOV3::Predict(const std::vector<cv::Mat> &im_mats,
 void DetectYOLOV3::Process(const std::map<std::string, void *> &data_map,
                            const std::map<std::string, VecInt> &shape_map,
                            std::vector<VecBoxF> *Gboxes) {
+  INJECT_PROFILER("Process", profiler_);
+
+  profiler_->tic("Forward");
   net_.Forward(data_map, shape_map);
+  profiler_->toc("Forward");
 
   const auto *out_data = net_.GetBlobDataByName<float>(out_str_);
   const auto &out_shape = net_.GetBlobShapeByName<float>(out_str_);

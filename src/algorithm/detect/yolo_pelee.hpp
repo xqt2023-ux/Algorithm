@@ -67,7 +67,8 @@ class YOLOPeleePipeLine : public IPipeLine {
   int NumOutput() const override { return 1; }
 
   void Run(const std::vector<const void *> &inputs,
-           std::vector<void *> &outputs) override;
+           std::vector<void *> &outputs,
+           std::shared_ptr<Profiler> profiler) override;
 
  private:
   int channel_, height_, width_, flag_;

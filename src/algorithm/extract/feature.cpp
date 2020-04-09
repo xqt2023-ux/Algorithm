@@ -50,7 +50,7 @@ void ExtractFeature::Predict(
     for (int b = 0; b < batch; ++b) {
       std::vector<const void *> inputs = {&im_mats[count++]};
       std::vector<void *> outputs = {in_data_.data() + b * in_num_};
-      pipeline_->Run(inputs, outputs);
+      pipeline_->Run(inputs, outputs, profiler_);
     }
 
     in_shape_[0] = batch;
@@ -63,7 +63,11 @@ void ExtractFeature::Process(
     const std::map<std::string, void *> &data_map,
     const std::map<std::string, VecInt> &shape_map,
     std::vector<std::map<std::string, VecFloat>> *Gvalues) {
+  INJECT_PROFILER("Process", profiler_);
+
+  profiler_->tic("Forward");
   net_.Forward(data_map, shape_map);
+  profiler_->toc("Forward");
 
   std::vector<const float *> out_data;
   VecInt out_c;

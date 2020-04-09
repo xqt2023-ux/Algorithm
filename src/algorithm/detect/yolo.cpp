@@ -53,7 +53,7 @@ void DetectYOLO::Predict(const std::vector<cv::Mat> &im_mats,
     for (int b = 0; b < batch; ++b) {
       std::vector<const void *> inputs = {&im_mats[count++]};
       std::vector<void *> outputs = {in_data_.data() + b * in_num_};
-      pipeline_->Run(inputs, outputs);
+      pipeline_->Run(inputs, outputs, profiler_);
     }
 
     in_shape_[0] = batch;
@@ -111,7 +111,11 @@ void DetectYOLO::Predict(const std::vector<cv::Mat> &im_mats,
 void DetectYOLO::Process(const std::map<std::string, void *> &data_map,
                          const std::map<std::string, VecInt> &shape_map,
                          std::vector<VecBoxF> *Gboxes) {
+  INJECT_PROFILER("Process", profiler_);
+
+  profiler_->tic("Forward");
   net_.Forward(data_map, shape_map);
+  profiler_->toc("Forward");
 
   for (int b = 0; b < in_shape_[0]; ++b) {
     VecBoxF all_boxes;
