@@ -23,6 +23,8 @@ OCRCRNN::OCRCRNN(const tron::MetaNetParam &meta_net_param,
   in_w_ = in_shape_[3];
   in_num_ = in_c_ * in_h_ * in_w_;
 
+  do_equalize_hist_ = net_.get_single_argument<bool>("do_equalize_hist", false);
+
   keys_ = net_.get_repeated_argument<std::string>("keys");
 
   pipeline_ = std::make_shared<CommonPipeLine>(in_c_, in_h_, in_w_);
@@ -42,7 +44,10 @@ void OCRCRNN::Predict(const std::vector<cv::Mat> &im_mats,
       const auto &im_mat = im_mats[count++];
       cv::Mat im_gray;
       cv::cvtColor(im_mat, im_gray, cv::COLOR_BGR2GRAY);
-      cv::equalizeHist(im_gray, im_gray);
+
+      if (do_equalize_hist_) {
+        cv::equalizeHist(im_gray, im_gray);
+      }
 
       std::vector<const void *> inputs = {&im_gray};
       std::vector<void *> outputs = {in_data_.data() + b * in_num_};

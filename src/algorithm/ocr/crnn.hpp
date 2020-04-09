@@ -28,6 +28,7 @@ class OCRCRNN final : public IOCRMethod {
   std::string in_str_, out_str_;
   std::vector<std::string> keys_;
   int in_num_, in_c_, in_h_, in_w_;
+  bool do_equalize_hist_;
 };
 
 }  // namespace Algorithm
