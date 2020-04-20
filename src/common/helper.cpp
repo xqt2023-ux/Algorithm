@@ -28,19 +28,6 @@ void Normalize(VecFloat &feature) {
   }
 }
 
-void ResizeWithRatio(const cv::Mat &im_mat, cv::Mat &im_resize,
-                     const cv::Size &size) {
-  float r = std::min(size.height / static_cast<float>(im_mat.rows),
-                     size.width / static_cast<float>(im_mat.cols));
-
-  int im_r_h = static_cast<int>(im_mat.rows * r),
-      im_r_w = static_cast<int>(im_mat.cols * r);
-
-  cv::resize(im_mat, im_resize, cv::Size(im_r_w, im_r_h));
-  cv::copyMakeBorder(im_resize, im_resize, 0, size.height - im_r_h, 0,
-                     size.width - im_r_w, cv::BORDER_CONSTANT, cv::Scalar(0));
-}
-
 template <typename T>
 inline T Size(const Box<T> &box) {
   return (box.xmax - box.xmin) * (box.ymax - box.ymin);

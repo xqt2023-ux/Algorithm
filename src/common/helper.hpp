@@ -11,9 +11,6 @@ VecInt SplitBatch(int num, int max_batch_size);
 
 void Normalize(VecFloat &feature);
 
-void ResizeWithRatio(const cv::Mat &im_mat, cv::Mat &im_resize,
-                     const cv::Size &size);
-
 template <typename T>
 float Intersection(const Box<T> &box_a, const Box<T> &box_b);
 
