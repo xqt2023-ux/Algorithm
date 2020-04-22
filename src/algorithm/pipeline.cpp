@@ -47,33 +47,37 @@ void CommonPipeLine::Run(const std::vector<const void *> &inputs,
   }
 
   cv::Mat im_resize;
-  if (resize_with_ratio_) {
-    float r = std::min(height_ / static_cast<float>(im_mat.rows),
-                       width_ / static_cast<float>(im_mat.cols));
-
-    int im_r_h = static_cast<int>(im_mat.rows * r),
-        im_r_w = static_cast<int>(im_mat.cols * r);
-
-#if defined(USE_Simd)
-    im_resize = cv::Mat(im_r_h, im_r_w, im_mat.type());
-    SimdResizeBilinear(im_mat.data, im_mat.cols, im_mat.rows, im_mat.step,
-                       im_resize.data, im_resize.cols, im_resize.rows,
-                       im_resize.step, im_mat.channels());
-#else
-    cv::resize(im_mat, im_resize, cv::Size(im_r_w, im_r_h));
-#endif
-
-    cv::copyMakeBorder(im_resize, im_resize, 0, height_ - im_r_h, 0,
-                       width_ - im_r_w, cv::BORDER_CONSTANT, cv::Scalar(0));
+  if (im_mat.rows == height_ && im_mat.cols == width_) {
+    im_resize = im_mat;
   } else {
+    if (resize_with_ratio_) {
+      float r = std::min(height_ / static_cast<float>(im_mat.rows),
+                         width_ / static_cast<float>(im_mat.cols));
+
+      int im_r_h = static_cast<int>(im_mat.rows * r),
+          im_r_w = static_cast<int>(im_mat.cols * r);
+
 #if defined(USE_Simd)
-    im_resize = cv::Mat(height_, width_, im_mat.type());
-    SimdResizeBilinear(im_mat.data, im_mat.cols, im_mat.rows, im_mat.step,
-                       im_resize.data, im_resize.cols, im_resize.rows,
-                       im_resize.step, im_mat.channels());
+      im_resize = cv::Mat(im_r_h, im_r_w, im_mat.type());
+      SimdResizeBilinear(im_mat.data, im_mat.cols, im_mat.rows, im_mat.step,
+                         im_resize.data, im_resize.cols, im_resize.rows,
+                         im_resize.step, im_mat.channels());
 #else
-    cv::resize(im_mat, im_resize, cv::Size(width_, height_));
+      cv::resize(im_mat, im_resize, cv::Size(im_r_w, im_r_h));
 #endif
+
+      cv::copyMakeBorder(im_resize, im_resize, 0, height_ - im_r_h, 0,
+                         width_ - im_r_w, cv::BORDER_CONSTANT, cv::Scalar(0));
+    } else {
+#if defined(USE_Simd)
+      im_resize = cv::Mat(height_, width_, im_mat.type());
+      SimdResizeBilinear(im_mat.data, im_mat.cols, im_mat.rows, im_mat.step,
+                         im_resize.data, im_resize.cols, im_resize.rows,
+                         im_resize.step, im_mat.channels());
+#else
+      cv::resize(im_mat, im_resize, cv::Size(width_, height_));
+#endif
+    }
   }
 
   int dst_h = height_, dst_w = width_;
