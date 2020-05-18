@@ -48,6 +48,19 @@ template cv::Mat PerspectiveAlignment(const cv::Mat&, const VecPointI&, int,
 
 namespace Algorithm {
 
+template <typename T>
+Argument::Argument(const T& def) {
+  for (const auto& arg : def.arg()) {
+    CHECK(!HasArgument(arg.name()))
+        << "Duplicated argument name: " << arg.name()
+        << " found in def: " << def.name();
+    arguments_[arg.name()] = arg;
+  }
+}
+
+template Argument::Argument(const tron::NetParam&);
+template Argument::Argument(const tron::OpParam&);
+
 bool Argument::HasArgument(const std::string& name) const {
   return arguments_.count(name) > 0;
 }

@@ -131,6 +131,9 @@ class Argument {
  public:
   Argument() = default;
 
+  template <typename T>
+  explicit Argument(const T &def);
+
   bool HasArgument(const std::string &name) const;
 
   template <typename T>
