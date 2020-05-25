@@ -12,6 +12,8 @@
 ## 代码结构
 
  - 对外头文件为 `src/algorithm/algorithm.hpp`
+ - 公共组件位于 `src/common` 目录下，实现了 `allocator`, `helper`, `io`, `registry` 等组件
+ - python模块位于 `src/python` 目录下，实现了 `pyalgorithm` 绑定
  - 检测模块位于 `src/algorithm/detect` 目录下，实现了 `ssd`, `yolo` 等算法
  - 提取模块位于 `src/algorithm/extract` 目录下，实现了 `feature` 等算法
  - 关键点模块位于 `src/algorithm/landmark` 目录下，实现了 `east` 等算法
@@ -110,6 +112,9 @@ class Polygon {
 class Argument {
  public:
   Argument() = default;
+
+  template <typename T>
+  explicit Argument(const T &def);
 
   bool HasArgument(const std::string &name) const;
 
