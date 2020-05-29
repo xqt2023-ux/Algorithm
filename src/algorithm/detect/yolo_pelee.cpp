@@ -9,11 +9,11 @@ void ResizeWithRatio(const cv::Mat &im_mat, cv::Mat &im_resize,
 
   int im_r_h = static_cast<int>(im_mat.rows * r),
       im_r_w = static_cast<int>(im_mat.cols * r);
-  int top = std::ceil((size.height - im_r_h) / 2);
-  int bottom = std::floor((size.height - im_r_h) / 2);
+  int top = std::ceil((size.height - im_r_h) / 2.0);
+  int bottom = std::floor((size.height - im_r_h) / 2.0);
 
-  int left = std::ceil((size.width - im_r_w) / 2);
-  int right = std::floor((size.width - im_r_w) / 2);
+  int left = std::ceil((size.width - im_r_w) / 2.0);
+  int right = std::floor((size.width - im_r_w) / 2.0);
 
   cv::resize(im_mat, im_resize, cv::Size(im_r_w, im_r_h));
   cv::copyMakeBorder(im_resize, im_resize, top, bottom, left, right,
