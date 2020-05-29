@@ -36,6 +36,7 @@ class DetectYOLOV3 final : public IDetectMethod {
   VecInt in_shape_;
   VecFloat threshold_;
   std::string in_str_, out_str_;
+  int output_max_score_;
   int in_num_, in_c_, in_h_, in_w_, num_classes_;
   float nms_threshold_;
 
@@ -64,6 +65,7 @@ class YOLOV3PipeLine : public IPipeLine {
            std::shared_ptr<Profiler> profiler) override;
 
  private:
+
   int channel_, height_, width_, flag_;
   bool resize_with_ratio_, transpose_;
 };
