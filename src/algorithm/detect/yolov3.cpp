@@ -257,40 +257,40 @@ void DetectYOLOV3::Process(const std::map<std::string, void *> &data_map,
 
   for (int b = 0; b < batch; ++b) {
     VecBoxF boxes;
-      for (int n = 0; n < num_priors; ++n, out_data += num_data) {
-          if (output_max_score_){
-              int label = static_cast<int>(out_data[0]);
-              float score = out_data[1];
-              if (score > threshold_[label]) {
-                  float x = out_data[2], y = out_data[3], w = out_data[4] / in_w_,
-                          h = out_data[5] / in_h_;
-                  BoxF box{};
-                  box.label = label;
-                  box.score = score;
-                  box.xmin = Util::constrain(0.f, 1.f, x - w / 2);
-                  box.ymin = Util::constrain(0.f, 1.f, y - h / 2);
-                  box.xmax = Util::constrain(0.f, 1.f, x + w / 2);
-                  box.ymax = Util::constrain(0.f, 1.f, y + h / 2);
-                  boxes.push_back(box);
-              }
-          } else{
-              float x = out_data[0], y = out_data[1], w = out_data[2] / in_w_,
-                      h = out_data[3] / in_h_;
-              for (int c=0; c < num_classes_; c++){
-                  float score = out_data[4+c];
-                  if (score > threshold_[c]) {
-                      BoxF box{};
-                      box.label = c;
-                      box.score = score;
-                      box.xmin = Util::constrain(0.f, 1.f, x - w / 2);
-                      box.ymin = Util::constrain(0.f, 1.f, y - h / 2);
-                      box.xmax = Util::constrain(0.f, 1.f, x + w / 2);
-                      box.ymax = Util::constrain(0.f, 1.f, y + h / 2);
-                      boxes.push_back(box);
-                  }
-              }
+    for (int n = 0; n < num_priors; ++n, out_data += num_data) {
+      if (output_max_score_) {
+        int label = static_cast<int>(out_data[0]);
+        float score = out_data[1];
+        if (score > threshold_[label]) {
+          float x = out_data[2], y = out_data[3], w = out_data[4] / in_w_,
+                h = out_data[5] / in_h_;
+          BoxF box{};
+          box.label = label;
+          box.score = score;
+          box.xmin = Util::constrain(0.f, 1.f, x - w / 2);
+          box.ymin = Util::constrain(0.f, 1.f, y - h / 2);
+          box.xmax = Util::constrain(0.f, 1.f, x + w / 2);
+          box.ymax = Util::constrain(0.f, 1.f, y + h / 2);
+          boxes.push_back(box);
+        }
+      } else {
+        float x = out_data[0], y = out_data[1], w = out_data[2] / in_w_,
+              h = out_data[3] / in_h_;
+        for (int c = 0; c < num_classes_; c++) {
+          float score = out_data[4 + c];
+          if (score > threshold_[c]) {
+            BoxF box{};
+            box.label = c;
+            box.score = score;
+            box.xmin = Util::constrain(0.f, 1.f, x - w / 2);
+            box.ymin = Util::constrain(0.f, 1.f, y - h / 2);
+            box.xmax = Util::constrain(0.f, 1.f, x + w / 2);
+            box.ymax = Util::constrain(0.f, 1.f, y + h / 2);
+            boxes.push_back(box);
           }
+        }
       }
+    }
     Gboxes->push_back(std::move(Helper::NMS(boxes, nms_threshold_)));
   }
 }

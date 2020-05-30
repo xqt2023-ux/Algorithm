@@ -65,7 +65,6 @@ class YOLOV3PipeLine : public IPipeLine {
            std::shared_ptr<Profiler> profiler) override;
 
  private:
-
   int channel_, height_, width_, flag_;
   bool resize_with_ratio_, transpose_;
 };
