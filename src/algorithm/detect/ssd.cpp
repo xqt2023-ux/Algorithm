@@ -91,6 +91,7 @@ void DetectSSD::Predict(const std::vector<cv::Mat> &im_mats,
       allocator_->copy(in_num_ * sizeof(float), im_data[count++],
                        static_cast<float *>(device_data_) + b * in_num_);
     }
+    allocator_->synchronize();
 
     in_shape_[0] = batch;
 

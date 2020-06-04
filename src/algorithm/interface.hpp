@@ -48,6 +48,7 @@ class IMethod {
         arguments.GetSingleArgument<int>("max_batch_size", max_batch_size_);
 #if defined(USE_CUDA)
     allocator_ = GetAllocator<DeviceType::kGPU>();
+    allocator_->set_stream(cudaStreamPerThread);
 #else
     allocator_ = GetAllocator<DeviceType::kCPU>();
 #endif
@@ -73,7 +74,7 @@ class IMethod {
 
   std::shared_ptr<Profiler> profiler_ = nullptr;
 
-  Allocator *allocator_ = nullptr;
+  std::shared_ptr<Allocator> allocator_ = nullptr;
 
   DISABLE_COPY_AND_ASSIGN(IMethod);
 };

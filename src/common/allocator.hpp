@@ -3,6 +3,8 @@
 
 #include "device.hpp"
 
+#include <memory>
+
 namespace Algorithm {
 
 class Allocator {
@@ -20,10 +22,14 @@ class Allocator {
   virtual void copy(size_t size, const void *src, void *dst) const = 0;
 
   virtual void free(void *ptr) const = 0;
+
+  virtual void set_stream(void *stream) = 0;
+
+  virtual void synchronize() = 0;
 };
 
 template <DeviceType D>
-Allocator *GetAllocator();
+std::shared_ptr<Allocator> GetAllocator();
 
 }  // namespace Algorithm
 
