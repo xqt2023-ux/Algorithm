@@ -16,7 +16,7 @@ PROJECT_ROOT="$(cd "$(dirname "$0")/../" && pwd)"
 filelist=$(find "$PROJECT_ROOT/src" \( -name "*.[ch]pp" -or -name "*.cu" \) ! -name "clipper.[ch]pp" -type f)
 
 for f in $filelist; do
-  ${CLANG_FORMAT_BIN} -style="{BasedOnStyle: Google, IncludeBlocks: Preserve}" -i "$f"
+  ${CLANG_FORMAT_BIN} -style=file -i "$f"
   changed=$(git status --porcelain -- "$f" | grep '^ M' | cut -c4-)
   if [[ -n $changed ]]; then
     changelist+=("${changed}")
