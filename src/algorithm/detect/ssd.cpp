@@ -2,16 +2,16 @@
 
 namespace Algorithm {
 
-DetectSSD::DetectSSD(const tron::MetaNetParam &meta_net_param,
-                     const Shadow::ArgumentHelper &arguments)
+DetectSSD::DetectSSD(const tron::MetaNetParam& meta_net_param,
+                     const Shadow::ArgumentHelper& arguments)
     : IDetectMethod(arguments) {
   net_.LoadXModel(meta_net_param.network(0), arguments);
 
-  const auto &in_blob = net_.in_blob();
+  const auto& in_blob = net_.in_blob();
   CHECK_EQ(in_blob.size(), 1);
   in_str_ = in_blob[0];
 
-  const auto &out_blob = net_.out_blob();
+  const auto& out_blob = net_.out_blob();
   CHECK_EQ(out_blob.size(), 1);
   out_str_ = out_blob[0];
 
@@ -26,7 +26,7 @@ DetectSSD::DetectSSD(const tron::MetaNetParam &meta_net_param,
   threshold_ = net_.get_single_argument<float>("threshold", 0.6);
   background_label_id_ = 0;
   nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3);
-  const auto &selected_labels =
+  const auto& selected_labels =
       net_.get_repeated_argument<int>("selected_labels", VecInt{});
   for (auto label : selected_labels) {
     selected_labels_.insert(label);
@@ -40,19 +40,19 @@ DetectSSD::DetectSSD(const tron::MetaNetParam &meta_net_param,
   }
 }
 
-void DetectSSD::Predict(const std::vector<cv::Mat> &im_mats,
-                        std::vector<VecBoxF> *Gboxes) {
+void DetectSSD::Predict(const std::vector<cv::Mat>& im_mats,
+                        std::vector<VecBoxF>* Gboxes) {
   Gboxes->clear();
 
-  const auto &batch_sizes =
+  const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
   for (auto batch : batch_sizes) {
     in_data_.resize(batch * in_num_);
     for (int b = 0; b < batch; ++b) {
-      std::vector<const void *> inputs = {&im_mats[count++]};
-      std::vector<void *> outputs = {in_data_.data() + b * in_num_};
+      std::vector<const void*> inputs = {&im_mats[count++]};
+      std::vector<void*> outputs = {in_data_.data() + b * in_num_};
       pipeline_->Run(inputs, outputs, profiler_);
     }
 
@@ -64,8 +64,8 @@ void DetectSSD::Predict(const std::vector<cv::Mat> &im_mats,
   CHECK_EQ(im_mats.size(), Gboxes->size());
 
   for (int n = 0; n < im_mats.size(); ++n) {
-    const auto &im_mat = im_mats[n];
-    for (auto &box : Gboxes->at(n)) {
+    const auto& im_mat = im_mats[n];
+    for (auto& box : Gboxes->at(n)) {
       box.xmin *= im_mat.cols;
       box.xmax *= im_mat.cols;
       box.ymin *= im_mat.rows;
@@ -74,14 +74,14 @@ void DetectSSD::Predict(const std::vector<cv::Mat> &im_mats,
   }
 }
 
-void DetectSSD::Predict(const std::vector<cv::Mat> &im_mats,
-                        const std::vector<void *> &im_data,
-                        std::vector<VecBoxF> *Gboxes) {
+void DetectSSD::Predict(const std::vector<cv::Mat>& im_mats,
+                        const std::vector<void*>& im_data,
+                        std::vector<VecBoxF>* Gboxes) {
   Gboxes->clear();
 
   CHECK_EQ(im_mats.size(), im_data.size());
 
-  const auto &batch_sizes =
+  const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
@@ -89,7 +89,7 @@ void DetectSSD::Predict(const std::vector<cv::Mat> &im_mats,
     for (int b = 0; b < batch; ++b) {
       CHECK_NOTNULL(device_data_);
       allocator_->copy(in_num_ * sizeof(float), im_data[count++],
-                       static_cast<float *>(device_data_) + b * in_num_);
+                       static_cast<float*>(device_data_) + b * in_num_);
     }
     allocator_->synchronize();
 
@@ -101,8 +101,8 @@ void DetectSSD::Predict(const std::vector<cv::Mat> &im_mats,
   CHECK_EQ(im_mats.size(), Gboxes->size());
 
   for (int n = 0; n < im_mats.size(); ++n) {
-    const auto &im_mat = im_mats[n];
-    for (auto &box : Gboxes->at(n)) {
+    const auto& im_mat = im_mats[n];
+    for (auto& box : Gboxes->at(n)) {
       box.xmin *= im_mat.cols;
       box.xmax *= im_mat.cols;
       box.ymin *= im_mat.rows;
@@ -111,17 +111,17 @@ void DetectSSD::Predict(const std::vector<cv::Mat> &im_mats,
   }
 }
 
-void DetectSSD::Process(const std::map<std::string, void *> &data_map,
-                        const std::map<std::string, VecInt> &shape_map,
-                        std::vector<VecBoxF> *Gboxes) {
+void DetectSSD::Process(const std::map<std::string, void*>& data_map,
+                        const std::map<std::string, VecInt>& shape_map,
+                        std::vector<VecBoxF>* Gboxes) {
   INJECT_PROFILER("Process", profiler_);
 
   profiler_->tic("Forward");
   net_.Forward(data_map, shape_map);
   profiler_->toc("Forward");
 
-  const auto *out_data = net_.GetBlobDataByName<float>(out_str_);
-  const auto &out_shape = net_.GetBlobShapeByName<float>(out_str_);
+  const auto* out_data = net_.GetBlobDataByName<float>(out_str_);
+  const auto& out_shape = net_.GetBlobShapeByName<float>(out_str_);
 
   int batch = out_shape[0], num_priors = out_shape[1], num_data = out_shape[2];
 

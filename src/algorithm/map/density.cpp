@@ -2,16 +2,16 @@
 
 namespace Algorithm {
 
-MapDensity::MapDensity(const tron::MetaNetParam &meta_net_param,
-                       const Shadow::ArgumentHelper &arguments)
+MapDensity::MapDensity(const tron::MetaNetParam& meta_net_param,
+                       const Shadow::ArgumentHelper& arguments)
     : IMapMethod(arguments) {
   net_.LoadXModel(meta_net_param.network(0), arguments);
 
-  const auto &in_blob = net_.in_blob();
+  const auto& in_blob = net_.in_blob();
   CHECK_EQ(in_blob.size(), 1);
   in_str_ = in_blob[0];
 
-  const auto &out_blob = net_.out_blob();
+  const auto& out_blob = net_.out_blob();
   CHECK_EQ(out_blob.size(), 1);
   out_str_ = out_blob[0];
 
@@ -29,19 +29,19 @@ MapDensity::MapDensity(const tron::MetaNetParam &meta_net_param,
       std::make_shared<CommonPipeLine>(in_c_, in_h_, in_w_, is_bgr_ ? 1 : 0);
 }
 
-void MapDensity::Predict(const std::vector<cv::Mat> &im_mats,
-                         std::vector<cv::Mat> *maps) {
+void MapDensity::Predict(const std::vector<cv::Mat>& im_mats,
+                         std::vector<cv::Mat>* maps) {
   maps->clear();
 
-  const auto &batch_sizes =
+  const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
   for (auto batch : batch_sizes) {
     in_data_.resize(batch * in_num_);
     for (int b = 0; b < batch; ++b) {
-      std::vector<const void *> inputs = {&im_mats[count++]};
-      std::vector<void *> outputs = {in_data_.data() + b * in_num_};
+      std::vector<const void*> inputs = {&im_mats[count++]};
+      std::vector<void*> outputs = {in_data_.data() + b * in_num_};
       pipeline_->Run(inputs, outputs, profiler_);
     }
 
@@ -51,17 +51,17 @@ void MapDensity::Predict(const std::vector<cv::Mat> &im_mats,
   }
 }
 
-void MapDensity::Process(const std::map<std::string, void *> &data_map,
-                         const std::map<std::string, VecInt> &shape_map,
-                         std::vector<cv::Mat> *maps) {
+void MapDensity::Process(const std::map<std::string, void*>& data_map,
+                         const std::map<std::string, VecInt>& shape_map,
+                         std::vector<cv::Mat>* maps) {
   INJECT_PROFILER("Process", profiler_);
 
   profiler_->tic("Forward");
   net_.Forward(data_map, shape_map);
   profiler_->toc("Forward");
 
-  const auto *out_data = net_.GetBlobDataByName<float>(out_str_);
-  const auto &out_shape = net_.GetBlobShapeByName<float>(out_str_);
+  const auto* out_data = net_.GetBlobDataByName<float>(out_str_);
+  const auto& out_shape = net_.GetBlobShapeByName<float>(out_str_);
 
   VecInt out_shape_squeeze(1, out_shape[0]);
   for (int n = 1; n < out_shape.size(); ++n) {
@@ -78,7 +78,7 @@ void MapDensity::Process(const std::map<std::string, void *> &data_map,
   for (int b = 0; b < batch; ++b, out_data += map_h * map_w) {
     maps->push_back(
         cv::Mat(map_h, map_w, CV_32FC1,
-                const_cast<void *>(static_cast<const void *>(out_data)))
+                const_cast<void*>(static_cast<const void*>(out_data)))
             .clone());
   }
 }

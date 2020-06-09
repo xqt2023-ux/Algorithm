@@ -16,8 +16,8 @@ class IPipeLine {
   virtual int NumInput() const = 0;
   virtual int NumOutput() const = 0;
 
-  virtual void Run(const std::vector<const void *> &inputs,
-                   std::vector<void *> &outputs,
+  virtual void Run(const std::vector<const void*>& inputs,
+                   std::vector<void*>& outputs,
                    std::shared_ptr<Profiler> profiler) = 0;
 };
 
@@ -37,8 +37,7 @@ class CommonPipeLine : public IPipeLine {
   int NumInput() const override { return 1; }
   int NumOutput() const override { return 1; }
 
-  void Run(const std::vector<const void *> &inputs,
-           std::vector<void *> &outputs,
+  void Run(const std::vector<const void*>& inputs, std::vector<void*>& outputs,
            std::shared_ptr<Profiler> profiler) override;
 
  private:

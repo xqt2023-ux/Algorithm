@@ -52,8 +52,8 @@ template <typename T>
 class Polygon {
  public:
   Polygon() = default;
-  explicit Polygon(const std::vector<Point<T>> &points_t) : points(points_t) {}
-  Polygon(const std::vector<T> &x_t, const std::vector<T> &y_t) {
+  explicit Polygon(const std::vector<Point<T>>& points_t) : points(points_t) {}
+  Polygon(const std::vector<T>& x_t, const std::vector<T>& y_t) {
     for (int n = 0; n < std::min(x_t.size(), y_t.size()); ++n) {
       points.emplace_back(x_t[n], y_t[n]);
     }
@@ -65,7 +65,7 @@ class Polygon {
     if (!points.empty()) {
       box.xmin = points[0].x, box.ymin = points[0].y;
       box.xmax = points[0].x, box.ymax = points[0].y;
-      for (const auto &point : points) {
+      for (const auto& point : points) {
         box.xmin = std::min(box.xmin, point.x);
         box.ymin = std::min(box.ymin, point.y);
         box.xmax = std::max(box.xmax, point.x);
@@ -112,15 +112,15 @@ using VecString = std::vector<std::string>;
 
 namespace Algorithm {
 
-bool ReadProtoFromBinaryFile(const std::string &proto_file,
-                             google::protobuf::Message *proto);
+bool ReadProtoFromBinaryFile(const std::string& proto_file,
+                             google::protobuf::Message* proto);
 
-bool ReadProtoFromArray(const void *proto_data, int proto_size,
-                        google::protobuf::Message *proto);
+bool ReadProtoFromArray(const void* proto_data, int proto_size,
+                        google::protobuf::Message* proto);
 
 template <typename T>
-cv::Mat PerspectiveAlignment(const cv::Mat &im_mat,
-                             const std::vector<Point<T>> &points, int dst_h,
+cv::Mat PerspectiveAlignment(const cv::Mat& im_mat,
+                             const std::vector<Point<T>>& points, int dst_h,
                              int dst_w);
 
 }  // namespace Algorithm
@@ -132,24 +132,24 @@ class Argument {
   Argument() = default;
 
   template <typename T>
-  explicit Argument(const T &def);
+  explicit Argument(const T& def);
 
-  bool HasArgument(const std::string &name) const;
+  bool HasArgument(const std::string& name) const;
 
   template <typename T>
-  T GetSingleArgument(const std::string &name, const T &default_value) const;
+  T GetSingleArgument(const std::string& name, const T& default_value) const;
   template <typename T>
   std::vector<T> GetRepeatedArgument(
-      const std::string &name,
-      const std::vector<T> &default_value = std::vector<T>()) const;
+      const std::string& name,
+      const std::vector<T>& default_value = std::vector<T>()) const;
 
   template <typename T>
-  void AddSingleArgument(const std::string &name, const T &value);
+  void AddSingleArgument(const std::string& name, const T& value);
   template <typename T>
-  void AddRepeatedArgument(const std::string &name,
-                           const std::vector<T> &value);
+  void AddRepeatedArgument(const std::string& name,
+                           const std::vector<T>& value);
 
-  const std::map<std::string, tron::Argument> &GetArguments() const;
+  const std::map<std::string, tron::Argument>& GetArguments() const;
 
  private:
   std::map<std::string, tron::Argument> arguments_;
@@ -158,11 +158,11 @@ class Argument {
 template <typename Impl>
 class ModuleHandle {
  public:
-  ModuleHandle(const tron::MetaNetParam &meta_net_param,
-               const Argument &arguments);
+  ModuleHandle(const tron::MetaNetParam& meta_net_param,
+               const Argument& arguments);
 
   template <typename... Args>
-  void Run(Args &&... args);
+  void Run(Args&&... args);
 
  private:
   std::shared_ptr<Impl> impl_ = nullptr;

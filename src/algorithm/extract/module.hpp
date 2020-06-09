@@ -7,15 +7,15 @@ namespace Algorithm {
 
 class IExtractMethod : public IMethod {
  public:
-  explicit IExtractMethod(const Shadow::ArgumentHelper &arguments)
+  explicit IExtractMethod(const Shadow::ArgumentHelper& arguments)
       : IMethod(arguments) {}
   ~IExtractMethod() override = default;
 
   static std::string GetModuleName() { return "Extract"; }
 
   virtual void Predict(
-      const std::vector<cv::Mat> &im_mats,
-      std::vector<std::map<std::string, VecFloat>> *Gvalues) = 0;
+      const std::vector<cv::Mat>& im_mats,
+      std::vector<std::map<std::string, VecFloat>>* Gvalues) = 0;
 
   DISABLE_COPY_AND_ASSIGN(IExtractMethod);
 };
@@ -28,12 +28,12 @@ class ExtractModule : public IModule {
   DEFINE_MODULE_COMMON_FIELD(Extract);
 
   DECLARE_MODULE_RUN_FUNCTION(
-      const cv::Mat &im_mat, const VecBoxF &boxes,
-      std::vector<std::map<std::string, VecFloat>> &Gvalues);
+      const cv::Mat& im_mat, const VecBoxF& boxes,
+      std::vector<std::map<std::string, VecFloat>>& Gvalues);
 
   DECLARE_MODULE_RUN_FUNCTION(
-      const std::vector<cv::Mat> &im_mats,
-      std::vector<std::map<std::string, VecFloat>> &Gvalues);
+      const std::vector<cv::Mat>& im_mats,
+      std::vector<std::map<std::string, VecFloat>>& Gvalues);
 
  private:
   std::shared_ptr<IExtractMethod> method_ = nullptr;

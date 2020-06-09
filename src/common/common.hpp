@@ -17,8 +17,8 @@ namespace Algorithm {
 
 #define DISABLE_COPY_AND_ASSIGN(classname) \
  private:                                  \
-  classname(const classname &) = delete;   \
-  classname &operator=(const classname &) = delete
+  classname(const classname&) = delete;    \
+  classname& operator=(const classname&) = delete
 
 }  // namespace Algorithm
 

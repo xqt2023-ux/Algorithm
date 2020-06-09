@@ -2,16 +2,16 @@
 
 namespace Algorithm {
 
-void YOLOV3PipeLine::Run(const std::vector<const void *> &inputs,
-                         std::vector<void *> &outputs,
+void YOLOV3PipeLine::Run(const std::vector<const void*>& inputs,
+                         std::vector<void*>& outputs,
                          std::shared_ptr<Profiler> profiler) {
   INJECT_PROFILER("PipeLine", profiler);
 
   CHECK_EQ(inputs.size(), NumInput());
   CHECK_EQ(outputs.size(), NumOutput());
 
-  const auto &im_mat = *static_cast<const cv::Mat *>(inputs[0]);
-  auto *data = static_cast<float *>(outputs[0]);
+  const auto& im_mat = *static_cast<const cv::Mat*>(inputs[0]);
+  auto* data = static_cast<float*>(outputs[0]);
 
   CHECK(!im_mat.empty());
   CHECK_NOTNULL(data);
@@ -70,7 +70,7 @@ void YOLOV3PipeLine::Run(const std::vector<const void *> &inputs,
   if (channel_ == 3) {
     CHECK_EQ(in_c, 3);
     for (int h = 0; h < dst_h; ++h) {
-      const auto *data_src = im_resize.ptr<uchar>(h);
+      const auto* data_src = im_resize.ptr<uchar>(h);
       for (int w = 0; w < dst_w; ++w) {
         *data_b++ = static_cast<float>(*data_src++);
         *data_g++ = static_cast<float>(*data_src++);
@@ -82,7 +82,7 @@ void YOLOV3PipeLine::Run(const std::vector<const void *> &inputs,
       cv::cvtColor(im_resize, im_resize, cv::COLOR_BGR2GRAY);
     }
     for (int h = 0; h < dst_h; ++h) {
-      const auto *data_src = im_resize.ptr<uchar>(h);
+      const auto* data_src = im_resize.ptr<uchar>(h);
       for (int w = 0; w < dst_w; ++w) {
         *data_gray++ = static_cast<float>(*data_src++);
       }
@@ -92,16 +92,16 @@ void YOLOV3PipeLine::Run(const std::vector<const void *> &inputs,
   }
 }
 
-DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam &meta_net_param,
-                           const Shadow::ArgumentHelper &arguments)
+DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam& meta_net_param,
+                           const Shadow::ArgumentHelper& arguments)
     : IDetectMethod(arguments) {
   net_.LoadXModel(meta_net_param.network(0), arguments);
 
-  const auto &in_blob = net_.in_blob();
+  const auto& in_blob = net_.in_blob();
   CHECK_EQ(in_blob.size(), 1);
   in_str_ = in_blob[0];
 
-  const auto &out_blob = net_.out_blob();
+  const auto& out_blob = net_.out_blob();
   CHECK_EQ(out_blob.size(), 1);
   out_str_ = out_blob[0];
 
@@ -131,19 +131,19 @@ DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam &meta_net_param,
   }
 }
 
-void DetectYOLOV3::Predict(const std::vector<cv::Mat> &im_mats,
-                           std::vector<VecBoxF> *Gboxes) {
+void DetectYOLOV3::Predict(const std::vector<cv::Mat>& im_mats,
+                           std::vector<VecBoxF>* Gboxes) {
   Gboxes->clear();
 
-  const auto &batch_sizes =
+  const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
   for (auto batch : batch_sizes) {
     in_data_.resize(batch * in_num_);
     for (int b = 0; b < batch; ++b) {
-      std::vector<const void *> inputs = {&im_mats[count++]};
-      std::vector<void *> outputs = {in_data_.data() + b * in_num_};
+      std::vector<const void*> inputs = {&im_mats[count++]};
+      std::vector<void*> outputs = {in_data_.data() + b * in_num_};
       pipeline_->Run(inputs, outputs, profiler_);
     }
 
@@ -155,8 +155,8 @@ void DetectYOLOV3::Predict(const std::vector<cv::Mat> &im_mats,
   CHECK_EQ(im_mats.size(), Gboxes->size());
 
   for (int n = 0; n < im_mats.size(); ++n) {
-    const auto &im_mat = im_mats[n];
-    for (auto &box : Gboxes->at(n)) {
+    const auto& im_mat = im_mats[n];
+    for (auto& box : Gboxes->at(n)) {
       float left = 0, top = 0, scale_w = 0, scale_h = 0,
             in_w_f = static_cast<float>(in_w_),
             in_h_f = static_cast<float>(in_h_);
@@ -185,14 +185,14 @@ void DetectYOLOV3::Predict(const std::vector<cv::Mat> &im_mats,
   }
 }
 
-void DetectYOLOV3::Predict(const std::vector<cv::Mat> &im_mats,
-                           const std::vector<void *> &im_data,
-                           std::vector<VecBoxF> *Gboxes) {
+void DetectYOLOV3::Predict(const std::vector<cv::Mat>& im_mats,
+                           const std::vector<void*>& im_data,
+                           std::vector<VecBoxF>* Gboxes) {
   Gboxes->clear();
 
   CHECK_EQ(im_mats.size(), im_data.size());
 
-  const auto &batch_sizes =
+  const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
@@ -200,7 +200,7 @@ void DetectYOLOV3::Predict(const std::vector<cv::Mat> &im_mats,
     for (int b = 0; b < batch; ++b) {
       CHECK_NOTNULL(device_data_);
       allocator_->copy(in_num_ * sizeof(float), im_data[count++],
-                       static_cast<float *>(device_data_) + b * in_num_);
+                       static_cast<float*>(device_data_) + b * in_num_);
     }
     allocator_->synchronize();
 
@@ -212,8 +212,8 @@ void DetectYOLOV3::Predict(const std::vector<cv::Mat> &im_mats,
   CHECK_EQ(im_mats.size(), Gboxes->size());
 
   for (int n = 0; n < im_mats.size(); ++n) {
-    const auto &im_mat = im_mats[n];
-    for (auto &box : Gboxes->at(n)) {
+    const auto& im_mat = im_mats[n];
+    for (auto& box : Gboxes->at(n)) {
       float left = 0, top = 0, scale_w = 0, scale_h = 0,
             in_w_f = static_cast<float>(in_w_),
             in_h_f = static_cast<float>(in_h_);
@@ -242,17 +242,17 @@ void DetectYOLOV3::Predict(const std::vector<cv::Mat> &im_mats,
   }
 }
 
-void DetectYOLOV3::Process(const std::map<std::string, void *> &data_map,
-                           const std::map<std::string, VecInt> &shape_map,
-                           std::vector<VecBoxF> *Gboxes) {
+void DetectYOLOV3::Process(const std::map<std::string, void*>& data_map,
+                           const std::map<std::string, VecInt>& shape_map,
+                           std::vector<VecBoxF>* Gboxes) {
   INJECT_PROFILER("Process", profiler_);
 
   profiler_->tic("Forward");
   net_.Forward(data_map, shape_map);
   profiler_->toc("Forward");
 
-  const auto *out_data = net_.GetBlobDataByName<float>(out_str_);
-  const auto &out_shape = net_.GetBlobShapeByName<float>(out_str_);
+  const auto* out_data = net_.GetBlobDataByName<float>(out_str_);
+  const auto& out_shape = net_.GetBlobShapeByName<float>(out_str_);
 
   int batch = out_shape[0], num_priors = out_shape[1], num_data = out_shape[2];
 

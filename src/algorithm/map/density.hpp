@@ -7,20 +7,20 @@ namespace Algorithm {
 
 class MapDensity final : public IMapMethod {
  public:
-  MapDensity(const tron::MetaNetParam &meta_net_param,
-             const Shadow::ArgumentHelper &arguments);
+  MapDensity(const tron::MetaNetParam& meta_net_param,
+             const Shadow::ArgumentHelper& arguments);
 
   std::vector<VecInt> GetNetworkInputShapes() const override {
     return {in_shape_};
   }
 
-  void Predict(const std::vector<cv::Mat> &im_mats,
-               std::vector<cv::Mat> *maps) override;
+  void Predict(const std::vector<cv::Mat>& im_mats,
+               std::vector<cv::Mat>* maps) override;
 
  private:
-  void Process(const std::map<std::string, void *> &data_map,
-               const std::map<std::string, VecInt> &shape_map,
-               std::vector<cv::Mat> *maps);
+  void Process(const std::map<std::string, void*>& data_map,
+               const std::map<std::string, VecInt>& shape_map,
+               std::vector<cv::Mat>* maps);
 
   Shadow::Network net_;
   VecFloat in_data_;

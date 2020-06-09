@@ -2,12 +2,12 @@
 
 namespace Algorithm {
 
-ExtractFeature::ExtractFeature(const tron::MetaNetParam &meta_net_param,
-                               const Shadow::ArgumentHelper &arguments)
+ExtractFeature::ExtractFeature(const tron::MetaNetParam& meta_net_param,
+                               const Shadow::ArgumentHelper& arguments)
     : IExtractMethod(arguments) {
   net_.LoadXModel(meta_net_param.network(0), arguments);
 
-  const auto &in_blob = net_.in_blob();
+  const auto& in_blob = net_.in_blob();
   CHECK_EQ(in_blob.size(), 1);
   in_str_ = in_blob[0];
 
@@ -37,19 +37,19 @@ ExtractFeature::ExtractFeature(const tron::MetaNetParam &meta_net_param,
 }
 
 void ExtractFeature::Predict(
-    const std::vector<cv::Mat> &im_mats,
-    std::vector<std::map<std::string, VecFloat>> *Gvalues) {
+    const std::vector<cv::Mat>& im_mats,
+    std::vector<std::map<std::string, VecFloat>>* Gvalues) {
   Gvalues->clear();
 
-  const auto &batch_sizes =
+  const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
   for (auto batch : batch_sizes) {
     in_data_.resize(batch * in_num_);
     for (int b = 0; b < batch; ++b) {
-      std::vector<const void *> inputs = {&im_mats[count++]};
-      std::vector<void *> outputs = {in_data_.data() + b * in_num_};
+      std::vector<const void*> inputs = {&im_mats[count++]};
+      std::vector<void*> outputs = {in_data_.data() + b * in_num_};
       pipeline_->Run(inputs, outputs, profiler_);
     }
 
@@ -60,20 +60,20 @@ void ExtractFeature::Predict(
 }
 
 void ExtractFeature::Process(
-    const std::map<std::string, void *> &data_map,
-    const std::map<std::string, VecInt> &shape_map,
-    std::vector<std::map<std::string, VecFloat>> *Gvalues) {
+    const std::map<std::string, void*>& data_map,
+    const std::map<std::string, VecInt>& shape_map,
+    std::vector<std::map<std::string, VecFloat>>* Gvalues) {
   INJECT_PROFILER("Process", profiler_);
 
   profiler_->tic("Forward");
   net_.Forward(data_map, shape_map);
   profiler_->toc("Forward");
 
-  std::vector<const float *> out_data;
+  std::vector<const float*> out_data;
   VecInt out_c;
-  for (const auto &out_str : out_str_) {
+  for (const auto& out_str : out_str_) {
     out_data.push_back(net_.GetBlobDataByName<float>(out_str));
-    const auto &shape = net_.GetBlobShapeByName<float>(out_str);
+    const auto& shape = net_.GetBlobShapeByName<float>(out_str);
     CHECK_GE(shape.size(), 2);
     CHECK_EQ(shape[0], in_shape_[0]);
     out_c.push_back(std::accumulate(shape.begin() + 1, shape.end(), 1,

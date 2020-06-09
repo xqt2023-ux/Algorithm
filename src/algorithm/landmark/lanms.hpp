@@ -18,13 +18,13 @@ struct Polygon {
   int count;
 };
 
-float paths_area(const ClipperLib::Paths &ps) {
+float paths_area(const ClipperLib::Paths& ps) {
   float area = 0;
-  for (auto &&p : ps) area += cl::Area(p);
+  for (auto&& p : ps) area += cl::Area(p);
   return area;
 }
 
-float poly_iou(const Polygon &a, const Polygon &b) {
+float poly_iou(const Polygon& a, const Polygon& b) {
   cl::Clipper clpr;
   clpr.AddPath(a.poly, cl::ptSubject, true);
   clpr.AddPath(b.poly, cl::ptClip, true);
@@ -37,7 +37,7 @@ float poly_iou(const Polygon &a, const Polygon &b) {
   return std::abs(inter_area) / std::max(std::abs(uni_area), 1.0f);
 }
 
-bool should_merge(const Polygon &a, const Polygon &b, float iou_threshold) {
+bool should_merge(const Polygon& a, const Polygon& b, float iou_threshold) {
   return poly_iou(a, b) > iou_threshold;
 }
 
@@ -51,7 +51,7 @@ class PolyMerger {
   /**
    * Add a new polygon to be merged.
    */
-  void add(const Polygon &p_given) {
+  void add(const Polygon& p_given) {
     Polygon p;
     if (nr_polys > 0) {
       // vertices of two polygons to merge may not in the same order;
@@ -63,7 +63,7 @@ class PolyMerger {
       p = p_given;
     }
     assert(p.poly.size() == 4);
-    auto &poly = p.poly;
+    auto& poly = p.poly;
     auto s = p.score;
     data[0] += poly[0].X * s;
     data[1] += poly[0].Y * s;
@@ -84,7 +84,7 @@ class PolyMerger {
 
   inline std::int64_t sqr(std::int64_t x) { return x * x; }
 
-  Polygon normalize_poly(const Polygon &ref, const Polygon &p) {
+  Polygon normalize_poly(const Polygon& ref, const Polygon& p) {
     std::int64_t min_d = std::numeric_limits<std::int64_t>::max();
     size_t best_start = 0, best_order = 0;
 
@@ -134,7 +134,7 @@ class PolyMerger {
   Polygon get() const {
     Polygon p;
 
-    auto &poly = p.poly;
+    auto& poly = p.poly;
     poly.resize(4);
     auto score_inv = 1.0f / std::max(1e-8f, score);
     poly[0].X = data[0] * score_inv;
@@ -161,7 +161,7 @@ class PolyMerger {
 /**
  * The standard NMS algorithm.
  */
-std::vector<Polygon> standard_nms(std::vector<Polygon> &polys,
+std::vector<Polygon> standard_nms(std::vector<Polygon>& polys,
                                   float iou_threshold) {
   size_t n = polys.size();
   if (n == 0) return {};
@@ -184,13 +184,13 @@ std::vector<Polygon> standard_nms(std::vector<Polygon> &polys,
   }
 
   std::vector<Polygon> ret;
-  for (auto &&i : keep) {
+  for (auto&& i : keep) {
     ret.emplace_back(polys[i]);
   }
   return ret;
 }
 
-std::vector<Polygon> merge_quadrangle_n9(const float *data, size_t n,
+std::vector<Polygon> merge_quadrangle_n9(const float* data, size_t n,
                                          float iou_threshold) {
   using cInt = cl::cInt;
 
@@ -209,7 +209,7 @@ std::vector<Polygon> merge_quadrangle_n9(const float *data, size_t n,
 
     if (polys.size()) {
       // merge with the last one
-      auto &bpoly = polys.back();
+      auto& bpoly = polys.back();
       if (should_merge(poly, bpoly, iou_threshold)) {
         PolyMerger merger;
         merger.add(bpoly);

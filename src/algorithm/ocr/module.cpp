@@ -4,12 +4,12 @@ namespace Algorithm {
 
 INSTANTIATE_MODULE(OCRModule);
 
-DEFINE_OCR_MODULE_RUN_FUNCTION(const cv::Mat &im_mat, const VecBoxF &boxes,
-                               VecString &Gcontents,
-                               std::vector<VecFloat> &Gscores) {
+DEFINE_OCR_MODULE_RUN_FUNCTION(const cv::Mat& im_mat, const VecBoxF& boxes,
+                               VecString& Gcontents,
+                               std::vector<VecFloat>& Gscores) {
   std::vector<cv::Mat> im_mats;
-  for (const auto &box : boxes) {
-    const auto &rect = box.rect<int>();
+  for (const auto& box : boxes) {
+    const auto& rect = box.rect<int>();
     im_mats.emplace_back(im_mat, cv::Rect(rect.x, rect.y, rect.w, rect.h));
   }
 
@@ -17,20 +17,20 @@ DEFINE_OCR_MODULE_RUN_FUNCTION(const cv::Mat &im_mat, const VecBoxF &boxes,
   method_->Predict(im_mats, &objects);
 
   Gcontents.clear(), Gscores.clear();
-  for (auto &object : objects) {
+  for (auto& object : objects) {
     Gcontents.push_back(std::move(object.content));
     Gscores.push_back(std::move(object.scores));
   }
 }
 
-DEFINE_OCR_MODULE_RUN_FUNCTION(const std::vector<cv::Mat> &im_mats,
-                               VecString &Gcontents,
-                               std::vector<VecFloat> &Gscores) {
+DEFINE_OCR_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
+                               VecString& Gcontents,
+                               std::vector<VecFloat>& Gscores) {
   std::vector<OCRObject> objects;
   method_->Predict(im_mats, &objects);
 
   Gcontents.clear(), Gscores.clear();
-  for (auto &object : objects) {
+  for (auto& object : objects) {
     Gcontents.push_back(std::move(object.content));
     Gscores.push_back(std::move(object.scores));
   }

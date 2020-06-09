@@ -11,16 +11,16 @@
 
 namespace Algorithm {
 
-void CommonPipeLine::Run(const std::vector<const void *> &inputs,
-                         std::vector<void *> &outputs,
+void CommonPipeLine::Run(const std::vector<const void*>& inputs,
+                         std::vector<void*>& outputs,
                          std::shared_ptr<Profiler> profiler) {
   INJECT_PROFILER("PipeLine", profiler);
 
   CHECK_EQ(inputs.size(), NumInput());
   CHECK_EQ(outputs.size(), NumOutput());
 
-  const auto &im_mat = *static_cast<const cv::Mat *>(inputs[0]);
-  auto *data = static_cast<float *>(outputs[0]);
+  const auto& im_mat = *static_cast<const cv::Mat*>(inputs[0]);
+  auto* data = static_cast<float*>(outputs[0]);
 
   CHECK(!im_mat.empty());
   CHECK_NOTNULL(data);
@@ -83,7 +83,7 @@ void CommonPipeLine::Run(const std::vector<const void *> &inputs,
     }
 
     for (int h = 0; h < im_proc.rows; ++h) {
-      const auto *data_src = im_proc.ptr<uchar>(h);
+      const auto* data_src = im_proc.ptr<uchar>(h);
       for (int w = 0; w < im_proc.cols; ++w) {
         *data_b++ = static_cast<float>(*data_src++);
         *data_g++ = static_cast<float>(*data_src++);
@@ -96,7 +96,7 @@ void CommonPipeLine::Run(const std::vector<const void *> &inputs,
     }
 
     for (int h = 0; h < im_proc.rows; ++h) {
-      const auto *data_src = im_proc.ptr<uchar>(h);
+      const auto* data_src = im_proc.ptr<uchar>(h);
       for (int w = 0; w < im_proc.cols; ++w) {
         *data++ = static_cast<float>(*data_src++);
       }

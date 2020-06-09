@@ -7,8 +7,8 @@ namespace Algorithm {
 
 class DetectYOLOPelee final : public IDetectMethod {
  public:
-  DetectYOLOPelee(const tron::MetaNetParam &meta_net_param,
-                  const Shadow::ArgumentHelper &arguments);
+  DetectYOLOPelee(const tron::MetaNetParam& meta_net_param,
+                  const Shadow::ArgumentHelper& arguments);
   ~DetectYOLOPelee() override {
     if (device_data_ != nullptr) {
       allocator_->free(device_data_);
@@ -19,20 +19,20 @@ class DetectYOLOPelee final : public IDetectMethod {
     return {in_shape_};
   }
 
-  void Predict(const std::vector<cv::Mat> &im_mats,
-               std::vector<VecBoxF> *Gboxes) override;
+  void Predict(const std::vector<cv::Mat>& im_mats,
+               std::vector<VecBoxF>* Gboxes) override;
 
-  void Predict(const std::vector<cv::Mat> &im_mats,
-               const std::vector<void *> &im_data,
-               std::vector<VecBoxF> *Gboxes) override;
+  void Predict(const std::vector<cv::Mat>& im_mats,
+               const std::vector<void*>& im_data,
+               std::vector<VecBoxF>* Gboxes) override;
 
  private:
-  void Process(const std::map<std::string, void *> &data_map,
-               const std::map<std::string, VecInt> &shape_map,
-               std::vector<VecBoxF> *Gboxes);
+  void Process(const std::map<std::string, void*>& data_map,
+               const std::map<std::string, VecInt>& shape_map,
+               std::vector<VecBoxF>* Gboxes);
 
-  void ConvertDetections(float *data, const float *biases, const int num_km_,
-                         int out_h, int out_w, VecBoxF *boxes);
+  void ConvertDetections(float* data, const float* biases, const int num_km_,
+                         int out_h, int out_w, VecBoxF* boxes);
 
   Shadow::Network net_;
   VecFloat in_data_;
@@ -46,7 +46,7 @@ class DetectYOLOPelee final : public IDetectMethod {
   int num_classes_, num_km_, version_;
   float nms_threshold_;
 
-  void *device_data_ = nullptr;
+  void* device_data_ = nullptr;
 };
 
 class YOLOPeleePipeLine : public IPipeLine {
@@ -66,8 +66,7 @@ class YOLOPeleePipeLine : public IPipeLine {
   int NumInput() const override { return 1; }
   int NumOutput() const override { return 1; }
 
-  void Run(const std::vector<const void *> &inputs,
-           std::vector<void *> &outputs,
+  void Run(const std::vector<const void*>& inputs, std::vector<void*>& outputs,
            std::shared_ptr<Profiler> profiler) override;
 
  private:

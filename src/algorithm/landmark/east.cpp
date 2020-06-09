@@ -6,11 +6,11 @@ namespace Algorithm {
 
 #define MUTILFACTOR 10000.0f
 
-void polys2floats(const std::vector<lanms::Polygon> &polys,
-                  std::vector<float> &boxes) {
+void polys2floats(const std::vector<lanms::Polygon>& polys,
+                  std::vector<float>& boxes) {
   boxes.clear();
-  for (const auto &p : polys) {
-    const auto &poly = p.poly;
+  for (const auto& p : polys) {
+    const auto& poly = p.poly;
     boxes.push_back(float(poly[0].X) / MUTILFACTOR);
     boxes.push_back(float(poly[0].Y) / MUTILFACTOR);
     boxes.push_back(float(poly[1].X) / MUTILFACTOR);
@@ -23,12 +23,12 @@ void polys2floats(const std::vector<lanms::Polygon> &polys,
   }
 }
 
-void post_process(const float *data, int out_h, int out_w,
-                  VecPolygonF *polygons) {
+void post_process(const float* data, int out_h, int out_w,
+                  VecPolygonF* polygons) {
   polygons->clear();
 
   cv::Mat score_map(out_h, out_w, CV_32F);
-  auto *score_ptr = reinterpret_cast<float *>(score_map.data);
+  auto* score_ptr = reinterpret_cast<float*>(score_map.data);
 
   std::vector<float> boxes;
   for (int h = 0; h < out_h; ++h) {
@@ -105,12 +105,12 @@ void post_process(const float *data, int out_h, int out_w,
     }
   }
 
-  const auto &polys =
+  const auto& polys =
       lanms::merge_quadrangle_n9(boxes.data(), boxes.size() / 9, 0.2);
 
   polys2floats(polys, boxes);
 
-  const auto *boxes_ptr = boxes.data();
+  const auto* boxes_ptr = boxes.data();
   for (int n = 0; n < boxes.size() / 9; ++n, boxes_ptr += 9) {
     std::vector<std::vector<cv::Point>> points(1);
     for (int k = 0; k < 4; ++k) {
@@ -119,7 +119,7 @@ void post_process(const float *data, int out_h, int out_w,
     cv::Mat mask(out_h, out_w, CV_8U, cv::Scalar(0));
     cv::fillPoly(mask, points, cv::Scalar(255));
 
-    const auto &mean = cv::mean(score_map, mask);
+    const auto& mean = cv::mean(score_map, mask);
 
     if (mean[0] > 0.1) {
       PolygonF polygon{};
@@ -133,16 +133,16 @@ void post_process(const float *data, int out_h, int out_w,
   }
 }
 
-LandmarkEAST::LandmarkEAST(const tron::MetaNetParam &meta_net_param,
-                           const Shadow::ArgumentHelper &arguments)
+LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param,
+                           const Shadow::ArgumentHelper& arguments)
     : ILandmarkMethod(arguments) {
   net_.LoadXModel(meta_net_param.network(0), arguments);
 
-  const auto &in_blob = net_.in_blob();
+  const auto& in_blob = net_.in_blob();
   CHECK_EQ(in_blob.size(), 1);
   in_str_ = in_blob[0];
 
-  const auto &out_blob = net_.out_blob();
+  const auto& out_blob = net_.out_blob();
   CHECK_EQ(out_blob.size(), 1);
   out_str_ = out_blob[0];
 
@@ -157,19 +157,19 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam &meta_net_param,
   pipeline_ = std::make_shared<CommonPipeLine>(in_c_, in_h_, in_w_, 0, true);
 }
 
-void LandmarkEAST::Predict(const std::vector<cv::Mat> &im_mats,
-                           std::vector<VecPolygonF> *Gpolygons) {
+void LandmarkEAST::Predict(const std::vector<cv::Mat>& im_mats,
+                           std::vector<VecPolygonF>* Gpolygons) {
   Gpolygons->clear();
 
-  const auto &batch_sizes =
+  const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
   for (auto batch : batch_sizes) {
     in_data_.resize(batch * in_num_);
     for (int b = 0; b < batch; ++b) {
-      std::vector<const void *> inputs = {&im_mats[count++]};
-      std::vector<void *> outputs = {in_data_.data() + b * in_num_};
+      std::vector<const void*> inputs = {&im_mats[count++]};
+      std::vector<void*> outputs = {in_data_.data() + b * in_num_};
       pipeline_->Run(inputs, outputs, profiler_);
     }
 
@@ -181,11 +181,11 @@ void LandmarkEAST::Predict(const std::vector<cv::Mat> &im_mats,
   CHECK_EQ(im_mats.size(), Gpolygons->size());
 
   for (int n = 0; n < im_mats.size(); ++n) {
-    const auto &im_mat = im_mats[n];
+    const auto& im_mat = im_mats[n];
     float r = std::max(im_mat.rows / static_cast<float>(in_h_),
                        im_mat.cols / static_cast<float>(in_w_));
-    for (auto &polygon : Gpolygons->at(n)) {
-      for (auto &point : polygon.points) {
+    for (auto& polygon : Gpolygons->at(n)) {
+      for (auto& point : polygon.points) {
         point.x *= r;
         point.y *= r;
       }
@@ -193,17 +193,17 @@ void LandmarkEAST::Predict(const std::vector<cv::Mat> &im_mats,
   }
 }
 
-void LandmarkEAST::Process(const std::map<std::string, void *> &data_map,
-                           const std::map<std::string, VecInt> &shape_map,
-                           std::vector<VecPolygonF> *Gpolygons) {
+void LandmarkEAST::Process(const std::map<std::string, void*>& data_map,
+                           const std::map<std::string, VecInt>& shape_map,
+                           std::vector<VecPolygonF>* Gpolygons) {
   INJECT_PROFILER("Process", profiler_);
 
   profiler_->tic("Forward");
   net_.Forward(data_map, shape_map);
   profiler_->toc("Forward");
 
-  const auto *out_data = net_.GetBlobDataByName<float>(out_str_);
-  const auto &out_shape = net_.GetBlobShapeByName<float>(out_str_);
+  const auto* out_data = net_.GetBlobDataByName<float>(out_str_);
+  const auto& out_shape = net_.GetBlobShapeByName<float>(out_str_);
 
   int batch = out_shape[0],
       out_offset = out_shape[1] * out_shape[2] * out_shape[3];

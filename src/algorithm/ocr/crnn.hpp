@@ -7,20 +7,20 @@ namespace Algorithm {
 
 class OCRCRNN final : public IOCRMethod {
  public:
-  OCRCRNN(const tron::MetaNetParam &meta_net_param,
-          const Shadow::ArgumentHelper &arguments);
+  OCRCRNN(const tron::MetaNetParam& meta_net_param,
+          const Shadow::ArgumentHelper& arguments);
 
   std::vector<VecInt> GetNetworkInputShapes() const override {
     return {in_shape_};
   }
 
-  void Predict(const std::vector<cv::Mat> &im_mats,
-               std::vector<OCRObject> *objects) override;
+  void Predict(const std::vector<cv::Mat>& im_mats,
+               std::vector<OCRObject>* objects) override;
 
  private:
-  void Process(const std::map<std::string, void *> &data_map,
-               const std::map<std::string, VecInt> &shape_map,
-               std::vector<OCRObject> *objects);
+  void Process(const std::map<std::string, void*>& data_map,
+               const std::map<std::string, VecInt>& shape_map,
+               std::vector<OCRObject>* objects);
 
   Shadow::Network net_;
   VecFloat in_data_;

@@ -7,18 +7,18 @@ namespace Algorithm {
 
 class IDetectMethod : public IMethod {
  public:
-  explicit IDetectMethod(const Shadow::ArgumentHelper &arguments)
+  explicit IDetectMethod(const Shadow::ArgumentHelper& arguments)
       : IMethod(arguments) {}
   ~IDetectMethod() override = default;
 
   static std::string GetModuleName() { return "Detect"; }
 
-  virtual void Predict(const std::vector<cv::Mat> &im_mats,
-                       std::vector<VecBoxF> *Gboxes) = 0;
+  virtual void Predict(const std::vector<cv::Mat>& im_mats,
+                       std::vector<VecBoxF>* Gboxes) = 0;
 
-  virtual void Predict(const std::vector<cv::Mat> &im_mats,
-                       const std::vector<void *> &im_data,
-                       std::vector<VecBoxF> *Gboxes) {
+  virtual void Predict(const std::vector<cv::Mat>& im_mats,
+                       const std::vector<void*>& im_data,
+                       std::vector<VecBoxF>* Gboxes) {
     LOG(FATAL) << "Using device data to predict is not implement";
   };
 
@@ -32,12 +32,12 @@ class DetectModule : public IModule {
  public:
   DEFINE_MODULE_COMMON_FIELD(Detect);
 
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat> &im_mats,
-                              std::vector<VecBoxF> &Gboxes);
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
+                              std::vector<VecBoxF>& Gboxes);
 
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat> &im_mats,
-                              const std::vector<void *> &im_data,
-                              std::vector<VecBoxF> &Gboxes);
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
+                              const std::vector<void*>& im_data,
+                              std::vector<VecBoxF>& Gboxes);
 
  private:
   std::shared_ptr<IDetectMethod> method_ = nullptr;

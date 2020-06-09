@@ -4,7 +4,7 @@
 
 using namespace Algorithm;
 
-int main(int argc, char const *argv[]) {
+int main(int argc, char const* argv[]) {
   std::string model_file("models/ssd/vehicle_plate_v10_merged.tronmodel");
   std::string im_file("data/static/single.png");
 
@@ -26,7 +26,7 @@ int main(int argc, char const *argv[]) {
 
   OCR ocr(meta_net_param, arguments);
 
-  const auto &im_mat = cv::imread(im_file);
+  const auto& im_mat = cv::imread(im_file);
 
   VecString Gcontents;
   std::vector<VecFloat> Gscores;
@@ -36,15 +36,15 @@ int main(int argc, char const *argv[]) {
       boxes.push_back(BoxF(0, 0, im_mat.cols, im_mat.rows));
     }
 
-    ocr.Run<const cv::Mat &, const VecBoxF &, VecString &,
-            std::vector<VecFloat> &>(im_mat, boxes, Gcontents, Gscores);
+    ocr.Run<const cv::Mat&, const VecBoxF&, VecString&, std::vector<VecFloat>&>(
+        im_mat, boxes, Gcontents, Gscores);
   }
 
   std::string stats;
-  ocr.Run<const std::string &, std::string &>("GetStats", stats);
+  ocr.Run<const std::string&, std::string&>("GetStats", stats);
   LOG(INFO) << stats;
 
-  const auto &content = Gcontents[0];
+  const auto& content = Gcontents[0];
   LOG(INFO) << "content: " << content;
 
   return 0;

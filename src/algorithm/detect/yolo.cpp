@@ -2,12 +2,12 @@
 
 namespace Algorithm {
 
-DetectYOLO::DetectYOLO(const tron::MetaNetParam &meta_net_param,
-                       const Shadow::ArgumentHelper &arguments)
+DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param,
+                       const Shadow::ArgumentHelper& arguments)
     : IDetectMethod(arguments) {
   net_.LoadXModel(meta_net_param.network(0), arguments);
 
-  const auto &in_blob = net_.in_blob();
+  const auto& in_blob = net_.in_blob();
   CHECK_EQ(in_blob.size(), 1);
   in_str_ = in_blob[0];
 
@@ -40,19 +40,19 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam &meta_net_param,
   }
 }
 
-void DetectYOLO::Predict(const std::vector<cv::Mat> &im_mats,
-                         std::vector<VecBoxF> *Gboxes) {
+void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
+                         std::vector<VecBoxF>* Gboxes) {
   Gboxes->clear();
 
-  const auto &batch_sizes =
+  const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
   for (auto batch : batch_sizes) {
     in_data_.resize(batch * in_num_);
     for (int b = 0; b < batch; ++b) {
-      std::vector<const void *> inputs = {&im_mats[count++]};
-      std::vector<void *> outputs = {in_data_.data() + b * in_num_};
+      std::vector<const void*> inputs = {&im_mats[count++]};
+      std::vector<void*> outputs = {in_data_.data() + b * in_num_};
       pipeline_->Run(inputs, outputs, profiler_);
     }
 
@@ -64,8 +64,8 @@ void DetectYOLO::Predict(const std::vector<cv::Mat> &im_mats,
   CHECK_EQ(im_mats.size(), Gboxes->size());
 
   for (int n = 0; n < im_mats.size(); ++n) {
-    const auto &im_mat = im_mats[n];
-    for (auto &box : Gboxes->at(n)) {
+    const auto& im_mat = im_mats[n];
+    for (auto& box : Gboxes->at(n)) {
       box.xmin *= im_mat.cols;
       box.xmax *= im_mat.cols;
       box.ymin *= im_mat.rows;
@@ -74,12 +74,12 @@ void DetectYOLO::Predict(const std::vector<cv::Mat> &im_mats,
   }
 }
 
-void DetectYOLO::Predict(const std::vector<cv::Mat> &im_mats,
-                         const std::vector<void *> &im_data,
-                         std::vector<VecBoxF> *Gboxes) {
+void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
+                         const std::vector<void*>& im_data,
+                         std::vector<VecBoxF>* Gboxes) {
   Gboxes->clear();
 
-  const auto &batch_sizes =
+  const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
@@ -87,7 +87,7 @@ void DetectYOLO::Predict(const std::vector<cv::Mat> &im_mats,
     for (int b = 0; b < batch; ++b) {
       CHECK_NOTNULL(device_data_);
       allocator_->copy(in_num_ * sizeof(float), im_data[count++],
-                       static_cast<float *>(device_data_) + b * in_num_);
+                       static_cast<float*>(device_data_) + b * in_num_);
     }
     allocator_->synchronize();
 
@@ -99,8 +99,8 @@ void DetectYOLO::Predict(const std::vector<cv::Mat> &im_mats,
   CHECK_EQ(im_mats.size(), Gboxes->size());
 
   for (int n = 0; n < im_mats.size(); ++n) {
-    const auto &im_mat = im_mats[n];
-    for (auto &box : Gboxes->at(n)) {
+    const auto& im_mat = im_mats[n];
+    for (auto& box : Gboxes->at(n)) {
       box.xmin *= im_mat.cols;
       box.xmax *= im_mat.cols;
       box.ymin *= im_mat.rows;
@@ -109,9 +109,9 @@ void DetectYOLO::Predict(const std::vector<cv::Mat> &im_mats,
   }
 }
 
-void DetectYOLO::Process(const std::map<std::string, void *> &data_map,
-                         const std::map<std::string, VecInt> &shape_map,
-                         std::vector<VecBoxF> *Gboxes) {
+void DetectYOLO::Process(const std::map<std::string, void*>& data_map,
+                         const std::map<std::string, VecInt>& shape_map,
+                         std::vector<VecBoxF>* Gboxes) {
   INJECT_PROFILER("Process", profiler_);
 
   profiler_->tic("Forward");
@@ -121,8 +121,8 @@ void DetectYOLO::Process(const std::map<std::string, void *> &data_map,
   for (int b = 0; b < in_shape_[0]; ++b) {
     VecBoxF all_boxes;
     for (int n = 0; n < out_str_.size(); ++n) {
-      const auto &out_shape = net_.GetBlobShapeByName<float>(out_str_[n]);
-      const auto *out_data = net_.GetBlobDataByName<float>(out_str_[n]);
+      const auto& out_shape = net_.GetBlobShapeByName<float>(out_str_[n]);
+      const auto* out_data = net_.GetBlobDataByName<float>(out_str_[n]);
 
       int out_num = 1;
       for (int d = 1; d < out_shape.size(); ++d) {
@@ -130,7 +130,7 @@ void DetectYOLO::Process(const std::map<std::string, void *> &data_map,
       }
 
       VecBoxF boxes;
-      ConvertDetections(const_cast<float *>(out_data) + b * out_num,
+      ConvertDetections(const_cast<float*>(out_data) + b * out_num,
                         &biases_[n * num_km_ * 2], out_shape[1], out_shape[2],
                         &boxes);
       all_boxes.insert(all_boxes.begin(), boxes.begin(), boxes.end());
@@ -141,7 +141,7 @@ void DetectYOLO::Process(const std::map<std::string, void *> &data_map,
 
 inline float activate(float x) { return 1.f / (1 + std::exp(-x)); }
 
-inline void softmax(float *scores, int n) {
+inline void softmax(float* scores, int n) {
   float largest = -FLT_MAX;
   double sum = 0;
   for (int i = 0; i < n; ++i) {
@@ -157,7 +157,7 @@ inline void softmax(float *scores, int n) {
   }
 }
 
-inline void ActivateSoftmax(int version, float *data, int classes, int num_km,
+inline void ActivateSoftmax(int version, float* data, int classes, int num_km,
                             int out_h, int out_w) {
   for (int n = 0; n < out_h * out_w * num_km; ++n) {
     int offset = n * (4 + 1 + classes);
@@ -176,9 +176,9 @@ inline void ActivateSoftmax(int version, float *data, int classes, int num_km,
   }
 }
 
-inline void ConvertBoxes(int version, const float *data, const float *biases,
+inline void ConvertBoxes(int version, const float* data, const float* biases,
                          int classes, int num_km, int in_h, int in_w, int out_h,
-                         int out_w, float threshold, VecBoxF *boxes) {
+                         int out_w, float threshold, VecBoxF* boxes) {
   boxes->clear();
   for (int n = 0; n < out_h * out_w * num_km; ++n) {
     int s = n / num_km, k = n % num_km;
@@ -218,8 +218,8 @@ inline void ConvertBoxes(int version, const float *data, const float *biases,
   }
 }
 
-void DetectYOLO::ConvertDetections(float *data, const float *biases, int out_h,
-                                   int out_w, VecBoxF *boxes) {
+void DetectYOLO::ConvertDetections(float* data, const float* biases, int out_h,
+                                   int out_w, VecBoxF* boxes) {
   ActivateSoftmax(version_, data, num_classes_, num_km_, out_h, out_w);
   ConvertBoxes(version_, data, biases, num_classes_, num_km_, in_h_, in_w_,
                out_h, out_w, threshold_, boxes);

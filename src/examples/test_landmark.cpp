@@ -4,7 +4,7 @@
 
 using namespace Algorithm;
 
-int main(int argc, char const *argv[]) {
+int main(int argc, char const* argv[]) {
   std::string model_file("models/ssd/vehicle_plate_v10_merged.tronmodel");
   std::string im_file("data/static/new_plate_1.jpg");
 
@@ -26,7 +26,7 @@ int main(int argc, char const *argv[]) {
 
   Landmark landmark(meta_net_param, arguments);
 
-  const auto &im_mat = cv::imread(im_file);
+  const auto& im_mat = cv::imread(im_file);
 
   std::vector<VecPolygonF> Gpolygons;
   for (int n = 0; n < loop_count; ++n) {
@@ -35,21 +35,21 @@ int main(int argc, char const *argv[]) {
       boxes.push_back(BoxF(100, 100, im_mat.cols, im_mat.rows));
     }
 
-    landmark.Run<const cv::Mat &, const VecBoxF &, std::vector<VecPolygonF> &>(
+    landmark.Run<const cv::Mat&, const VecBoxF&, std::vector<VecPolygonF>&>(
         im_mat, boxes, Gpolygons);
   }
 
   std::string stats;
-  landmark.Run<const std::string &, std::string &>("GetStats", stats);
+  landmark.Run<const std::string&, std::string&>("GetStats", stats);
   LOG(INFO) << stats;
 
   auto im_mat_show = im_mat.clone();
-  for (const auto &polygon : Gpolygons[0]) {
+  for (const auto& polygon : Gpolygons[0]) {
     int color_b = (polygon.label * 100) % 255;
     int color_g = (color_b + 100) % 255;
     int color_r = (color_g + 100) % 255;
     std::vector<cv::Point> points;
-    for (const auto &point : polygon.points) {
+    for (const auto& point : polygon.points) {
       points.emplace_back(point.x, point.y);
     }
     cv::polylines(im_mat_show, {points}, true,

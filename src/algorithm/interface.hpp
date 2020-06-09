@@ -43,7 +43,7 @@ namespace Algorithm {
 
 class IMethod {
  public:
-  explicit IMethod(const Shadow::ArgumentHelper &arguments) {
+  explicit IMethod(const Shadow::ArgumentHelper& arguments) {
     max_batch_size_ =
         arguments.GetSingleArgument<int>("max_batch_size", max_batch_size_);
 #if defined(USE_CUDA)
@@ -57,11 +57,11 @@ class IMethod {
 
   virtual bool SupportExternalPipeLine() const { return false; };
 
-  void SetPipeLine(const std::shared_ptr<IPipeLine> &pipeline) {
+  void SetPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {
     pipeline_ = pipeline;
   }
 
-  void SetProfiler(const std::shared_ptr<Profiler> &profiler) {
+  void SetProfiler(const std::shared_ptr<Profiler>& profiler) {
     profiler_ = profiler;
   }
 
@@ -79,12 +79,12 @@ class IMethod {
   DISABLE_COPY_AND_ASSIGN(IMethod);
 };
 
-std::shared_ptr<IMethod> CreateMethod(const std::string &method_module,
-                                      const tron::MetaNetParam &meta_net_param,
-                                      const Argument &arguments);
+std::shared_ptr<IMethod> CreateMethod(const std::string& method_module,
+                                      const tron::MetaNetParam& meta_net_param,
+                                      const Argument& arguments);
 
-ALGORITHM_DECLARE_REGISTRY(MethodRegistry, IMethod, const tron::MetaNetParam &,
-                           const Shadow::ArgumentHelper &);
+ALGORITHM_DECLARE_REGISTRY(MethodRegistry, IMethod, const tron::MetaNetParam&,
+                           const Shadow::ArgumentHelper&);
 
 #define REGISTER_METHOD(name, ...) \
   ALGORITHM_REGISTER_CLASS(MethodRegistry, name, __VA_ARGS__)
@@ -95,7 +95,7 @@ namespace Algorithm {
 
 class IModule {
  public:
-  explicit IModule(const Argument &arguments) {
+  explicit IModule(const Argument& arguments) {
     profiler_ = std::make_shared<Profiler>(
         arguments.GetSingleArgument<bool>("enable_profiler", false));
   }
@@ -111,46 +111,46 @@ class IModule {
 
 #define INSTANTIATE_MODULE(M)                                              \
   template <>                                                              \
-  ModuleHandle<M>::ModuleHandle(const tron::MetaNetParam &meta_net_param,  \
-                                const Argument &arguments) {               \
+  ModuleHandle<M>::ModuleHandle(const tron::MetaNetParam& meta_net_param,  \
+                                const Argument& arguments) {               \
     impl_ = std::make_shared<M>(meta_net_param, arguments);                \
   }                                                                        \
   template <>                                                              \
   template <typename... Args>                                              \
-  void ModuleHandle<M>::Run(Args &&... args) {                             \
+  void ModuleHandle<M>::Run(Args&&... args) {                              \
     INJECT_PROFILER(#M, impl_->GetProfiler());                             \
     impl_->Run(std::forward<Args>(args)...);                               \
   }                                                                        \
   template <>                                                              \
   template <>                                                              \
-  void ModuleHandle<M>::Run(const std::string &name,                       \
-                            const std::shared_ptr<IPipeLine> &pipeline) {  \
+  void ModuleHandle<M>::Run(const std::string& name,                       \
+                            const std::shared_ptr<IPipeLine>& pipeline) {  \
     CHECK_EQ(name, "SetPipeLine");                                         \
     impl_->SetPipeLine(pipeline);                                          \
   }                                                                        \
   template <>                                                              \
   template <>                                                              \
-  void ModuleHandle<M>::Run(const std::string &name,                       \
-                            std::vector<VecInt> &network_input_shapes) {   \
+  void ModuleHandle<M>::Run(const std::string& name,                       \
+                            std::vector<VecInt>& network_input_shapes) {   \
     CHECK_EQ(name, "GetNetworkInputShapes");                               \
     network_input_shapes = impl_->GetNetworkInputShapes();                 \
   }                                                                        \
   template <>                                                              \
   template <>                                                              \
-  void ModuleHandle<M>::Run(const std::string &name, std::string &stats) { \
+  void ModuleHandle<M>::Run(const std::string& name, std::string& stats) { \
     CHECK_EQ(name, "GetStats");                                            \
     stats = impl_->GetProfiler()->get_stats_str();                         \
   }
 
 #define DEFINE_MODULE_COMMON_FIELD(Type)                                   \
-  Type##Module(const tron::MetaNetParam &meta_net_param,                   \
-               const Argument &arguments)                                  \
+  Type##Module(const tron::MetaNetParam& meta_net_param,                   \
+               const Argument& arguments)                                  \
       : IModule(arguments) {                                               \
     method_ = std::dynamic_pointer_cast<I##Type##Method>(CreateMethod(     \
         I##Type##Method::GetModuleName(), meta_net_param, arguments));     \
     method_->SetProfiler(GetProfiler());                                   \
   }                                                                        \
-  void SetPipeLine(const std::shared_ptr<IPipeLine> &pipeline) {           \
+  void SetPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {           \
     CHECK(method_->SupportExternalPipeLine())                              \
         << "External pipeline is not supported";                           \
     method_->SetPipeLine(pipeline);                                        \

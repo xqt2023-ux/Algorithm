@@ -12,14 +12,14 @@ struct OCRObject {
 
 class IOCRMethod : public IMethod {
  public:
-  explicit IOCRMethod(const Shadow::ArgumentHelper &arguments)
+  explicit IOCRMethod(const Shadow::ArgumentHelper& arguments)
       : IMethod(arguments) {}
   ~IOCRMethod() override = default;
 
   static std::string GetModuleName() { return "OCR"; }
 
-  virtual void Predict(const std::vector<cv::Mat> &im_mats,
-                       std::vector<OCRObject> *objects) = 0;
+  virtual void Predict(const std::vector<cv::Mat>& im_mats,
+                       std::vector<OCRObject>* objects) = 0;
 
   DISABLE_COPY_AND_ASSIGN(IOCRMethod);
 };
@@ -30,13 +30,13 @@ class OCRModule : public IModule {
  public:
   DEFINE_MODULE_COMMON_FIELD(OCR);
 
-  DECLARE_MODULE_RUN_FUNCTION(const cv::Mat &im_mat, const VecBoxF &boxes,
-                              VecString &Gcontents,
-                              std::vector<VecFloat> &Gscores);
+  DECLARE_MODULE_RUN_FUNCTION(const cv::Mat& im_mat, const VecBoxF& boxes,
+                              VecString& Gcontents,
+                              std::vector<VecFloat>& Gscores);
 
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat> &im_mats,
-                              VecString &Gcontents,
-                              std::vector<VecFloat> &Gscores);
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
+                              VecString& Gcontents,
+                              std::vector<VecFloat>& Gscores);
 
  private:
   std::shared_ptr<IOCRMethod> method_ = nullptr;

@@ -4,7 +4,7 @@
 
 using namespace Algorithm;
 
-int main(int argc, char const *argv[]) {
+int main(int argc, char const* argv[]) {
   std::string model_file(
       "models/ssd/refinedet_mobilenetv2_face_merged.tronmodel");
   std::string im_file("data/static/demo.png");
@@ -24,20 +24,20 @@ int main(int argc, char const *argv[]) {
 
   Detect detect(meta_net_param, arguments);
 
-  const auto &im_mat = cv::imread(im_file);
+  const auto& im_mat = cv::imread(im_file);
 
   std::vector<VecBoxF> Gboxes;
   for (int n = 0; n < loop_count; ++n) {
-    detect.Run<const std::vector<cv::Mat> &, std::vector<VecBoxF> &>({im_mat},
-                                                                     Gboxes);
+    detect.Run<const std::vector<cv::Mat>&, std::vector<VecBoxF>&>({im_mat},
+                                                                   Gboxes);
   }
 
   std::string stats;
-  detect.Run<const std::string &, std::string &>("GetStats", stats);
+  detect.Run<const std::string&, std::string&>("GetStats", stats);
   LOG(INFO) << stats;
 
   auto im_mat_show = im_mat.clone();
-  for (const auto &box : Gboxes[0]) {
+  for (const auto& box : Gboxes[0]) {
     int color_b = (box.label * 100) % 255;
     int color_g = (color_b + 100) % 255;
     int color_r = (color_g + 100) % 255;

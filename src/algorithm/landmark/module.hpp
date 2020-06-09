@@ -7,14 +7,14 @@ namespace Algorithm {
 
 class ILandmarkMethod : public IMethod {
  public:
-  explicit ILandmarkMethod(const Shadow::ArgumentHelper &arguments)
+  explicit ILandmarkMethod(const Shadow::ArgumentHelper& arguments)
       : IMethod(arguments) {}
   ~ILandmarkMethod() override = default;
 
   static std::string GetModuleName() { return "Landmark"; }
 
-  virtual void Predict(const std::vector<cv::Mat> &im_mats,
-                       std::vector<VecPolygonF> *Gpolygons) = 0;
+  virtual void Predict(const std::vector<cv::Mat>& im_mats,
+                       std::vector<VecPolygonF>* Gpolygons) = 0;
 
   DISABLE_COPY_AND_ASSIGN(ILandmarkMethod);
 };
@@ -26,11 +26,11 @@ class LandmarkModule : public IModule {
  public:
   DEFINE_MODULE_COMMON_FIELD(Landmark);
 
-  DECLARE_MODULE_RUN_FUNCTION(const cv::Mat &im_mat, const VecBoxF &boxes,
-                              std::vector<VecPolygonF> &Gpolygons);
+  DECLARE_MODULE_RUN_FUNCTION(const cv::Mat& im_mat, const VecBoxF& boxes,
+                              std::vector<VecPolygonF>& Gpolygons);
 
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat> &im_mats,
-                              std::vector<VecPolygonF> &Gpolygons);
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
+                              std::vector<VecPolygonF>& Gpolygons);
 
  private:
   std::shared_ptr<ILandmarkMethod> method_ = nullptr;

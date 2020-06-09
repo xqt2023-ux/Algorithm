@@ -7,12 +7,12 @@ namespace Algorithm {
 
 namespace py = pybind11;
 
-inline Argument parse_params(const py::kwargs &params,
-                             const std::set<std::string> &ignored_keys = {}) {
+inline Argument parse_params(const py::kwargs& params,
+                             const std::set<std::string>& ignored_keys = {}) {
   Argument arguments;
-  for (const auto &param : params) {
-    const auto &key = param.first.cast<std::string>();
-    const auto &val = param.second;
+  for (const auto& param : params) {
+    const auto& key = param.first.cast<std::string>();
+    const auto& val = param.second;
     if (ignored_keys.count(key)) continue;
     if (val.is_none()) continue;
     if (py::isinstance<py::bool_>(val)) {
@@ -28,7 +28,7 @@ inline Argument parse_params(const py::kwargs &params,
       if (py::len(val) > 0) {
         bool is_bool = false, is_int = false, is_float = false,
              is_string = false;
-        for (const auto &it : val) {
+        for (const auto& it : val) {
           if (py::isinstance<py::bool_>(it)) {
             is_bool = true;
           } else if (py::isinstance<py::int_>(it)) {
@@ -65,16 +65,16 @@ inline Argument parse_params(const py::kwargs &params,
 }
 
 inline std::vector<cv::Mat> convert_array_to_mat(
-    const std::vector<py::array_t<unsigned char>> &im_arrays) {
+    const std::vector<py::array_t<unsigned char>>& im_arrays) {
   std::vector<cv::Mat> im_mats;
-  for (const auto &im_array : im_arrays) {
+  for (const auto& im_array : im_arrays) {
     VecInt im_shape;
     for (int d = 0; d < im_array.ndim(); ++d) {
       im_shape.push_back(static_cast<int>(im_array.shape(d)));
     }
     CHECK_EQ(im_shape.size(), 3);
     int height = im_shape[0], width = im_shape[1], channel = im_shape[2];
-    auto *im_data = const_cast<unsigned char *>(im_array.data());
+    auto* im_data = const_cast<unsigned char*>(im_array.data());
     if (channel == 1) {
       im_mats.emplace_back(height, width, CV_8UC1, im_data);
     } else if (channel == 3) {
@@ -87,37 +87,37 @@ inline std::vector<cv::Mat> convert_array_to_mat(
 }
 
 inline std::vector<py::array_t<float>> convert_mat_to_array(
-    const std::vector<cv::Mat> &im_mats) {
+    const std::vector<cv::Mat>& im_mats) {
   std::vector<py::array_t<float>> im_arrays;
-  for (const auto &im_mat : im_mats) {
+  for (const auto& im_mat : im_mats) {
     auto im_h = im_mat.rows, im_w = im_mat.cols, im_c = im_mat.channels();
     CHECK_EQ(im_mat.type(), CV_32FC1);
     im_arrays.emplace_back(VecInt{im_h, im_w, im_c},
-                           reinterpret_cast<float *>(im_mat.data));
+                           reinterpret_cast<float*>(im_mat.data));
   }
   return std::move(im_arrays);
 }
 
 class PyModuleHandle {
  public:
-  explicit PyModuleHandle(const std::string &model_path) {
+  explicit PyModuleHandle(const std::string& model_path) {
     CHECK(ReadProtoFromBinaryFile(model_path, &meta_net_param_))
         << "Error when loading proto binary file: " << model_path;
   }
 
   template <typename T>
-  std::shared_ptr<T> load(const py::kwargs &params) {
-    const auto &arguments = parse_params(params);
+  std::shared_ptr<T> load(const py::kwargs& params) {
+    const auto& arguments = parse_params(params);
     return std::make_shared<T>(get_meta_net_param(arguments), arguments);
   }
 
  private:
-  tron::MetaNetParam get_meta_net_param(const Argument &arguments) {
+  tron::MetaNetParam get_meta_net_param(const Argument& arguments) {
     if (arguments.HasArgument("net_id")) {
       int net_id = arguments.GetSingleArgument<int>("net_id", 0);
       CHECK_GE(net_id, 0);
       CHECK_LT(net_id, meta_net_param_.network_size());
-      const auto &method =
+      const auto& method =
           arguments.GetSingleArgument<std::string>("method", "");
       CHECK(!method.empty());
       tron::MetaNetParam meta_net_param;
@@ -131,15 +131,15 @@ class PyModuleHandle {
   tron::MetaNetParam meta_net_param_;
 };
 
-#define DEFINE_PY_MODULE_COMMON_FIELD(Type)                                  \
-  Py##Type##Module(const tron::MetaNetParam &meta_net_param,                 \
-                   const Argument &arguments) {                              \
-    module_ = std::make_shared<Type>(meta_net_param, arguments);             \
-  }                                                                          \
-  std::string stats() const {                                                \
-    std::string stats_str;                                                   \
-    module_->Run<const std::string &, std::string &>("GetStats", stats_str); \
-    return std::move(stats_str);                                             \
+#define DEFINE_PY_MODULE_COMMON_FIELD(Type)                                \
+  Py##Type##Module(const tron::MetaNetParam& meta_net_param,               \
+                   const Argument& arguments) {                            \
+    module_ = std::make_shared<Type>(meta_net_param, arguments);           \
+  }                                                                        \
+  std::string stats() const {                                              \
+    std::string stats_str;                                                 \
+    module_->Run<const std::string&, std::string&>("GetStats", stats_str); \
+    return std::move(stats_str);                                           \
   }
 
 class PyDetectModule {
@@ -147,12 +147,12 @@ class PyDetectModule {
   DEFINE_PY_MODULE_COMMON_FIELD(Detect);
 
   std::vector<VecBoxF> run(
-      const std::vector<py::array_t<unsigned char>> &im_arrays) {
-    const auto &im_mats = convert_array_to_mat(im_arrays);
+      const std::vector<py::array_t<unsigned char>>& im_arrays) {
+    const auto& im_mats = convert_array_to_mat(im_arrays);
 
     std::vector<VecBoxF> Gboxes;
-    module_->Run<const std::vector<cv::Mat> &, std::vector<VecBoxF> &>(im_mats,
-                                                                       Gboxes);
+    module_->Run<const std::vector<cv::Mat>&, std::vector<VecBoxF>&>(im_mats,
+                                                                     Gboxes);
 
     return std::move(Gboxes);
   }
@@ -166,18 +166,18 @@ class PyExtractModule {
   DEFINE_PY_MODULE_COMMON_FIELD(Extract);
 
   std::vector<std::map<std::string, py::array_t<float>>> run(
-      const std::vector<py::array_t<unsigned char>> &im_arrays) {
-    const auto &im_mats = convert_array_to_mat(im_arrays);
+      const std::vector<py::array_t<unsigned char>>& im_arrays) {
+    const auto& im_mats = convert_array_to_mat(im_arrays);
 
     std::vector<std::map<std::string, VecFloat>> Gvalues;
-    module_->Run<const std::vector<cv::Mat> &,
-                 std::vector<std::map<std::string, VecFloat>> &>(im_mats,
-                                                                 Gvalues);
+    module_->Run<const std::vector<cv::Mat>&,
+                 std::vector<std::map<std::string, VecFloat>>&>(im_mats,
+                                                                Gvalues);
 
     std::vector<std::map<std::string, py::array_t<float>>> Gresults;
-    for (const auto &values : Gvalues) {
+    for (const auto& values : Gvalues) {
       std::map<std::string, py::array_t<float>> results;
-      for (const auto &it : values) {
+      for (const auto& it : values) {
         results.insert(
             {it.first, py::array_t<float>(it.second.size(), it.second.data())});
       }
@@ -196,11 +196,11 @@ class PyLandmarkModule {
   DEFINE_PY_MODULE_COMMON_FIELD(Landmark);
 
   std::vector<VecPolygonF> run(
-      const std::vector<py::array_t<unsigned char>> &im_arrays) {
-    const auto &im_mats = convert_array_to_mat(im_arrays);
+      const std::vector<py::array_t<unsigned char>>& im_arrays) {
+    const auto& im_mats = convert_array_to_mat(im_arrays);
 
     std::vector<VecPolygonF> Gpolygons;
-    module_->Run<const std::vector<cv::Mat> &, std::vector<VecPolygonF> &>(
+    module_->Run<const std::vector<cv::Mat>&, std::vector<VecPolygonF>&>(
         im_mats, Gpolygons);
 
     return std::move(Gpolygons);
@@ -215,12 +215,12 @@ class PyMapModule {
   DEFINE_PY_MODULE_COMMON_FIELD(Map);
 
   std::vector<py::array_t<float>> run(
-      const std::vector<py::array_t<unsigned char>> &im_arrays) {
-    const auto &im_mats = convert_array_to_mat(im_arrays);
+      const std::vector<py::array_t<unsigned char>>& im_arrays) {
+    const auto& im_mats = convert_array_to_mat(im_arrays);
 
     std::vector<cv::Mat> maps;
-    module_->Run<const std::vector<cv::Mat> &, std::vector<cv::Mat> &>(im_mats,
-                                                                       maps);
+    module_->Run<const std::vector<cv::Mat>&, std::vector<cv::Mat>&>(im_mats,
+                                                                     maps);
 
     return std::move(convert_mat_to_array(maps));
   }
@@ -234,18 +234,19 @@ class PyOCRModule {
   DEFINE_PY_MODULE_COMMON_FIELD(OCR);
 
   std::vector<py::tuple> run(
-      const std::vector<py::array_t<unsigned char>> &im_arrays) {
-    const auto &im_mats = convert_array_to_mat(im_arrays);
+      const std::vector<py::array_t<unsigned char>>& im_arrays) {
+    const auto& im_mats = convert_array_to_mat(im_arrays);
 
     VecString Gcontents;
     std::vector<VecFloat> Gscores;
-    module_->Run<const std::vector<cv::Mat> &, VecString &,
-                 std::vector<VecFloat> &>(im_mats, Gcontents, Gscores);
+    module_
+        ->Run<const std::vector<cv::Mat>&, VecString&, std::vector<VecFloat>&>(
+            im_mats, Gcontents, Gscores);
 
     std::vector<py::tuple> Gresults;
     for (int n = 0; n < Gcontents.size(); ++n) {
-      const auto &contents = Gcontents[n];
-      const auto &scores = Gscores[n];
+      const auto& contents = Gcontents[n];
+      const auto& scores = Gscores[n];
       Gresults.push_back(std::move(py::make_tuple(
           contents, py::array_t<float>(scores.size(), scores.data()))));
     }
@@ -294,7 +295,7 @@ PYBIND11_MODULE(pyalgorithm, pyalgorithm) {
       .def_readwrite("label", &PolygonF::label);
 
   py::class_<PyModuleHandle>(pyalgorithm, "ModuleHandle")
-      .def(py::init<const std::string &>(), "model_path"_a)
+      .def(py::init<const std::string&>(), "model_path"_a)
       .def("load_detect", &PyModuleHandle::load<PyDetectModule>)
       .def("load_extract", &PyModuleHandle::load<PyExtractModule>)
       .def("load_landmark", &PyModuleHandle::load<PyLandmarkModule>)

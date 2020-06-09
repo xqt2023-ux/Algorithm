@@ -4,7 +4,7 @@
 
 using namespace Algorithm;
 
-int main(int argc, char const *argv[]) {
+int main(int argc, char const* argv[]) {
   std::string model_file("models/resnet34_crowd_v2_merged.tronmodel");
   std::string im_file("data/static/crowd.jpg");
 
@@ -25,16 +25,16 @@ int main(int argc, char const *argv[]) {
 
   Map map(meta_net_param, arguments);
 
-  const auto &im_mat = cv::imread(im_file);
+  const auto& im_mat = cv::imread(im_file);
 
   std::vector<cv::Mat> densities;
   for (int n = 0; n < loop_count; ++n) {
-    map.Run<const std::vector<cv::Mat> &, std::vector<cv::Mat> &>({im_mat},
-                                                                  densities);
+    map.Run<const std::vector<cv::Mat>&, std::vector<cv::Mat>&>({im_mat},
+                                                                densities);
   }
 
   std::string stats;
-  map.Run<const std::string &, std::string &>("GetStats", stats);
+  map.Run<const std::string&, std::string&>("GetStats", stats);
   LOG(INFO) << stats;
 
   auto density = densities[0];

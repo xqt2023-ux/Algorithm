@@ -7,20 +7,20 @@ namespace Algorithm {
 
 class LandmarkEAST final : public ILandmarkMethod {
  public:
-  LandmarkEAST(const tron::MetaNetParam &meta_net_param,
-               const Shadow::ArgumentHelper &arguments);
+  LandmarkEAST(const tron::MetaNetParam& meta_net_param,
+               const Shadow::ArgumentHelper& arguments);
 
   std::vector<VecInt> GetNetworkInputShapes() const override {
     return {in_shape_};
   }
 
-  void Predict(const std::vector<cv::Mat> &im_mats,
-               std::vector<VecPolygonF> *Gpolygons) override;
+  void Predict(const std::vector<cv::Mat>& im_mats,
+               std::vector<VecPolygonF>* Gpolygons) override;
 
  private:
-  void Process(const std::map<std::string, void *> &data_map,
-               const std::map<std::string, VecInt> &shape_map,
-               std::vector<VecPolygonF> *Gpolygons);
+  void Process(const std::map<std::string, void*>& data_map,
+               const std::map<std::string, VecInt>& shape_map,
+               std::vector<VecPolygonF>* Gpolygons);
 
   Shadow::Network net_;
   VecFloat in_data_;

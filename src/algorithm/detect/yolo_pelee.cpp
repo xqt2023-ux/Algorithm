@@ -2,8 +2,8 @@
 
 namespace Algorithm {
 
-void ResizeWithRatio(const cv::Mat &im_mat, cv::Mat &im_resize,
-                     const cv::Size &size) {
+void ResizeWithRatio(const cv::Mat& im_mat, cv::Mat& im_resize,
+                     const cv::Size& size) {
   float r = std::min(size.height / static_cast<float>(im_mat.rows),
                      size.width / static_cast<float>(im_mat.cols));
 
@@ -20,16 +20,16 @@ void ResizeWithRatio(const cv::Mat &im_mat, cv::Mat &im_resize,
                      cv::BORDER_CONSTANT, cv::Scalar(103.53, 116.28, 123.675));
 }
 
-void YOLOPeleePipeLine::Run(const std::vector<const void *> &inputs,
-                            std::vector<void *> &outputs,
+void YOLOPeleePipeLine::Run(const std::vector<const void*>& inputs,
+                            std::vector<void*>& outputs,
                             std::shared_ptr<Profiler> profiler) {
   INJECT_PROFILER("PipeLine", profiler);
 
   CHECK_EQ(inputs.size(), NumInput());
   CHECK_EQ(outputs.size(), NumOutput());
 
-  const auto &im_mat = *static_cast<const cv::Mat *>(inputs[0]);
-  auto *data = static_cast<float *>(outputs[0]);
+  const auto& im_mat = *static_cast<const cv::Mat*>(inputs[0]);
+  auto* data = static_cast<float*>(outputs[0]);
 
   CHECK(!im_mat.empty());
   CHECK_NOTNULL(data);
@@ -74,7 +74,7 @@ void YOLOPeleePipeLine::Run(const std::vector<const void *> &inputs,
   if (channel_ == 3) {
     CHECK_EQ(in_c, 3);
     for (int h = 0; h < dst_h; ++h) {
-      const auto *data_src = im_resize.ptr<uchar>(h);
+      const auto* data_src = im_resize.ptr<uchar>(h);
       for (int w = 0; w < dst_w; ++w) {
         *data_b++ = static_cast<float>(*data_src++);
         *data_g++ = static_cast<float>(*data_src++);
@@ -86,7 +86,7 @@ void YOLOPeleePipeLine::Run(const std::vector<const void *> &inputs,
       cv::cvtColor(im_resize, im_resize, cv::COLOR_BGR2GRAY);
     }
     for (int h = 0; h < dst_h; ++h) {
-      const auto *data_src = im_resize.ptr<uchar>(h);
+      const auto* data_src = im_resize.ptr<uchar>(h);
       for (int w = 0; w < dst_w; ++w) {
         *data_gray++ = static_cast<float>(*data_src++);
       }
@@ -96,12 +96,12 @@ void YOLOPeleePipeLine::Run(const std::vector<const void *> &inputs,
   }
 }
 
-DetectYOLOPelee::DetectYOLOPelee(const tron::MetaNetParam &meta_net_param,
-                                 const Shadow::ArgumentHelper &arguments)
+DetectYOLOPelee::DetectYOLOPelee(const tron::MetaNetParam& meta_net_param,
+                                 const Shadow::ArgumentHelper& arguments)
     : IDetectMethod(arguments) {
   net_.LoadXModel(meta_net_param.network(0), arguments);
 
-  const auto &in_blob = net_.in_blob();
+  const auto& in_blob = net_.in_blob();
   CHECK_EQ(in_blob.size(), 1);
   in_str_ = in_blob[0];
 
@@ -140,19 +140,19 @@ DetectYOLOPelee::DetectYOLOPelee(const tron::MetaNetParam &meta_net_param,
   }
 }
 
-void DetectYOLOPelee::Predict(const std::vector<cv::Mat> &im_mats,
-                              std::vector<VecBoxF> *Gboxes) {
+void DetectYOLOPelee::Predict(const std::vector<cv::Mat>& im_mats,
+                              std::vector<VecBoxF>* Gboxes) {
   Gboxes->clear();
 
-  const auto &batch_sizes =
+  const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
   for (auto batch : batch_sizes) {
     in_data_.resize(batch * in_num_);
     for (int b = 0; b < batch; ++b) {
-      std::vector<const void *> inputs = {&im_mats[count++]};
-      std::vector<void *> outputs = {in_data_.data() + b * in_num_};
+      std::vector<const void*> inputs = {&im_mats[count++]};
+      std::vector<void*> outputs = {in_data_.data() + b * in_num_};
       pipeline_->Run(inputs, outputs, profiler_);
     }
 
@@ -164,8 +164,8 @@ void DetectYOLOPelee::Predict(const std::vector<cv::Mat> &im_mats,
   CHECK_EQ(im_mats.size(), Gboxes->size());
 
   for (int n = 0; n < im_mats.size(); ++n) {
-    const auto &im_mat = im_mats[n];
-    for (auto &box : Gboxes->at(n)) {
+    const auto& im_mat = im_mats[n];
+    for (auto& box : Gboxes->at(n)) {
       float left = 0, top = 0, scale_w = 0, scale_h = 0,
             in_w_f = static_cast<float>(in_w_),
             in_h_f = static_cast<float>(in_h_);
@@ -194,14 +194,14 @@ void DetectYOLOPelee::Predict(const std::vector<cv::Mat> &im_mats,
   }
 }
 
-void DetectYOLOPelee::Predict(const std::vector<cv::Mat> &im_mats,
-                              const std::vector<void *> &im_data,
-                              std::vector<VecBoxF> *Gboxes) {
+void DetectYOLOPelee::Predict(const std::vector<cv::Mat>& im_mats,
+                              const std::vector<void*>& im_data,
+                              std::vector<VecBoxF>* Gboxes) {
   Gboxes->clear();
 
   CHECK_EQ(im_mats.size(), im_data.size());
 
-  const auto &batch_sizes =
+  const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
@@ -209,7 +209,7 @@ void DetectYOLOPelee::Predict(const std::vector<cv::Mat> &im_mats,
     for (int b = 0; b < batch; ++b) {
       CHECK_NOTNULL(device_data_);
       allocator_->copy(in_num_ * sizeof(float), im_data[count++],
-                       static_cast<float *>(device_data_) + b * in_num_);
+                       static_cast<float*>(device_data_) + b * in_num_);
     }
     allocator_->synchronize();
 
@@ -221,8 +221,8 @@ void DetectYOLOPelee::Predict(const std::vector<cv::Mat> &im_mats,
   CHECK_EQ(im_mats.size(), Gboxes->size());
 
   for (int n = 0; n < im_mats.size(); ++n) {
-    const auto &im_mat = im_mats[n];
-    for (auto &box : Gboxes->at(n)) {
+    const auto& im_mat = im_mats[n];
+    for (auto& box : Gboxes->at(n)) {
       float left = 0, top = 0, scale_w = 0, scale_h = 0,
             in_w_f = static_cast<float>(in_w_),
             in_h_f = static_cast<float>(in_h_);
@@ -251,9 +251,9 @@ void DetectYOLOPelee::Predict(const std::vector<cv::Mat> &im_mats,
   }
 }
 
-void DetectYOLOPelee::Process(const std::map<std::string, void *> &data_map,
-                              const std::map<std::string, VecInt> &shape_map,
-                              std::vector<VecBoxF> *Gboxes) {
+void DetectYOLOPelee::Process(const std::map<std::string, void*>& data_map,
+                              const std::map<std::string, VecInt>& shape_map,
+                              std::vector<VecBoxF>* Gboxes) {
   INJECT_PROFILER("Process", profiler_);
 
   profiler_->tic("Forward");
@@ -264,15 +264,15 @@ void DetectYOLOPelee::Process(const std::map<std::string, void *> &data_map,
     VecBoxF all_boxes;
     int start_index = 0;
     for (int n = 0; n < out_str_.size(); ++n) {
-      const auto &out_shape = net_.GetBlobShapeByName<float>(out_str_[n]);
-      const auto *out_data = net_.GetBlobDataByName<float>(out_str_[n]);
+      const auto& out_shape = net_.GetBlobShapeByName<float>(out_str_[n]);
+      const auto* out_data = net_.GetBlobDataByName<float>(out_str_[n]);
 
       int out_num = 1;
       for (int d = 1; d < out_shape.size(); ++d) {
         out_num *= out_shape[d];
       }
       VecBoxF boxes;
-      ConvertDetections(const_cast<float *>(out_data) + b * out_num,
+      ConvertDetections(const_cast<float*>(out_data) + b * out_num,
                         &anchors_[start_index], masks_[n], out_shape[1],
                         out_shape[2], &boxes);
       all_boxes.insert(all_boxes.begin(), boxes.begin(), boxes.end());
@@ -284,7 +284,7 @@ void DetectYOLOPelee::Process(const std::map<std::string, void *> &data_map,
 
 inline float activate(float x) { return 1.f / (1 + std::exp(-x)); }
 
-inline void softmax(float *scores, int n) {
+inline void softmax(float* scores, int n) {
   float largest = -FLT_MAX;
   double sum = 0;
   for (int i = 0; i < n; ++i) {
@@ -300,7 +300,7 @@ inline void softmax(float *scores, int n) {
   }
 }
 
-inline void ActivateSoftmaxPelee(int version, float *data, int classes,
+inline void ActivateSoftmaxPelee(int version, float* data, int classes,
                                  int num_km, int out_h, int out_w) {
   for (int n = 0; n < out_h * out_w * num_km; ++n) {
     int offset = n * (4 + 1 + classes);
@@ -319,10 +319,10 @@ inline void ActivateSoftmaxPelee(int version, float *data, int classes,
   }
 }
 
-inline void ConvertBoxesPelee(int version, const float *data,
-                              const float *biases, int classes, int num_km,
+inline void ConvertBoxesPelee(int version, const float* data,
+                              const float* biases, int classes, int num_km,
                               int in_h, int in_w, int out_h, int out_w,
-                              std::vector<float> threshold, VecBoxF *boxes) {
+                              std::vector<float> threshold, VecBoxF* boxes) {
   boxes->clear();
   for (int n = 0; n < out_h * out_w * num_km; ++n) {
     int s = n / num_km, k = n % num_km;
@@ -362,9 +362,9 @@ inline void ConvertBoxesPelee(int version, const float *data,
   }
 }
 
-void DetectYOLOPelee::ConvertDetections(float *data, const float *biases,
+void DetectYOLOPelee::ConvertDetections(float* data, const float* biases,
                                         const int num_km_, int out_h, int out_w,
-                                        VecBoxF *boxes) {
+                                        VecBoxF* boxes) {
   ActivateSoftmaxPelee(version_, data, num_classes_, num_km_, out_h, out_w);
   ConvertBoxesPelee(version_, data, biases, num_classes_, num_km_, in_h_, in_w_,
                     out_h, out_w, threshold_, boxes);

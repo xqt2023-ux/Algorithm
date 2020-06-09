@@ -7,20 +7,20 @@ namespace Algorithm {
 
 class ExtractFeature final : public IExtractMethod {
  public:
-  ExtractFeature(const tron::MetaNetParam &meta_net_param,
-                 const Shadow::ArgumentHelper &arguments);
+  ExtractFeature(const tron::MetaNetParam& meta_net_param,
+                 const Shadow::ArgumentHelper& arguments);
 
   std::vector<VecInt> GetNetworkInputShapes() const override {
     return {in_shape_};
   }
 
-  void Predict(const std::vector<cv::Mat> &im_mats,
-               std::vector<std::map<std::string, VecFloat>> *Gvalues) override;
+  void Predict(const std::vector<cv::Mat>& im_mats,
+               std::vector<std::map<std::string, VecFloat>>* Gvalues) override;
 
  private:
-  void Process(const std::map<std::string, void *> &data_map,
-               const std::map<std::string, VecInt> &shape_map,
-               std::vector<std::map<std::string, VecFloat>> *Gvalues);
+  void Process(const std::map<std::string, void*>& data_map,
+               const std::map<std::string, VecInt>& shape_map,
+               std::vector<std::map<std::string, VecFloat>>* Gvalues);
 
   Shadow::Network net_;
   VecFloat in_data_;
