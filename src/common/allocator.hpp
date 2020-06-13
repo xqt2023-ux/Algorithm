@@ -1,5 +1,5 @@
-#ifndef SRC_COMMON_ALLOCATOR_HPP
-#define SRC_COMMON_ALLOCATOR_HPP
+#ifndef SRC_COMMON_ALLOCATOR_HPP_
+#define SRC_COMMON_ALLOCATOR_HPP_
 
 #include "device.hpp"
 
@@ -33,4 +33,4 @@ std::shared_ptr<Allocator> GetAllocator();
 
 }  // namespace Algorithm
 
-#endif  // SRC_COMMON_ALLOCATOR_HPP
+#endif  // SRC_COMMON_ALLOCATOR_HPP_

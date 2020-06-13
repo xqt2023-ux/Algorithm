@@ -1,5 +1,5 @@
-#ifndef SRC_COMMON_UTIL_HPP
-#define SRC_COMMON_UTIL_HPP
+#ifndef SRC_COMMON_UTIL_HPP_
+#define SRC_COMMON_UTIL_HPP_
 
 #include <algorithm>
 #include <cassert>
@@ -716,4 +716,4 @@ class ProcessBar {
 
 }  // namespace Algorithm
 
-#endif  // SRC_COMMON_UTIL_HPP
+#endif  // SRC_COMMON_UTIL_HPP_

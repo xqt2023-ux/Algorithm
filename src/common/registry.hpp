@@ -1,5 +1,5 @@
-#ifndef SRC_COMMON_REGISTRY_HPP
-#define SRC_COMMON_REGISTRY_HPP
+#ifndef SRC_COMMON_REGISTRY_HPP_
+#define SRC_COMMON_REGISTRY_HPP_
 
 #include "common.hpp"
 
@@ -105,4 +105,4 @@ class Register {
 
 }  // namespace Algorithm
 
-#endif  // SRC_COMMON_REGISTRY_HPP
+#endif  // SRC_COMMON_REGISTRY_HPP_

@@ -1,5 +1,5 @@
-#ifndef SRC_COMMON_COMMON_HPP
-#define SRC_COMMON_COMMON_HPP
+#ifndef SRC_COMMON_COMMON_HPP_
+#define SRC_COMMON_COMMON_HPP_
 
 #define ALGORITHM_STRINGIFY_IMPL(s) #s
 #define ALGORITHM_STRINGIFY(s) ALGORITHM_STRINGIFY_IMPL(s)
@@ -22,4 +22,4 @@ namespace Algorithm {
 
 }  // namespace Algorithm
 
-#endif  // SRC_COMMON_COMMON_HPP
+#endif  // SRC_COMMON_COMMON_HPP_

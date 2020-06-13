@@ -1,5 +1,5 @@
-#ifndef SRC_COMMON_HELPER_HPP
-#define SRC_COMMON_HELPER_HPP
+#ifndef SRC_COMMON_HELPER_HPP_
+#define SRC_COMMON_HELPER_HPP_
 
 #include "algorithm/algorithm.hpp"
 
@@ -27,4 +27,4 @@ std::vector<Box<T>> NMS(const std::vector<Box<T>>& boxes, float iou_threshold);
 
 }  // namespace Algorithm
 
-#endif  // SRC_COMMON_HELPER_HPP
+#endif  // SRC_COMMON_HELPER_HPP_

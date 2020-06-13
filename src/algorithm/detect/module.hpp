@@ -1,5 +1,5 @@
-#ifndef SRC_ALGORITHM_DETECT_MODULE_HPP
-#define SRC_ALGORITHM_DETECT_MODULE_HPP
+#ifndef SRC_ALGORITHM_DETECT_MODULE_HPP_
+#define SRC_ALGORITHM_DETECT_MODULE_HPP_
 
 #include "algorithm/interface.hpp"
 
@@ -48,4 +48,4 @@ class DetectModule : public IModule {
 
 }  // namespace Algorithm
 
-#endif  // SRC_ALGORITHM_DETECT_MODULE_HPP
+#endif  // SRC_ALGORITHM_DETECT_MODULE_HPP_

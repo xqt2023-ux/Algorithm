@@ -1,5 +1,5 @@
-#ifndef SRC_ALGORITHM_ALGORITHM_HPP
-#define SRC_ALGORITHM_ALGORITHM_HPP
+#ifndef SRC_ALGORITHM_ALGORITHM_HPP_
+#define SRC_ALGORITHM_ALGORITHM_HPP_
 
 #include <map>
 #include <memory>
@@ -182,4 +182,4 @@ using OCR = ModuleHandle<OCRModule>;
 
 }  // namespace Algorithm
 
-#endif  // SRC_ALGORITHM_ALGORITHM_HPP
+#endif  // SRC_ALGORITHM_ALGORITHM_HPP_

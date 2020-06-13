@@ -1,5 +1,5 @@
-#ifndef SRC_ALGORITHM_LANDMARK_EAST_HPP
-#define SRC_ALGORITHM_LANDMARK_EAST_HPP
+#ifndef SRC_ALGORITHM_LANDMARK_EAST_HPP_
+#define SRC_ALGORITHM_LANDMARK_EAST_HPP_
 
 #include "module.hpp"
 
@@ -31,4 +31,4 @@ class LandmarkEAST final : public ILandmarkMethod {
 
 }  // namespace Algorithm
 
-#endif  // SRC_ALGORITHM_LANDMARK_EAST_HPP
+#endif  // SRC_ALGORITHM_LANDMARK_EAST_HPP_

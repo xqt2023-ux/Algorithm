@@ -1,5 +1,5 @@
-#ifndef SRC_ALGORITHM_PIPELINE_HPP
-#define SRC_ALGORITHM_PIPELINE_HPP
+#ifndef SRC_ALGORITHM_PIPELINE_HPP_
+#define SRC_ALGORITHM_PIPELINE_HPP_
 
 #include "algorithm.hpp"
 
@@ -47,4 +47,4 @@ class CommonPipeLine : public IPipeLine {
 
 }  // namespace Algorithm
 
-#endif  // SRC_ALGORITHM_PIPELINE_HPP
+#endif  // SRC_ALGORITHM_PIPELINE_HPP_

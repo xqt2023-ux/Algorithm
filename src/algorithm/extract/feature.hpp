@@ -1,5 +1,5 @@
-#ifndef SRC_ALGORITHM_EXTRACT_FEATURE_HPP
-#define SRC_ALGORITHM_EXTRACT_FEATURE_HPP
+#ifndef SRC_ALGORITHM_EXTRACT_FEATURE_HPP_
+#define SRC_ALGORITHM_EXTRACT_FEATURE_HPP_
 
 #include "module.hpp"
 
@@ -34,4 +34,4 @@ class ExtractFeature final : public IExtractMethod {
 
 }  // namespace Algorithm
 
-#endif  // SRC_ALGORITHM_EXTRACT_FEATURE_HPP
+#endif  // SRC_ALGORITHM_EXTRACT_FEATURE_HPP_

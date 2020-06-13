@@ -1,5 +1,5 @@
-#ifndef SRC_ALGORITHM_DETECT_YOLO_HPP
-#define SRC_ALGORITHM_DETECT_YOLO_HPP
+#ifndef SRC_ALGORITHM_DETECT_YOLO_HPP_
+#define SRC_ALGORITHM_DETECT_YOLO_HPP_
 
 #include "module.hpp"
 
@@ -49,4 +49,4 @@ class DetectYOLO final : public IDetectMethod {
 
 }  // namespace Algorithm
 
-#endif  // SRC_ALGORITHM_DETECT_YOLO_HPP
+#endif  // SRC_ALGORITHM_DETECT_YOLO_HPP_

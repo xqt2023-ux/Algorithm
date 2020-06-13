@@ -1,5 +1,5 @@
-#ifndef SRC_ALGORITHM_DETECT_YOLOV3_HPP
-#define SRC_ALGORITHM_DETECT_YOLOV3_HPP
+#ifndef SRC_ALGORITHM_DETECT_YOLOV3_HPP_
+#define SRC_ALGORITHM_DETECT_YOLOV3_HPP_
 
 #include "module.hpp"
 
@@ -70,4 +70,4 @@ class YOLOV3PipeLine : public IPipeLine {
 
 }  // namespace Algorithm
 
-#endif  // SRC_ALGORITHM_DETECT_YOLOV3_HPP
+#endif  // SRC_ALGORITHM_DETECT_YOLOV3_HPP_

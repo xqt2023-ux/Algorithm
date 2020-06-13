@@ -1,5 +1,5 @@
-#ifndef SRC_COMMON_DEVICE_HPP
-#define SRC_COMMON_DEVICE_HPP
+#ifndef SRC_COMMON_DEVICE_HPP_
+#define SRC_COMMON_DEVICE_HPP_
 
 #include "log.hpp"
 
@@ -42,4 +42,4 @@ inline int GetBlocks(const int N) { return (N + NumThreads - 1) / NumThreads; }
 
 }  // namespace Algorithm
 
-#endif  // SRC_COMMON_DEVICE_HPP
+#endif  // SRC_COMMON_DEVICE_HPP_

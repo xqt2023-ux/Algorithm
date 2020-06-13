@@ -1,5 +1,5 @@
-#ifndef SRC_ALGORITHM_LANDMARK_LANMS_HPP
-#define SRC_ALGORITHM_LANDMARK_LANMS_HPP
+#ifndef SRC_ALGORITHM_LANDMARK_LANMS_HPP_
+#define SRC_ALGORITHM_LANDMARK_LANMS_HPP_
 
 #include <cassert>
 #include <cstdlib>
@@ -230,4 +230,4 @@ std::vector<Polygon> merge_quadrangle_n9(const float* data, size_t n,
 
 }  // namespace lanms
 
-#endif  // SRC_ALGORITHM_LANDMARK_LANMS_HPP
+#endif  // SRC_ALGORITHM_LANDMARK_LANMS_HPP_

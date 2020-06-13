@@ -1,5 +1,5 @@
-#ifndef SRC_ALGORITHM_INTERFACE_HPP
-#define SRC_ALGORITHM_INTERFACE_HPP
+#ifndef SRC_ALGORITHM_INTERFACE_HPP_
+#define SRC_ALGORITHM_INTERFACE_HPP_
 
 #include "algorithm.hpp"
 #include "pipeline.hpp"
@@ -168,4 +168,4 @@ class IModule {
 
 }  // namespace Algorithm
 
-#endif  // SRC_ALGORITHM_INTERFACE_HPP
+#endif  // SRC_ALGORITHM_INTERFACE_HPP_

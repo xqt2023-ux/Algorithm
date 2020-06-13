@@ -1,5 +1,5 @@
-#ifndef SRC_ALGORITHM_MAP_DENSITY_HPP
-#define SRC_ALGORITHM_MAP_DENSITY_HPP
+#ifndef SRC_ALGORITHM_MAP_DENSITY_HPP_
+#define SRC_ALGORITHM_MAP_DENSITY_HPP_
 
 #include "module.hpp"
 
@@ -32,4 +32,4 @@ class MapDensity final : public IMapMethod {
 
 }  // namespace Algorithm
 
-#endif  // SRC_ALGORITHM_MAP_DENSITY_HPP
+#endif  // SRC_ALGORITHM_MAP_DENSITY_HPP_

@@ -1,5 +1,5 @@
-#ifndef SRC_ALGORITHM_DETECT_SSD_HPP
-#define SRC_ALGORITHM_DETECT_SSD_HPP
+#ifndef SRC_ALGORITHM_DETECT_SSD_HPP_
+#define SRC_ALGORITHM_DETECT_SSD_HPP_
 
 #include "module.hpp"
 
@@ -44,4 +44,4 @@ class DetectSSD final : public IDetectMethod {
 
 }  // namespace Algorithm
 
-#endif  // SRC_ALGORITHM_DETECT_SSD_HPP
+#endif  // SRC_ALGORITHM_DETECT_SSD_HPP_

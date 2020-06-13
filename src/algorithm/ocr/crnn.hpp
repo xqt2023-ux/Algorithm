@@ -1,5 +1,5 @@
-#ifndef SRC_ALGORITHM_OCR_CRNN_HPP
-#define SRC_ALGORITHM_OCR_CRNN_HPP
+#ifndef SRC_ALGORITHM_OCR_CRNN_HPP_
+#define SRC_ALGORITHM_OCR_CRNN_HPP_
 
 #include "module.hpp"
 
@@ -33,4 +33,4 @@ class OCRCRNN final : public IOCRMethod {
 
 }  // namespace Algorithm
 
-#endif  // SRC_ALGORITHM_OCR_CRNN_HPP
+#endif  // SRC_ALGORITHM_OCR_CRNN_HPP_

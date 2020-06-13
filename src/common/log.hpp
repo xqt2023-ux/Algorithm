@@ -1,5 +1,5 @@
-#ifndef SRC_COMMON_LOG_HPP
-#define SRC_COMMON_LOG_HPP
+#ifndef SRC_COMMON_LOG_HPP_
+#define SRC_COMMON_LOG_HPP_
 
 #include <cstdlib>
 #include <iostream>
@@ -173,4 +173,4 @@ class LogMessage {
 
 }  // namespace Algorithm
 
-#endif  // SRC_COMMON_LOG_HPP
+#endif  // SRC_COMMON_LOG_HPP_

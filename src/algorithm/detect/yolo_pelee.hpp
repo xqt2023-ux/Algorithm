@@ -1,5 +1,5 @@
-#ifndef SRC_ALGORITHM_YOLO_PELEE_HPP
-#define SRC_ALGORITHM_YOLO_PELEE_HPP
+#ifndef SRC_ALGORITHM_DETECT_YOLO_PELEE_HPP_
+#define SRC_ALGORITHM_DETECT_YOLO_PELEE_HPP_
 
 #include "module.hpp"
 
@@ -76,4 +76,4 @@ class YOLOPeleePipeLine : public IPipeLine {
 
 }  // namespace Algorithm
 
-#endif  // SRC_ALGORITHM_YOLO_PELEE_HPP
+#endif  // SRC_ALGORITHM_DETECT_YOLO_PELEE_HPP_

@@ -1,5 +1,5 @@
-#ifndef SRC_COMMON_IO_HPP
-#define SRC_COMMON_IO_HPP
+#ifndef SRC_COMMON_IO_HPP_
+#define SRC_COMMON_IO_HPP_
 
 #include <google/protobuf/message.h>
 
@@ -18,4 +18,4 @@ bool ReadProtoFromArray(const void* proto_data, int proto_size,
 
 }  // namespace Algorithm
 
-#endif  // SRC_COMMON_IO_HPP
+#endif  // SRC_COMMON_IO_HPP_
