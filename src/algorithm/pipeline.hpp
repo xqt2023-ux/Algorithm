@@ -3,6 +3,7 @@
 
 #include "algorithm.hpp"
 
+#include "common/thread_pool.hpp"
 #include "common/util.hpp"
 
 namespace Algorithm {
@@ -19,6 +20,17 @@ class IPipeLine {
   virtual void Run(const std::vector<const void*>& inputs,
                    std::vector<void*>& outputs,
                    std::shared_ptr<Profiler> profiler) = 0;
+
+  virtual bool CanRunAsync() const;
+
+  void CreateThreadPool(int num_threads);
+  void RunAsync(const std::vector<const void*>& inputs,
+                std::vector<void*>& outputs);
+  void Sync();
+
+ private:
+  std::shared_ptr<ThreadPool> thread_pool_ = nullptr;
+  std::vector<std::future<void>> futures_;
 };
 
 class CommonPipeLine : public IPipeLine {

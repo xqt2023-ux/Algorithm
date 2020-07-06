@@ -34,6 +34,9 @@ ExtractFeature::ExtractFeature(const tron::MetaNetParam& meta_net_param,
 
   pipeline_ =
       std::make_shared<CommonPipeLine>(in_c_, in_h_, in_w_, is_bgr_ ? 1 : 0);
+
+  pipeline_->CreateThreadPool(
+      arguments.GetSingleArgument<int>("max_pipeline_thread", 0));
 }
 
 void ExtractFeature::Predict(
@@ -50,8 +53,13 @@ void ExtractFeature::Predict(
     for (int b = 0; b < batch; ++b) {
       std::vector<const void*> inputs = {&im_mats[count++]};
       std::vector<void*> outputs = {in_data_.data() + b * in_num_};
-      pipeline_->Run(inputs, outputs, profiler_);
+      if (pipeline_->CanRunAsync()) {
+        pipeline_->RunAsync(inputs, outputs);
+      } else {
+        pipeline_->Run(inputs, outputs, profiler_);
+      }
     }
+    pipeline_->Sync();
 
     in_shape_[0] = batch;
 

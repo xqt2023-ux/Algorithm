@@ -123,7 +123,11 @@ DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam& meta_net_param,
 
   nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3);
   output_max_score_ = net_.get_single_argument<int>("output_max_score", 1);
+
   pipeline_ = std::make_shared<YOLOV3PipeLine>(in_c_, in_h_, in_w_, 0, 1);
+
+  pipeline_->CreateThreadPool(
+      arguments.GetSingleArgument<int>("max_pipeline_thread", 0));
 
   if (arguments.GetSingleArgument<bool>("device_input", false)) {
     device_data_ =
@@ -144,8 +148,13 @@ void DetectYOLOV3::Predict(const std::vector<cv::Mat>& im_mats,
     for (int b = 0; b < batch; ++b) {
       std::vector<const void*> inputs = {&im_mats[count++]};
       std::vector<void*> outputs = {in_data_.data() + b * in_num_};
-      pipeline_->Run(inputs, outputs, profiler_);
+      if (pipeline_->CanRunAsync()) {
+        pipeline_->RunAsync(inputs, outputs);
+      } else {
+        pipeline_->Run(inputs, outputs, profiler_);
+      }
     }
+    pipeline_->Sync();
 
     in_shape_[0] = batch;
 

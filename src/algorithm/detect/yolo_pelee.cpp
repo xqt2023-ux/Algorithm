@@ -134,6 +134,9 @@ DetectYOLOPelee::DetectYOLOPelee(const tron::MetaNetParam& meta_net_param,
 
   pipeline_ = std::make_shared<YOLOPeleePipeLine>(in_c_, in_h_, in_w_, 0, 1);
 
+  pipeline_->CreateThreadPool(
+      arguments.GetSingleArgument<int>("max_pipeline_thread", 0));
+
   if (arguments.GetSingleArgument<bool>("device_input", false)) {
     device_data_ =
         allocator_->malloc(max_batch_size_ * in_num_ * sizeof(float), nullptr);
@@ -153,8 +156,13 @@ void DetectYOLOPelee::Predict(const std::vector<cv::Mat>& im_mats,
     for (int b = 0; b < batch; ++b) {
       std::vector<const void*> inputs = {&im_mats[count++]};
       std::vector<void*> outputs = {in_data_.data() + b * in_num_};
-      pipeline_->Run(inputs, outputs, profiler_);
+      if (pipeline_->CanRunAsync()) {
+        pipeline_->RunAsync(inputs, outputs);
+      } else {
+        pipeline_->Run(inputs, outputs, profiler_);
+      }
     }
+    pipeline_->Sync();
 
     in_shape_[0] = batch;
 

@@ -11,6 +11,33 @@
 
 namespace Algorithm {
 
+bool IPipeLine::CanRunAsync() const {
+  return thread_pool_ != nullptr && !thread_pool_->empty();
+}
+
+void IPipeLine::CreateThreadPool(int num_threads) {
+  thread_pool_ = std::make_shared<ThreadPool>(num_threads);
+}
+
+void IPipeLine::RunAsync(const std::vector<const void*>& inputs,
+                         std::vector<void*>& outputs) {
+  CHECK_NOTNULL(thread_pool_);
+
+  futures_.emplace_back(thread_pool_->enqueue(
+      [this](const std::vector<const void*>& inputs,
+             std::vector<void*>& outputs) {
+        this->Run(inputs, outputs, nullptr);
+      },
+      inputs, outputs));
+}
+
+void IPipeLine::Sync() {
+  for (auto& future : futures_) {
+    future.get();
+  }
+  futures_.clear();
+}
+
 void CommonPipeLine::Run(const std::vector<const void*>& inputs,
                          std::vector<void*>& outputs,
                          std::shared_ptr<Profiler> profiler) {
