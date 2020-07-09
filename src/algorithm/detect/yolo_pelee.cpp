@@ -126,13 +126,14 @@ DetectYOLOPelee::DetectYOLOPelee(const tron::MetaNetParam& meta_net_param,
   nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3);
   num_classes_ = net_.get_single_argument<int>("num_classes", 80);
   version_ = net_.get_single_argument<int>("version", 3);
-
   masks_ = net_.get_repeated_argument<int>("masks");
   anchors_ = net_.get_repeated_argument<float>("anchors");
+  is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
 
   CHECK_EQ(out_str_.size(), masks_.size());
 
-  pipeline_ = std::make_shared<YOLOPeleePipeLine>(in_c_, in_h_, in_w_, 0, 1);
+  pipeline_ = std::make_shared<YOLOPeleePipeLine>(in_c_, in_h_, in_w_,
+                                                  is_bgr_ ? 1 : 0, 1);
 
   pipeline_->CreateThreadPool(
       arguments.GetSingleArgument<int>("max_pipeline_thread", 0));

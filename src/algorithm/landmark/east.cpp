@@ -154,7 +154,10 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param,
   in_w_ = in_shape_[3];
   in_num_ = in_c_ * in_h_ * in_w_;
 
-  pipeline_ = std::make_shared<CommonPipeLine>(in_c_, in_h_, in_w_, 0, true);
+  is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
+
+  pipeline_ = std::make_shared<CommonPipeLine>(in_c_, in_h_, in_w_,
+                                               is_bgr_ ? 1 : 0, true);
 
   pipeline_->CreateThreadPool(
       arguments.GetSingleArgument<int>("max_pipeline_thread", 0));

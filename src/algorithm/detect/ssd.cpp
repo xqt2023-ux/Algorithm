@@ -31,8 +31,10 @@ DetectSSD::DetectSSD(const tron::MetaNetParam& meta_net_param,
   for (auto label : selected_labels) {
     selected_labels_.insert(label);
   }
+  is_bgr_ = net_.get_single_argument<bool>("is_bgr", true);
 
-  pipeline_ = std::make_shared<CommonPipeLine>(in_c_, in_h_, in_w_);
+  pipeline_ =
+      std::make_shared<CommonPipeLine>(in_c_, in_h_, in_w_, is_bgr_ ? 1 : 0);
 
   pipeline_->CreateThreadPool(
       arguments.GetSingleArgument<int>("max_pipeline_thread", 0));

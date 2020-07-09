@@ -122,9 +122,11 @@ DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam& meta_net_param,
   CHECK_EQ(threshold_.size(), num_classes_);
 
   nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3);
-  output_max_score_ = net_.get_single_argument<int>("output_max_score", 1);
+  output_max_score_ = net_.get_single_argument<bool>("output_max_score", true);
+  is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
 
-  pipeline_ = std::make_shared<YOLOV3PipeLine>(in_c_, in_h_, in_w_, 0, 1);
+  pipeline_ =
+      std::make_shared<YOLOV3PipeLine>(in_c_, in_h_, in_w_, is_bgr_ ? 1 : 0, 1);
 
   pipeline_->CreateThreadPool(
       arguments.GetSingleArgument<int>("max_pipeline_thread", 0));

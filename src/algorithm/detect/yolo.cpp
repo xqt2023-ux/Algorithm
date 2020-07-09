@@ -29,10 +29,12 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param,
   version_ = net_.get_single_argument<int>("version", 3);
   num_km_ = net_.get_single_argument<int>("num_km", 3);
   biases_ = net_.get_repeated_argument<float>("biases");
+  is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
 
   CHECK_EQ(out_str_.size(), biases_.size() / num_km_ / 2);
 
-  pipeline_ = std::make_shared<CommonPipeLine>(in_c_, in_h_, in_w_, 0);
+  pipeline_ =
+      std::make_shared<CommonPipeLine>(in_c_, in_h_, in_w_, is_bgr_ ? 1 : 0);
 
   pipeline_->CreateThreadPool(
       arguments.GetSingleArgument<int>("max_pipeline_thread", 0));

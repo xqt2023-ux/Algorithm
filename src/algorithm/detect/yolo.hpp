@@ -43,6 +43,7 @@ class DetectYOLO final : public IDetectMethod {
   int in_num_, in_c_, in_h_, in_w_;
   int num_classes_, num_km_, version_;
   float threshold_, nms_threshold_;
+  bool is_bgr_;
 
   void* device_data_ = nullptr;
 };
