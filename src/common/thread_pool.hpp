@@ -16,18 +16,7 @@ class ThreadPool {
  public:
   explicit ThreadPool(int num_threads) : stop_(false) {
     for (int n = 0; n < num_threads; ++n) {
-      workers_.emplace_back([this]() {
-        for (;;) {
-          std::unique_lock<std::mutex> lock{this->lock_};
-          this->cond_.wait(
-              lock, [this]() { return !this->tasks_.empty() || this->stop_; });
-          if (this->tasks_.empty() && this->stop_) return;
-          auto task = std::move(this->tasks_.front());
-          this->tasks_.pop();
-          lock.unlock();
-          task();
-        }
-      });
+      workers_.emplace_back(&ThreadPool::runner, this);
     }
   }
 
@@ -69,6 +58,20 @@ class ThreadPool {
   bool empty() const { return workers_.empty(); }
 
  private:
+  void runner() {
+    while (!stop_) {
+      std::unique_lock<std::mutex> lock{lock_};
+      cond_.wait(lock, [&]() { return !tasks_.empty() || stop_; });
+      if (stop_) {
+        break;
+      }
+      auto task = std::move(tasks_.front());
+      tasks_.pop();
+      lock.unlock();
+      task();
+    }
+  }
+
   std::vector<std::thread> workers_;
   std::queue<std::function<void()>> tasks_;
 
