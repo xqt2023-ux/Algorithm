@@ -36,9 +36,9 @@ class DetectSSD final : public IDetectMethod {
   VecInt in_shape_;
   std::set<int> selected_labels_;
   std::string in_str_, out_str_;
-  int in_num_, in_c_, in_h_, in_w_, background_label_id_;
+  int in_num_, in_c_, in_h_, in_w_, num_classes_, background_label_id_;
   float threshold_, nms_threshold_;
-  bool is_bgr_;
+  bool output_max_score_, is_bgr_;
 
   void* device_data_ = nullptr;
 };

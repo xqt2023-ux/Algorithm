@@ -23,14 +23,15 @@ DetectSSD::DetectSSD(const tron::MetaNetParam& meta_net_param,
   in_w_ = in_shape_[3];
   in_num_ = in_c_ * in_h_ * in_w_;
 
+  num_classes_ = net_.get_single_argument<int>("num_classes", 80);
   threshold_ = net_.get_single_argument<float>("threshold", 0.6);
-  background_label_id_ = 0;
   nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3);
+  background_label_id_ =
+      net_.get_single_argument<float>("background_label_id", 0);
   const auto& selected_labels =
       net_.get_repeated_argument<int>("selected_labels", VecInt{});
-  for (auto label : selected_labels) {
-    selected_labels_.insert(label);
-  }
+  selected_labels_.insert(selected_labels.begin(), selected_labels.end());
+  output_max_score_ = net_.get_single_argument<bool>("output_max_score", true);
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", true);
 
   pipeline_ =
@@ -135,22 +136,43 @@ void DetectSSD::Process(const std::map<std::string, void*>& data_map,
 
   int batch = out_shape[0], num_priors = out_shape[1], num_data = out_shape[2];
 
+  CHECK_EQ(num_data, output_max_score_ ? 6 : (4 + num_classes_));
+
   for (int b = 0; b < batch; ++b) {
     VecBoxF boxes;
     for (int n = 0; n < num_priors; ++n, out_data += num_data) {
-      int label = static_cast<int>(out_data[0]);
-      if (label == background_label_id_) continue;
-      if (!selected_labels_.empty() && !selected_labels_.count(label)) continue;
-      float score = out_data[1];
-      if (score > threshold_) {
-        BoxF box{};
-        box.label = label;
-        box.score = score;
-        box.xmin = out_data[2];
-        box.ymin = out_data[3];
-        box.xmax = out_data[4];
-        box.ymax = out_data[5];
-        boxes.push_back(std::move(box));
+      if (output_max_score_) {
+        int label = static_cast<int>(out_data[0]);
+        if (label == background_label_id_) continue;
+        if (!selected_labels_.empty() && !selected_labels_.count(label))
+          continue;
+        float score = out_data[1];
+        if (score > threshold_) {
+          BoxF box{};
+          box.label = label;
+          box.score = score;
+          box.xmin = out_data[2];
+          box.ymin = out_data[3];
+          box.xmax = out_data[4];
+          box.ymax = out_data[5];
+          boxes.push_back(box);
+        }
+      } else {
+        for (int c = 0; c < num_classes_; ++c) {
+          if (c == background_label_id_) continue;
+          if (!selected_labels_.empty() && !selected_labels_.count(c)) continue;
+          float score = out_data[4 + c];
+          if (score > threshold_) {
+            BoxF box{};
+            box.label = c;
+            box.score = score;
+            box.xmin = out_data[0];
+            box.ymin = out_data[1];
+            box.xmax = out_data[2];
+            box.ymax = out_data[3];
+            boxes.push_back(box);
+          }
+        }
       }
     }
     Gboxes->push_back(std::move(Helper::NMS(boxes, nms_threshold_)));

@@ -267,6 +267,8 @@ void DetectYOLOV3::Process(const std::map<std::string, void*>& data_map,
 
   int batch = out_shape[0], num_priors = out_shape[1], num_data = out_shape[2];
 
+  CHECK_EQ(num_data, output_max_score_ ? 6 : (4 + num_classes_));
+
   for (int b = 0; b < batch; ++b) {
     VecBoxF boxes;
     for (int n = 0; n < num_priors; ++n, out_data += num_data) {
@@ -288,7 +290,7 @@ void DetectYOLOV3::Process(const std::map<std::string, void*>& data_map,
       } else {
         float x = out_data[0], y = out_data[1], w = out_data[2] / in_w_,
               h = out_data[3] / in_h_;
-        for (int c = 0; c < num_classes_; c++) {
+        for (int c = 0; c < num_classes_; ++c) {
           float score = out_data[4 + c];
           if (score > threshold_[c]) {
             BoxF box{};
