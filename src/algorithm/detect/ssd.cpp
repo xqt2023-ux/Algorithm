@@ -27,9 +27,9 @@ DetectSSD::DetectSSD(const tron::MetaNetParam& meta_net_param,
   threshold_ = net_.get_single_argument<float>("threshold", 0.6);
   nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3);
   background_label_id_ =
-      net_.get_single_argument<float>("background_label_id", 0);
+      net_.get_single_argument<int>("background_label_id", 0);
   const auto& selected_labels =
-      net_.get_repeated_argument<int>("selected_labels", VecInt{});
+      net_.get_repeated_argument<int>("selected_labels");
   selected_labels_.insert(selected_labels.begin(), selected_labels.end());
   output_max_score_ = net_.get_single_argument<bool>("output_max_score", true);
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", true);
