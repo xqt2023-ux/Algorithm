@@ -143,7 +143,7 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param,
   in_str_ = in_blob[0];
 
   const auto& out_blob = net_.out_blob();
-  CHECK_EQ(out_blob.size(), 1);
+  CHECK_GE(out_blob.size(), 1);
   out_str_ = out_blob[0];
 
   in_shape_ = net_.GetBlobShapeByName<float>(in_str_);
