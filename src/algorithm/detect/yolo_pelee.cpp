@@ -2,100 +2,6 @@
 
 namespace Algorithm {
 
-void ResizeWithRatio(const cv::Mat& im_mat, cv::Mat& im_resize,
-                     const cv::Size& size) {
-  float r = std::min(size.height / static_cast<float>(im_mat.rows),
-                     size.width / static_cast<float>(im_mat.cols));
-
-  int im_r_h = static_cast<int>(im_mat.rows * r),
-      im_r_w = static_cast<int>(im_mat.cols * r);
-  int top = std::ceil((size.height - im_r_h) / 2.0);
-  int bottom = std::floor((size.height - im_r_h) / 2.0);
-
-  int left = std::ceil((size.width - im_r_w) / 2.0);
-  int right = std::floor((size.width - im_r_w) / 2.0);
-
-  cv::resize(im_mat, im_resize, cv::Size(im_r_w, im_r_h));
-  cv::copyMakeBorder(im_resize, im_resize, top, bottom, left, right,
-                     cv::BORDER_CONSTANT, cv::Scalar(103.53, 116.28, 123.675));
-}
-
-void YOLOPeleePipeLine::Run(const std::vector<const void*>& inputs,
-                            std::vector<void*>& outputs,
-                            std::shared_ptr<Profiler> profiler) {
-  INJECT_PROFILER("PipeLine", profiler);
-
-  CHECK_EQ(inputs.size(), NumInput());
-  CHECK_EQ(outputs.size(), NumOutput());
-
-  const auto& im_mat = *static_cast<const cv::Mat*>(inputs[0]);
-  auto* data = static_cast<float*>(outputs[0]);
-
-  CHECK(!im_mat.empty());
-  CHECK_NOTNULL(data);
-
-  int dst_spatial_dim = height_ * width_;
-
-  float *data_r = nullptr, *data_g = nullptr, *data_b = nullptr,
-        *data_gray = nullptr;
-  if (channel_ == 3 && flag_ == 0) {
-    // Convert to RRRGGGBBB
-    data_r = data;
-    data_g = data + dst_spatial_dim;
-    data_b = data + (dst_spatial_dim << 1);
-  } else if (channel_ == 3 && flag_ == 1) {
-    // Convert to BBBGGGRRR
-    data_r = data + (dst_spatial_dim << 1);
-    data_g = data + dst_spatial_dim;
-    data_b = data;
-  } else if (channel_ == 1) {
-    // Convert to Gray
-    data_gray = data;
-  } else {
-    LOG(FATAL) << "Unsupported flag " << flag_;
-  }
-
-  cv::Mat im_resize;
-  if (resize_with_ratio_) {
-    ResizeWithRatio(im_mat, im_resize, cv::Size(width_, height_));
-  } else {
-    cv::resize(im_mat, im_resize, cv::Size(width_, height_));
-  }
-
-  int dst_h = height_, dst_w = width_;
-  if (transpose_) {
-    cv::transpose(im_resize, im_resize);
-    dst_h = width_, dst_w = height_;
-  }
-
-  int in_c = im_resize.channels();
-  CHECK(in_c == 3 || in_c == 1);
-
-  if (channel_ == 3) {
-    CHECK_EQ(in_c, 3);
-    for (int h = 0; h < dst_h; ++h) {
-      const auto* data_src = im_resize.ptr<uchar>(h);
-      for (int w = 0; w < dst_w; ++w) {
-        *data_b++ = static_cast<float>(*data_src++);
-        *data_g++ = static_cast<float>(*data_src++);
-        *data_r++ = static_cast<float>(*data_src++);
-      }
-    }
-  } else if (channel_ == 1) {
-    if (in_c == 3) {
-      cv::cvtColor(im_resize, im_resize, cv::COLOR_BGR2GRAY);
-    }
-    for (int h = 0; h < dst_h; ++h) {
-      const auto* data_src = im_resize.ptr<uchar>(h);
-      for (int w = 0; w < dst_w; ++w) {
-        *data_gray++ = static_cast<float>(*data_src++);
-      }
-    }
-  } else {
-    LOG(FATAL) << "Unsupported flag " << flag_;
-  }
-}
-
 DetectYOLOPelee::DetectYOLOPelee(const tron::MetaNetParam& meta_net_param,
                                  const Shadow::ArgumentHelper& arguments)
     : IDetectMethod(arguments) {
@@ -132,11 +38,13 @@ DetectYOLOPelee::DetectYOLOPelee(const tron::MetaNetParam& meta_net_param,
 
   CHECK_EQ(out_str_.size(), masks_.size());
 
-  pipeline_ = std::make_shared<YOLOPeleePipeLine>(in_c_, in_h_, in_w_,
-                                                  is_bgr_ ? 1 : 0, 1);
-
-  pipeline_->CreateThreadPool(
-      arguments.GetSingleArgument<int>("max_pipeline_thread", 0));
+  if (!arguments.GetSingleArgument<bool>("use_external_pipeline", false)) {
+    Argument pipeline_arguments;
+    pipeline_arguments.AddRepeatedArgument<int>("in_shape", in_shape_);
+    pipeline_arguments.AddSingleArgument<bool>("is_bgr", is_bgr_);
+    pipeline_arguments.AddSingleArgument<bool>("keep_ratio", true);
+    SetPipeLine(CreatePipeLine("YOLOV3PipeLine", pipeline_arguments));
+  }
 
   if (arguments.GetSingleArgument<bool>("device_input", false)) {
     device_data_ =
@@ -148,27 +56,26 @@ void DetectYOLOPelee::Predict(const std::vector<cv::Mat>& im_mats,
                               std::vector<VecBoxF>* Gboxes) {
   Gboxes->clear();
 
-  const auto& batch_sizes =
-      Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
+  in_data_.resize(im_mats.size() * in_num_);
+  for (int n = 0; n < im_mats.size(); ++n) {
+    worker_->enqueue(
+        [this](const cv::Mat& im_mat, void* data) {
+          cv::Mat im_dst;
+          pipeline_->Run({&im_mat}, {&im_dst});
+          RunConvert({&im_dst}, {data});
+        },
+        im_mats[n], in_data_.data() + n * in_num_);
+  }
 
   int count = 0;
-  for (auto batch : batch_sizes) {
-    in_data_.resize(batch * in_num_);
-    for (int b = 0; b < batch; ++b) {
-      std::vector<const void*> inputs = {&im_mats[count++]};
-      std::vector<void*> outputs = {in_data_.data() + b * in_num_};
-      if (pipeline_->CanRunAsync()) {
-        pipeline_->RunAsync(inputs, outputs);
-      } else {
-        pipeline_->Run(inputs, outputs, profiler_);
-      }
-    }
-    pipeline_->Sync();
-
-    in_shape_[0] = batch;
-
-    Process({{in_str_, in_data_.data()}}, {{in_str_, in_shape_}}, Gboxes);
+  while (count < im_mats.size()) {
+    in_shape_[0] = worker_->sync(max_batch_size_);
+    Process({{in_str_, in_data_.data() + count * in_num_}},
+            {{in_str_, in_shape_}}, Gboxes);
+    count += in_shape_[0];
   }
+
+  CHECK(worker_->empty());
 
   CHECK_EQ(im_mats.size(), Gboxes->size());
 

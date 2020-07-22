@@ -43,31 +43,6 @@ class DetectYOLOV3 final : public IDetectMethod {
   void* device_data_ = nullptr;
 };
 
-class YOLOV3PipeLine : public IPipeLine {
- public:
-  YOLOV3PipeLine(int channel, int height, int width, int flag = 1,
-                 bool resize_with_ratio = false, bool transpose = false) {
-    channel_ = channel;
-    height_ = height;
-    width_ = width;
-    flag_ = flag;
-    resize_with_ratio_ = resize_with_ratio;
-    transpose_ = transpose;
-  }
-
-  std::string Name() const override { return "YOLOV3PipeLine"; };
-
-  int NumInput() const override { return 1; }
-  int NumOutput() const override { return 1; }
-
-  void Run(const std::vector<const void*>& inputs, std::vector<void*>& outputs,
-           std::shared_ptr<Profiler> profiler) override;
-
- private:
-  int channel_, height_, width_, flag_;
-  bool resize_with_ratio_, transpose_;
-};
-
 }  // namespace Algorithm
 
 #endif  // SRC_ALGORITHM_DETECT_YOLOV3_HPP_

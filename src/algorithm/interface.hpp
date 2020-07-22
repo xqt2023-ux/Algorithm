@@ -2,7 +2,7 @@
 #define SRC_ALGORITHM_INTERFACE_HPP_
 
 #include "algorithm.hpp"
-#include "pipeline.hpp"
+#include "worker.hpp"
 
 #include "common/allocator.hpp"
 #include "common/common.hpp"
@@ -41,11 +41,25 @@ class AutoProfiler {
 
 namespace Algorithm {
 
+std::shared_ptr<IPipeLine> CreatePipeLine(const std::string& pipeline_type,
+                                          const Argument& arguments = {});
+
+ALGORITHM_DECLARE_REGISTRY(PipeLineRegistry, IPipeLine, const Argument&);
+
+#define REGISTER_PIPELINE(name, ...) \
+  ALGORITHM_REGISTER_CLASS(PipeLineRegistry, name, __VA_ARGS__)
+
+}  // namespace Algorithm
+
+namespace Algorithm {
+
 class IMethod {
  public:
   explicit IMethod(const Shadow::ArgumentHelper& arguments) {
     max_batch_size_ =
         arguments.GetSingleArgument<int>("max_batch_size", max_batch_size_);
+    worker_ = std::make_shared<Worker>(
+        arguments.GetSingleArgument<int>("max_pipeline_thread", 1));
 #if defined(USE_CUDA)
     allocator_ = GetAllocator<DeviceType::kGPU>();
     allocator_->set_stream(cudaStreamPerThread);
@@ -68,12 +82,17 @@ class IMethod {
   virtual std::vector<VecInt> GetNetworkInputShapes() const = 0;
 
  protected:
+  static void RunConvert(const std::vector<const void*> inputs,
+                         std::vector<void*> outputs) {
+    static auto convert_ = CreatePipeLine("ConvertPipeLine");
+    convert_->Run(inputs, outputs);
+  }
+
   int max_batch_size_ = 8;
 
+  std::shared_ptr<Worker> worker_ = nullptr;
   std::shared_ptr<IPipeLine> pipeline_ = nullptr;
-
   std::shared_ptr<Profiler> profiler_ = nullptr;
-
   std::shared_ptr<Allocator> allocator_ = nullptr;
 
   DISABLE_COPY_AND_ASSIGN(IMethod);

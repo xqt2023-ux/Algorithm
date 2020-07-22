@@ -155,6 +155,19 @@ class Argument {
   std::map<std::string, tron::Argument> arguments_;
 };
 
+class IPipeLine {
+ public:
+  virtual ~IPipeLine() = default;
+
+  virtual std::string Name() const = 0;
+
+  virtual int NumInput() const = 0;
+  virtual int NumOutput() const = 0;
+
+  virtual void Run(const std::vector<const void*> inputs,
+                   std::vector<void*> outputs) = 0;
+};
+
 template <typename Impl>
 class ModuleHandle {
  public:

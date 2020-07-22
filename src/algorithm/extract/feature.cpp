@@ -32,11 +32,12 @@ ExtractFeature::ExtractFeature(const tron::MetaNetParam& meta_net_param,
   categories_ = arguments.GetRepeatedArgument<std::string>("categories");
   CHECK_EQ(out_str_.size(), categories_.size());
 
-  pipeline_ =
-      std::make_shared<CommonPipeLine>(in_c_, in_h_, in_w_, is_bgr_ ? 1 : 0);
-
-  pipeline_->CreateThreadPool(
-      arguments.GetSingleArgument<int>("max_pipeline_thread", 0));
+  if (!arguments.GetSingleArgument<bool>("use_external_pipeline", false)) {
+    Argument pipeline_arguments;
+    pipeline_arguments.AddRepeatedArgument<int>("in_shape", in_shape_);
+    pipeline_arguments.AddSingleArgument<bool>("is_bgr", is_bgr_);
+    SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_arguments));
+  }
 }
 
 void ExtractFeature::Predict(
@@ -44,27 +45,26 @@ void ExtractFeature::Predict(
     std::vector<std::map<std::string, VecFloat>>* Gvalues) {
   Gvalues->clear();
 
-  const auto& batch_sizes =
-      Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
+  in_data_.resize(im_mats.size() * in_num_);
+  for (int n = 0; n < im_mats.size(); ++n) {
+    worker_->enqueue(
+        [this](const cv::Mat& im_mat, void* data) {
+          cv::Mat im_dst;
+          pipeline_->Run({&im_mat}, {&im_dst});
+          RunConvert({&im_dst}, {data});
+        },
+        im_mats[n], in_data_.data() + n * in_num_);
+  }
 
   int count = 0;
-  for (auto batch : batch_sizes) {
-    in_data_.resize(batch * in_num_);
-    for (int b = 0; b < batch; ++b) {
-      std::vector<const void*> inputs = {&im_mats[count++]};
-      std::vector<void*> outputs = {in_data_.data() + b * in_num_};
-      if (pipeline_->CanRunAsync()) {
-        pipeline_->RunAsync(inputs, outputs);
-      } else {
-        pipeline_->Run(inputs, outputs, profiler_);
-      }
-    }
-    pipeline_->Sync();
-
-    in_shape_[0] = batch;
-
-    Process({{in_str_, in_data_.data()}}, {{in_str_, in_shape_}}, Gvalues);
+  while (count < im_mats.size()) {
+    in_shape_[0] = worker_->sync(max_batch_size_);
+    Process({{in_str_, in_data_.data() + count * in_num_}},
+            {{in_str_, in_shape_}}, Gvalues);
+    count += in_shape_[0];
   }
+
+  CHECK(worker_->empty());
 }
 
 void ExtractFeature::Process(
