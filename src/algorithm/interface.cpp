@@ -19,11 +19,11 @@ ALGORITHM_DEFINE_REGISTRY(PipeLineRegistry, IPipeLine, const Argument&);
 
 namespace Algorithm {
 
-std::shared_ptr<IMethod> CreateMethod(const std::string& method_module,
+std::shared_ptr<IMethod> CreateMethod(const std::string& module_name,
                                       const tron::MetaNetParam& meta_net_param,
                                       const Argument& arguments) {
   const auto& method_name = meta_net_param.model_info().method();
-  const auto& method_type = method_module + "(" + method_name + ")";
+  const auto& method_type = module_name + "(" + method_name + ")";
   auto method = std::shared_ptr<IMethod>(MethodRegistry()->Create(
       method_type, meta_net_param,
       Shadow::ArgumentHelper(arguments.GetArguments())));

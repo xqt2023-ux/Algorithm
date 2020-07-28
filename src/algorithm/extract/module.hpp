@@ -11,8 +11,6 @@ class IExtractMethod : public IMethod {
       : IMethod(arguments) {}
   ~IExtractMethod() override = default;
 
-  static std::string GetModuleName() { return "Extract"; }
-
   virtual void Predict(
       const std::vector<cv::Mat>& im_mats,
       std::vector<std::map<std::string, VecFloat>>* Gvalues) = 0;

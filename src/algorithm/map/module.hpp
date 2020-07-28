@@ -11,8 +11,6 @@ class IMapMethod : public IMethod {
       : IMethod(arguments) {}
   ~IMapMethod() override = default;
 
-  static std::string GetModuleName() { return "Map"; }
-
   virtual void Predict(const std::vector<cv::Mat>& im_mats,
                        std::vector<cv::Mat>* maps) = 0;
 

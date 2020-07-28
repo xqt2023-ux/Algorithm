@@ -69,7 +69,7 @@ class IMethod {
   }
   virtual ~IMethod() = default;
 
-  virtual bool SupportExternalPipeLine() const { return false; };
+  virtual bool SupportExternalPipeLine() const { return true; };
 
   void SetPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {
     pipeline_ = pipeline;
@@ -98,7 +98,7 @@ class IMethod {
   DISABLE_COPY_AND_ASSIGN(IMethod);
 };
 
-std::shared_ptr<IMethod> CreateMethod(const std::string& method_module,
+std::shared_ptr<IMethod> CreateMethod(const std::string& module_name,
                                       const tron::MetaNetParam& meta_net_param,
                                       const Argument& arguments);
 
@@ -165,8 +165,9 @@ class IModule {
   Type##Module(const tron::MetaNetParam& meta_net_param,                   \
                const Argument& arguments)                                  \
       : IModule(arguments) {                                               \
-    method_ = std::dynamic_pointer_cast<I##Type##Method>(CreateMethod(     \
-        I##Type##Method::GetModuleName(), meta_net_param, arguments));     \
+    method_ = std::dynamic_pointer_cast<I##Type##Method>(                  \
+        CreateMethod(#Type, meta_net_param, arguments));                   \
+    CHECK_NOTNULL(method_);                                                \
     method_->SetProfiler(GetProfiler());                                   \
   }                                                                        \
   void SetPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {           \

@@ -11,8 +11,6 @@ class ILandmarkMethod : public IMethod {
       : IMethod(arguments) {}
   ~ILandmarkMethod() override = default;
 
-  static std::string GetModuleName() { return "Landmark"; }
-
   virtual void Predict(const std::vector<cv::Mat>& im_mats,
                        std::vector<VecPolygonF>* Gpolygons) = 0;
 

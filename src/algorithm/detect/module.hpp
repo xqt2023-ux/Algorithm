@@ -11,8 +11,6 @@ class IDetectMethod : public IMethod {
       : IMethod(arguments) {}
   ~IDetectMethod() override = default;
 
-  static std::string GetModuleName() { return "Detect"; }
-
   virtual void Predict(const std::vector<cv::Mat>& im_mats,
                        std::vector<VecBoxF>* Gboxes) = 0;
 

@@ -16,8 +16,6 @@ class IOCRMethod : public IMethod {
       : IMethod(arguments) {}
   ~IOCRMethod() override = default;
 
-  static std::string GetModuleName() { return "OCR"; }
-
   virtual void Predict(const std::vector<cv::Mat>& im_mats,
                        std::vector<OCRObject>* objects) = 0;
 
