@@ -33,12 +33,10 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param,
 
   CHECK_EQ(out_str_.size(), biases_.size() / num_km_ / 2);
 
-  if (!arguments.GetSingleArgument<bool>("use_external_pipeline", false)) {
-    Argument pipeline_arguments;
-    pipeline_arguments.AddRepeatedArgument<int>("in_shape", in_shape_);
-    pipeline_arguments.AddSingleArgument<bool>("is_bgr", is_bgr_);
-    SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_arguments));
-  }
+  Argument pipeline_arguments;
+  pipeline_arguments.AddRepeatedArgument<int>("in_shape", in_shape_);
+  pipeline_arguments.AddSingleArgument<bool>("is_bgr", is_bgr_);
+  SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_arguments));
 
   if (arguments.GetSingleArgument<bool>("device_input", false)) {
     device_data_ =

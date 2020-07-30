@@ -27,11 +27,9 @@ OCRCRNN::OCRCRNN(const tron::MetaNetParam& meta_net_param,
 
   keys_ = net_.get_repeated_argument<std::string>("keys");
 
-  if (!arguments.GetSingleArgument<bool>("use_external_pipeline", false)) {
-    Argument pipeline_arguments;
-    pipeline_arguments.AddRepeatedArgument<int>("in_shape", in_shape_);
-    SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_arguments));
-  }
+  Argument pipeline_arguments;
+  pipeline_arguments.AddRepeatedArgument<int>("in_shape", in_shape_);
+  SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_arguments));
 }
 
 void OCRCRNN::Predict(const std::vector<cv::Mat>& im_mats,

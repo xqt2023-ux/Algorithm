@@ -38,13 +38,11 @@ DetectYOLOPelee::DetectYOLOPelee(const tron::MetaNetParam& meta_net_param,
 
   CHECK_EQ(out_str_.size(), masks_.size());
 
-  if (!arguments.GetSingleArgument<bool>("use_external_pipeline", false)) {
-    Argument pipeline_arguments;
-    pipeline_arguments.AddRepeatedArgument<int>("in_shape", in_shape_);
-    pipeline_arguments.AddSingleArgument<bool>("is_bgr", is_bgr_);
-    pipeline_arguments.AddSingleArgument<bool>("keep_ratio", true);
-    SetPipeLine(CreatePipeLine("YOLOV3PipeLine", pipeline_arguments));
-  }
+  Argument pipeline_arguments;
+  pipeline_arguments.AddRepeatedArgument<int>("in_shape", in_shape_);
+  pipeline_arguments.AddSingleArgument<bool>("is_bgr", is_bgr_);
+  pipeline_arguments.AddSingleArgument<bool>("keep_ratio", true);
+  SetPipeLine(CreatePipeLine("YOLOV3PipeLine", pipeline_arguments));
 
   if (arguments.GetSingleArgument<bool>("device_input", false)) {
     device_data_ =

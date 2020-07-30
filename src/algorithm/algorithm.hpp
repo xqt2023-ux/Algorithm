@@ -166,6 +166,8 @@ class IPipeLine {
 
   virtual void Run(const std::vector<const void*> inputs,
                    std::vector<void*> outputs) = 0;
+
+  virtual bool CanRunAsync() const { return true; }
 };
 
 template <typename Impl>

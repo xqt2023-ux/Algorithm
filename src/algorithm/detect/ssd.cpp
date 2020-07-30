@@ -34,12 +34,10 @@ DetectSSD::DetectSSD(const tron::MetaNetParam& meta_net_param,
   output_max_score_ = net_.get_single_argument<bool>("output_max_score", true);
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", true);
 
-  if (!arguments.GetSingleArgument<bool>("use_external_pipeline", false)) {
-    Argument pipeline_arguments;
-    pipeline_arguments.AddRepeatedArgument<int>("in_shape", in_shape_);
-    pipeline_arguments.AddSingleArgument<bool>("is_bgr", is_bgr_);
-    SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_arguments));
-  }
+  Argument pipeline_arguments;
+  pipeline_arguments.AddRepeatedArgument<int>("in_shape", in_shape_);
+  pipeline_arguments.AddSingleArgument<bool>("is_bgr", is_bgr_);
+  SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_arguments));
 
   if (arguments.GetSingleArgument<bool>("device_input", false)) {
     device_data_ =

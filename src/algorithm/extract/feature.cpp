@@ -32,12 +32,10 @@ ExtractFeature::ExtractFeature(const tron::MetaNetParam& meta_net_param,
   categories_ = arguments.GetRepeatedArgument<std::string>("categories");
   CHECK_EQ(out_str_.size(), categories_.size());
 
-  if (!arguments.GetSingleArgument<bool>("use_external_pipeline", false)) {
-    Argument pipeline_arguments;
-    pipeline_arguments.AddRepeatedArgument<int>("in_shape", in_shape_);
-    pipeline_arguments.AddSingleArgument<bool>("is_bgr", is_bgr_);
-    SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_arguments));
-  }
+  Argument pipeline_arguments;
+  pipeline_arguments.AddRepeatedArgument<int>("in_shape", in_shape_);
+  pipeline_arguments.AddSingleArgument<bool>("is_bgr", is_bgr_);
+  SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_arguments));
 }
 
 void ExtractFeature::Predict(

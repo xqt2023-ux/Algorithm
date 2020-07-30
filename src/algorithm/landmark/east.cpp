@@ -156,13 +156,11 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param,
 
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
 
-  if (!arguments.GetSingleArgument<bool>("use_external_pipeline", false)) {
-    Argument pipeline_arguments;
-    pipeline_arguments.AddRepeatedArgument<int>("in_shape", in_shape_);
-    pipeline_arguments.AddSingleArgument<bool>("is_bgr", is_bgr_);
-    pipeline_arguments.AddSingleArgument<bool>("keep_ratio", true);
-    SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_arguments));
-  }
+  Argument pipeline_arguments;
+  pipeline_arguments.AddRepeatedArgument<int>("in_shape", in_shape_);
+  pipeline_arguments.AddSingleArgument<bool>("is_bgr", is_bgr_);
+  pipeline_arguments.AddSingleArgument<bool>("keep_ratio", true);
+  SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_arguments));
 }
 
 void LandmarkEAST::Predict(const std::vector<cv::Mat>& im_mats,

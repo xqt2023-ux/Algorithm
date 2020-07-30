@@ -72,6 +72,9 @@ class IMethod {
   virtual bool SupportExternalPipeLine() const { return true; };
 
   void SetPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {
+    if (!pipeline->CanRunAsync()) {
+      worker_ = std::make_shared<Worker>(0);
+    }
     pipeline_ = pipeline;
   }
 
@@ -161,23 +164,22 @@ class IModule {
     stats = impl_->GetProfiler()->get_stats_str();                         \
   }
 
-#define DEFINE_MODULE_COMMON_FIELD(Type)                                   \
-  Type##Module(const tron::MetaNetParam& meta_net_param,                   \
-               const Argument& arguments)                                  \
-      : IModule(arguments) {                                               \
-    method_ = std::dynamic_pointer_cast<I##Type##Method>(                  \
-        CreateMethod(#Type, meta_net_param, arguments));                   \
-    CHECK_NOTNULL(method_);                                                \
-    method_->SetProfiler(GetProfiler());                                   \
-  }                                                                        \
-  void SetPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {           \
-    CHECK(method_->SupportExternalPipeLine())                              \
-        << "External pipeline is not supported";                           \
-    method_->SetPipeLine(pipeline);                                        \
-    LOG(INFO) << "Finished setup external pipeline: " << pipeline->Name(); \
-  }                                                                        \
-  std::vector<VecInt> GetNetworkInputShapes() const {                      \
-    return method_->GetNetworkInputShapes();                               \
+#define DEFINE_MODULE_COMMON_FIELD(Type)                         \
+  Type##Module(const tron::MetaNetParam& meta_net_param,         \
+               const Argument& arguments)                        \
+      : IModule(arguments) {                                     \
+    method_ = std::dynamic_pointer_cast<I##Type##Method>(        \
+        CreateMethod(#Type, meta_net_param, arguments));         \
+    CHECK_NOTNULL(method_);                                      \
+    method_->SetProfiler(GetProfiler());                         \
+  }                                                              \
+  void SetPipeLine(const std::shared_ptr<IPipeLine>& pipeline) { \
+    CHECK(method_->SupportExternalPipeLine())                    \
+        << "External pipeline is not supported";                 \
+    method_->SetPipeLine(pipeline);                              \
+  }                                                              \
+  std::vector<VecInt> GetNetworkInputShapes() const {            \
+    return method_->GetNetworkInputShapes();                     \
   }
 
 #define DECLARE_MODULE_RUN_FUNCTION(...) void Run(__VA_ARGS__)
