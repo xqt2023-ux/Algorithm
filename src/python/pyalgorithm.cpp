@@ -61,42 +61,98 @@ inline Argument parse_params(const py::kwargs& params,
                  << val.get_type();
     }
   }
-  return std::move(arguments);
+  return arguments;
 }
 
+template <typename T>
+inline cv::Mat convert_array_to_mat(const py::array_t<T>& im_array) {
+  CHECK_EQ(im_array.ndim(), 3);
+  auto height = im_array.shape(0), width = im_array.shape(1),
+       channel = im_array.shape(2);
+  auto* im_data = const_cast<T*>(im_array.data());
+  if (im_array.dtype().is(py::dtype::of<std::int8_t>())) {
+    return cv::Mat(height, width, CV_8SC(channel), im_data).clone();
+  } else if (im_array.dtype().is(py::dtype::of<std::uint8_t>())) {
+    return cv::Mat(height, width, CV_8UC(channel), im_data).clone();
+  } else if (im_array.dtype().is(py::dtype::of<float>())) {
+    return cv::Mat(height, width, CV_32FC(channel), im_data).clone();
+  } else {
+    LOG(FATAL) << "Invalid template typename " << typeid(T).name();
+  }
+  return cv::Mat();
+}
+
+template <typename T>
 inline std::vector<cv::Mat> convert_array_to_mat(
-    const std::vector<py::array_t<unsigned char>>& im_arrays) {
+    const std::vector<py::array_t<T>>& im_arrays) {
   std::vector<cv::Mat> im_mats;
   for (const auto& im_array : im_arrays) {
-    VecInt im_shape;
-    for (int d = 0; d < im_array.ndim(); ++d) {
-      im_shape.push_back(static_cast<int>(im_array.shape(d)));
-    }
-    CHECK_EQ(im_shape.size(), 3);
-    int height = im_shape[0], width = im_shape[1], channel = im_shape[2];
-    auto* im_data = const_cast<unsigned char*>(im_array.data());
-    if (channel == 1) {
-      im_mats.emplace_back(height, width, CV_8UC1, im_data);
-    } else if (channel == 3) {
-      im_mats.emplace_back(height, width, CV_8UC3, im_data);
-    } else {
-      LOG(FATAL) << "Unsupported number of channels: " << channel;
-    }
+    im_mats.push_back(std::move(convert_array_to_mat<T>(im_array)));
   }
-  return std::move(im_mats);
+  return im_mats;
 }
 
-inline std::vector<py::array_t<float>> convert_mat_to_array(
-    const std::vector<cv::Mat>& im_mats) {
-  std::vector<py::array_t<float>> im_arrays;
-  for (const auto& im_mat : im_mats) {
-    auto im_h = im_mat.rows, im_w = im_mat.cols, im_c = im_mat.channels();
-    CHECK_EQ(im_mat.type(), CV_32FC1);
-    im_arrays.emplace_back(VecInt{im_h, im_w, im_c},
-                           reinterpret_cast<float*>(im_mat.data));
+template <typename T>
+inline py::array_t<T> convert_mat_to_array(const cv::Mat& im_mat) {
+  CHECK(im_mat.isContinuous());
+  if (std::is_same<T, std::int8_t>::value) {
+    CHECK_EQ(im_mat.type(), CV_8SC(im_mat.channels()));
+  } else if (std::is_same<T, std::uint8_t>::value) {
+    CHECK_EQ(im_mat.type(), CV_8UC(im_mat.channels()));
+  } else if (std::is_same<T, float>::value) {
+    CHECK_EQ(im_mat.type(), CV_32FC(im_mat.channels()));
+  } else {
+    LOG(FATAL) << "Invalid template typename " << typeid(T).name();
   }
-  return std::move(im_arrays);
+  return py::array_t<T, py::array::c_style>(
+      {im_mat.rows, im_mat.cols, im_mat.channels()},
+      reinterpret_cast<T*>(im_mat.data));
 }
+
+template <typename T>
+inline std::vector<py::array_t<T>> convert_mat_to_array(
+    const std::vector<cv::Mat>& im_mats) {
+  std::vector<py::array_t<T>> im_arrays;
+  for (const auto& im_mat : im_mats) {
+    im_arrays.push_back(std::move(convert_mat_to_array<T>(im_mat)));
+  }
+  return im_arrays;
+}
+
+class PyPipeLine : public IPipeLine {
+ public:
+  explicit PyPipeLine(py::object py_pipeline)
+      : py_pipeline_(std::move(py_pipeline)) {
+    CHECK(!py_pipeline_.is_none());
+    CHECK(py::hasattr(py_pipeline_, "__call__"));
+  }
+
+  std::string Name() const override { return "PyPipeLine"; }
+
+  int NumInput() const override { return 1; }
+  int NumOutput() const override { return 1; }
+
+  void Run(const std::vector<const void*> inputs,
+           std::vector<void*> outputs) override {
+    CHECK_EQ(inputs.size(), NumInput());
+    CHECK_EQ(outputs.size(), NumOutput());
+
+    const auto& im_src = *static_cast<const cv::Mat*>(inputs[0]);
+    auto& im_dst = *static_cast<cv::Mat*>(outputs[0]);
+
+    CHECK(!im_src.empty());
+    CHECK(im_src.type() == CV_8UC1 || im_src.type() == CV_8UC3);
+
+    im_dst = convert_array_to_mat(
+        py_pipeline_(convert_mat_to_array<std::uint8_t>(im_src))
+            .cast<py::array_t<std::uint8_t>>());
+  }
+
+  bool CanRunAsync() const override { return false; }
+
+ private:
+  py::object py_pipeline_;
+};
 
 class PyModuleHandle {
  public:
@@ -131,42 +187,53 @@ class PyModuleHandle {
   tron::MetaNetParam meta_net_param_;
 };
 
-#define DEFINE_PY_MODULE_COMMON_FIELD(Type)                                \
-  Py##Type##Module(const tron::MetaNetParam& meta_net_param,               \
-                   const Argument& arguments) {                            \
-    module_ = std::make_shared<Type>(meta_net_param, arguments);           \
-  }                                                                        \
-  std::string stats() const {                                              \
-    std::string stats_str;                                                 \
-    module_->Run<const std::string&, std::string&>("GetStats", stats_str); \
-    return std::move(stats_str);                                           \
+template <typename M>
+class PyBaseModule {
+ public:
+  PyBaseModule(const tron::MetaNetParam& meta_net_param,
+               const Argument& arguments) {
+    module_ = std::make_shared<M>(meta_net_param, arguments);
   }
 
-class PyDetectModule {
+  void set_pipeline(const py::object& py_pipeline) {
+    module_
+        ->template Run<const std::string&, const std::shared_ptr<IPipeLine>&>(
+            "SetPipeLine", std::make_shared<PyPipeLine>(py_pipeline));
+  }
+
+  std::string get_stats() const {
+    std::string stats_str;
+    module_->template Run<const std::string&, std::string&>("GetStats",
+                                                            stats_str);
+    return stats_str;
+  }
+
+ protected:
+  std::shared_ptr<M> module_ = nullptr;
+};
+
+class PyDetectModule : public PyBaseModule<Detect> {
  public:
-  DEFINE_PY_MODULE_COMMON_FIELD(Detect);
+  using PyBaseModule<Detect>::PyBaseModule;
 
   std::vector<VecBoxF> run(
-      const std::vector<py::array_t<unsigned char>>& im_arrays) {
+      const std::vector<py::array_t<std::uint8_t>>& im_arrays) {
     const auto& im_mats = convert_array_to_mat(im_arrays);
 
     std::vector<VecBoxF> Gboxes;
     module_->Run<const std::vector<cv::Mat>&, std::vector<VecBoxF>&>(im_mats,
                                                                      Gboxes);
 
-    return std::move(Gboxes);
+    return Gboxes;
   }
-
- private:
-  std::shared_ptr<Detect> module_ = nullptr;
 };
 
-class PyExtractModule {
+class PyExtractModule : public PyBaseModule<Extract> {
  public:
-  DEFINE_PY_MODULE_COMMON_FIELD(Extract);
+  using PyBaseModule<Extract>::PyBaseModule;
 
   std::vector<std::map<std::string, py::array_t<float>>> run(
-      const std::vector<py::array_t<unsigned char>>& im_arrays) {
+      const std::vector<py::array_t<std::uint8_t>>& im_arrays) {
     const auto& im_mats = convert_array_to_mat(im_arrays);
 
     std::vector<std::map<std::string, VecFloat>> Gvalues;
@@ -184,57 +251,48 @@ class PyExtractModule {
       Gresults.push_back(std::move(results));
     }
 
-    return std::move(Gresults);
+    return Gresults;
   }
-
- private:
-  std::shared_ptr<Extract> module_ = nullptr;
 };
 
-class PyLandmarkModule {
+class PyLandmarkModule : public PyBaseModule<Landmark> {
  public:
-  DEFINE_PY_MODULE_COMMON_FIELD(Landmark);
+  using PyBaseModule<Landmark>::PyBaseModule;
 
   std::vector<VecPolygonF> run(
-      const std::vector<py::array_t<unsigned char>>& im_arrays) {
+      const std::vector<py::array_t<std::uint8_t>>& im_arrays) {
     const auto& im_mats = convert_array_to_mat(im_arrays);
 
     std::vector<VecPolygonF> Gpolygons;
     module_->Run<const std::vector<cv::Mat>&, std::vector<VecPolygonF>&>(
         im_mats, Gpolygons);
 
-    return std::move(Gpolygons);
+    return Gpolygons;
   }
-
- private:
-  std::shared_ptr<Landmark> module_ = nullptr;
 };
 
-class PyMapModule {
+class PyMapModule : public PyBaseModule<Map> {
  public:
-  DEFINE_PY_MODULE_COMMON_FIELD(Map);
+  using PyBaseModule<Map>::PyBaseModule;
 
   std::vector<py::array_t<float>> run(
-      const std::vector<py::array_t<unsigned char>>& im_arrays) {
+      const std::vector<py::array_t<std::uint8_t>>& im_arrays) {
     const auto& im_mats = convert_array_to_mat(im_arrays);
 
     std::vector<cv::Mat> maps;
     module_->Run<const std::vector<cv::Mat>&, std::vector<cv::Mat>&>(im_mats,
                                                                      maps);
 
-    return std::move(convert_mat_to_array(maps));
+    return convert_mat_to_array<float>(maps);
   }
-
- private:
-  std::shared_ptr<Map> module_ = nullptr;
 };
 
-class PyOCRModule {
+class PyOCRModule : public PyBaseModule<OCR> {
  public:
-  DEFINE_PY_MODULE_COMMON_FIELD(OCR);
+  using PyBaseModule<OCR>::PyBaseModule;
 
   std::vector<py::tuple> run(
-      const std::vector<py::array_t<unsigned char>>& im_arrays) {
+      const std::vector<py::array_t<std::uint8_t>>& im_arrays) {
     const auto& im_mats = convert_array_to_mat(im_arrays);
 
     VecString Gcontents;
@@ -251,11 +309,8 @@ class PyOCRModule {
           contents, py::array_t<float>(scores.size(), scores.data()))));
     }
 
-    return std::move(Gresults);
+    return Gresults;
   }
-
- private:
-  std::shared_ptr<OCR> module_ = nullptr;
 };
 
 using namespace pybind11::literals;
@@ -304,7 +359,8 @@ PYBIND11_MODULE(pyalgorithm, pyalgorithm) {
 
 #define DEFINE_PY_MODULE(Module)                                            \
   py::class_<Py##Module, std::shared_ptr<Py##Module>>(pyalgorithm, #Module) \
-      .def("stats", &Py##Module::stats)                                     \
+      .def("set_pipeline", &Py##Module::set_pipeline, "pipeline"_a)         \
+      .def("get_stats", &Py##Module::get_stats)                             \
       .def("run", &Py##Module::run, "data"_a);
 
   DEFINE_PY_MODULE(DetectModule);
