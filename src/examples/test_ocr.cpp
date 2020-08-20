@@ -5,8 +5,8 @@
 using namespace Algorithm;
 
 int main(int argc, char const* argv[]) {
-  std::string model_file("models/ssd/vehicle_plate_v10_merged.tronmodel");
-  std::string im_file("data/static/single.png");
+  std::string model_file("models/ssd/vehicle_plate_v11_merged.tronmodel");
+  std::string im_file("data/static/s_green.png");
 
   int loop_count = 1, batch_size = 1;
 

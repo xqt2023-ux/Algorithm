@@ -44,7 +44,14 @@ int main(int argc, char const* argv[]) {
   cv::normalize(density, density, max_val, min_val, cv::NORM_MINMAX);
   density.convertTo(density, CV_8UC1, 255);
 
-  cv::imshow("image", density);
+  cv::Mat im_mat_show;
+  cv::resize(im_mat, im_mat_show, cv::Size(density.cols, density.rows));
+  std::vector<cv::Mat> im_splits;
+  cv::split(im_mat_show, im_splits);
+  im_splits[0] += density;
+  cv::merge(im_splits, im_mat_show);
+
+  cv::imshow("image", im_mat_show);
   cv::waitKey(0);
 
   return 0;
