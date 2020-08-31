@@ -11,7 +11,6 @@ option(USE_OpenCV "Use OpenCV to read, write and show image" ON)
 
 option(BUILD_EXAMPLES "Build examples" ON)
 option(BUILD_PYTHON "Build python wrapper" OFF)
-option(BUILD_LINT "Build clang-format lint" OFF)
 
 option(BUILD_SHARED_LIBS "Build shared library" ON)
 
