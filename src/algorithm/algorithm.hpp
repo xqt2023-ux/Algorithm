@@ -126,7 +126,7 @@ namespace Algorithm {
 
 class Argument {
  public:
-  Argument() = default;
+  Argument();
 
   template <typename T>
   explicit Argument(const T& def);
@@ -146,10 +146,8 @@ class Argument {
   void AddRepeatedArgument(const std::string& name,
                            const std::vector<T>& value);
 
-  const std::map<std::string, tron::Argument>& GetArguments() const;
-
- private:
-  std::map<std::string, tron::Argument> arguments_;
+  struct Impl;
+  std::shared_ptr<Impl> impl_ = nullptr;
 };
 
 class IPipeLine {

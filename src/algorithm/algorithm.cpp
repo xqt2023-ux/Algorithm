@@ -2,6 +2,8 @@
 
 #include "common/log.hpp"
 
+#include "core/helper.hpp"
+
 #include <fstream>
 
 namespace Algorithm {
@@ -55,40 +57,36 @@ template cv::Mat PerspectiveAlignment(const cv::Mat&, const VecPointI&, int,
 
 namespace Algorithm {
 
+struct Argument::Impl {
+  std::shared_ptr<Shadow::ArgumentHelper> arg_helper_ = nullptr;
+};
+
+Argument::Argument() : impl_(std::make_shared<Impl>()) {
+  impl_->arg_helper_ = std::make_shared<Shadow::ArgumentHelper>();
+}
+
 template <typename T>
-Argument::Argument(const T& def) {
-  for (const auto& arg : def.arg()) {
-    CHECK(!HasArgument(arg.name()))
-        << "Duplicated argument name: " << arg.name()
-        << " found in def: " << def.name();
-    arguments_[arg.name()] = arg;
-  }
+Argument::Argument(const T& def) : impl_(std::make_shared<Impl>()) {
+  impl_->arg_helper_ = std::make_shared<Shadow::ArgumentHelper>(def);
 }
 
 template Argument::Argument(const tron::NetParam&);
 template Argument::Argument(const tron::OpParam&);
 
 bool Argument::HasArgument(const std::string& name) const {
-  return arguments_.count(name) > 0;
+  return impl_->arg_helper_->HasArgument(name);
 }
 
-#define INSTANTIATE_SINGLE_ARGUMENT(fieldname, T)                      \
-  template <>                                                          \
-  T Argument::GetSingleArgument<T>(const std::string& name,            \
-                                   const T& default_value) const {     \
-    if (!HasArgument(name)) {                                          \
-      return default_value;                                            \
-    }                                                                  \
-    CHECK(arguments_.at(name).has_##fieldname());                      \
-    return arguments_.at(name).fieldname();                            \
-  }                                                                    \
-  template <>                                                          \
-  void Argument::AddSingleArgument<T>(const std::string& name,         \
-                                      const T& value) {                \
-    CHECK(!HasArgument(name)) << "Duplicated argument name: " << name; \
-    arguments_[name] = {};                                             \
-    arguments_[name].set_name(name);                                   \
-    arguments_[name].set_##fieldname(value);                           \
+#define INSTANTIATE_SINGLE_ARGUMENT(fieldname, T)                         \
+  template <>                                                             \
+  T Argument::GetSingleArgument<T>(const std::string& name,               \
+                                   const T& default_value) const {        \
+    return impl_->arg_helper_->GetSingleArgument<T>(name, default_value); \
+  }                                                                       \
+  template <>                                                             \
+  void Argument::AddSingleArgument<T>(const std::string& name,            \
+                                      const T& value) {                   \
+    return impl_->arg_helper_->AddSingleArgument<T>(name, value);         \
   }
 
 INSTANTIATE_SINGLE_ARGUMENT(s_f, float);
@@ -101,24 +99,12 @@ INSTANTIATE_SINGLE_ARGUMENT(s_s, std::string);
   template <>                                                               \
   std::vector<T> Argument::GetRepeatedArgument<T>(                          \
       const std::string& name, const std::vector<T>& default_value) const { \
-    if (!HasArgument(name)) {                                               \
-      return default_value;                                                 \
-    }                                                                       \
-    std::vector<T> values;                                                  \
-    for (auto v : arguments_.at(name).fieldname()) {                        \
-      values.push_back(v);                                                  \
-    }                                                                       \
-    return values;                                                          \
+    return impl_->arg_helper_->GetRepeatedArgument<T>(name, default_value); \
   }                                                                         \
   template <>                                                               \
   void Argument::AddRepeatedArgument<T>(const std::string& name,            \
                                         const std::vector<T>& value) {      \
-    CHECK(!HasArgument(name)) << "Duplicated argument name: " << name;      \
-    arguments_[name] = {};                                                  \
-    arguments_[name].set_name(name);                                        \
-    for (auto v : value) {                                                  \
-      arguments_[name].add_##fieldname(v);                                  \
-    }                                                                       \
+    return impl_->arg_helper_->AddRepeatedArgument<T>(name, value);         \
   }
 
 INSTANTIATE_REPEATED_ARGUMENT(v_f, float);
@@ -127,8 +113,9 @@ INSTANTIATE_REPEATED_ARGUMENT(v_i, bool);
 INSTANTIATE_REPEATED_ARGUMENT(v_s, std::string);
 #undef INSTANTIATE_REPEATED_ARGUMENT
 
-const std::map<std::string, tron::Argument>& Argument::GetArguments() const {
-  return arguments_;
+const Shadow::ArgumentHelper& GetArgumentHelper(
+    const std::shared_ptr<Argument::Impl>& impl) {
+  return *impl->arg_helper_;
 }
 
 }  // namespace Algorithm

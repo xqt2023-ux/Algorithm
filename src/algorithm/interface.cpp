@@ -19,6 +19,9 @@ ALGORITHM_DEFINE_REGISTRY(PipeLineRegistry, IPipeLine, const Argument&);
 
 namespace Algorithm {
 
+extern const Shadow::ArgumentHelper& GetArgumentHelper(
+    const std::shared_ptr<Argument::Impl>& impl);
+
 std::shared_ptr<IMethod> CreateMethod(const std::string& module_name,
                                       const tron::MetaNetParam& meta_net_param,
                                       const Argument& arguments) {
@@ -37,8 +40,7 @@ std::shared_ptr<IMethod> CreateMethod(const std::string& module_name,
   const auto& method_name = _meta_net_param.model_info().method();
   const auto& method_type = module_name + "(" + method_name + ")";
   auto method = std::shared_ptr<IMethod>(MethodRegistry()->Create(
-      method_type, _meta_net_param,
-      Shadow::ArgumentHelper(arguments.GetArguments())));
+      method_type, _meta_net_param, GetArgumentHelper(arguments.impl_)));
   CHECK_NOTNULL(method) << "Method: " << method_type
                         << " is not registered, currently registered methods: "
                         << Util::format_vector(MethodRegistry()->Keys(), ", ",
