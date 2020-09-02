@@ -157,42 +157,26 @@ class PyPipeLine : public IPipeLine {
 class PyModuleHandle {
  public:
   explicit PyModuleHandle(const std::string& model_path) {
-    CHECK(ReadProtoFromBinaryFile(model_path, &meta_net_param_))
+    CHECK(ReadBinaryFile(model_path, &meta_net_data_))
         << "Error when loading proto binary file: " << model_path;
   }
 
   template <typename T>
   std::shared_ptr<T> load(const py::kwargs& params) {
-    const auto& arguments = parse_params(params);
-    return std::make_shared<T>(get_meta_net_param(arguments), arguments);
+    return std::make_shared<T>(meta_net_data_.data(), meta_net_data_.size(),
+                               parse_params(params));
   }
 
  private:
-  tron::MetaNetParam get_meta_net_param(const Argument& arguments) {
-    if (arguments.HasArgument("net_id")) {
-      int net_id = arguments.GetSingleArgument<int>("net_id", 0);
-      CHECK_GE(net_id, 0);
-      CHECK_LT(net_id, meta_net_param_.network_size());
-      const auto& method =
-          arguments.GetSingleArgument<std::string>("method", "");
-      CHECK(!method.empty());
-      tron::MetaNetParam meta_net_param;
-      meta_net_param.add_network()->CopyFrom(meta_net_param_.network(net_id));
-      meta_net_param.mutable_model_info()->set_method(method);
-      return meta_net_param;
-    }
-    return meta_net_param_;
-  }
-
-  tron::MetaNetParam meta_net_param_;
+  std::vector<char> meta_net_data_;
 };
 
 template <typename M>
 class PyBaseModule {
  public:
-  PyBaseModule(const tron::MetaNetParam& meta_net_param,
+  PyBaseModule(const void* meta_net_data, int meta_net_data_size,
                const Argument& arguments) {
-    module_ = std::make_shared<M>(meta_net_param, arguments);
+    module_ = std::make_shared<M>(meta_net_data, meta_net_data_size, arguments);
   }
 
   void set_pipeline(const py::object& py_pipeline) {

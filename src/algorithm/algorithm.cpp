@@ -1,18 +1,24 @@
 #include "algorithm.hpp"
 
-#include "common/io.hpp"
 #include "common/log.hpp"
+
+#include <fstream>
 
 namespace Algorithm {
 
-bool ReadProtoFromBinaryFile(const std::string& proto_file,
-                             google::protobuf::Message* proto) {
-  return IO::ReadProtoFromBinaryFile(proto_file, proto);
-}
-
-bool ReadProtoFromArray(const void* proto_data, int proto_size,
-                        google::protobuf::Message* proto) {
-  return IO::ReadProtoFromArray(proto_data, proto_size, proto);
+bool ReadBinaryFile(const std::string& binary_file,
+                    std::vector<char>* binary_data) {
+  std::ifstream ifs(binary_file, std::ios::binary);
+  if (ifs.is_open()) {
+    ifs.seekg(0, std::ios::end);
+    auto binary_size = ifs.tellg();
+    ifs.seekg(0, std::ios::beg);
+    binary_data->resize(binary_size, 0);
+    ifs.read(binary_data->data(), binary_size);
+    return true;
+  } else {
+    return false;
+  }
 }
 
 template <typename T>
@@ -26,17 +32,18 @@ cv::Mat PerspectiveAlignment(const cv::Mat& im_mat,
     cv_points.emplace_back(point.x, point.y);
   }
 
-  std::vector<cv::Point2f> dst_points{{0.f, 0.f},
-                                      {float(dst_w), 0.f},
-                                      {float(dst_w), float(dst_h)},
-                                      {0.f, float(dst_h)}};
+  std::vector<cv::Point2f> dst_points{
+      {0.f, 0.f},
+      {static_cast<float>(dst_w), 0.f},
+      {static_cast<float>(dst_w), static_cast<float>(dst_h)},
+      {0.f, static_cast<float>(dst_h)}};
 
   const auto& transform = cv::getPerspectiveTransform(cv_points, dst_points);
 
   cv::Mat aligned_mat;
   cv::warpPerspective(im_mat, aligned_mat, transform, cv::Size(dst_w, dst_h));
 
-  return std::move(aligned_mat);
+  return aligned_mat;
 }
 
 template cv::Mat PerspectiveAlignment(const cv::Mat&, const VecPointF&, int,

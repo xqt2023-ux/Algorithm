@@ -11,8 +11,8 @@ int main(int argc, char const* argv[]) {
 
   int loop_count = 1;
 
-  tron::MetaNetParam meta_net_param;
-  if (!ReadProtoFromBinaryFile(model_file, &meta_net_param)) {
+  std::vector<char> meta_net_data;
+  if (!ReadBinaryFile(model_file, &meta_net_data)) {
     LOG(FATAL) << "Load model " << model_file << " error";
   }
 
@@ -22,7 +22,7 @@ int main(int argc, char const* argv[]) {
   arguments.AddSingleArgument<int>("device_id", 0);
   arguments.AddSingleArgument<int>("max_batch_size", 8);
 
-  Detect detect(meta_net_param, arguments);
+  Detect detect(meta_net_data.data(), meta_net_data.size(), arguments);
 
   const auto& im_mat = cv::imread(im_file);
 

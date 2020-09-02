@@ -22,10 +22,22 @@ namespace Algorithm {
 std::shared_ptr<IMethod> CreateMethod(const std::string& module_name,
                                       const tron::MetaNetParam& meta_net_param,
                                       const Argument& arguments) {
-  const auto& method_name = meta_net_param.model_info().method();
+  tron::MetaNetParam _meta_net_param;
+  if (arguments.HasArgument("net_id")) {
+    int net_id = arguments.GetSingleArgument<int>("net_id", 0);
+    CHECK_GE(net_id, 0);
+    CHECK_LT(net_id, meta_net_param.network_size());
+    const auto& method = arguments.GetSingleArgument<std::string>("method", "");
+    CHECK(!method.empty());
+    _meta_net_param.add_network()->CopyFrom(meta_net_param.network(net_id));
+    _meta_net_param.mutable_model_info()->set_method(method);
+  } else {
+    _meta_net_param = meta_net_param;
+  }
+  const auto& method_name = _meta_net_param.model_info().method();
   const auto& method_type = module_name + "(" + method_name + ")";
   auto method = std::shared_ptr<IMethod>(MethodRegistry()->Create(
-      method_type, meta_net_param,
+      method_type, _meta_net_param,
       Shadow::ArgumentHelper(arguments.GetArguments())));
   CHECK_NOTNULL(method) << "Method: " << method_type
                         << " is not registered, currently registered methods: "

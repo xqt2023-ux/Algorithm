@@ -7,6 +7,7 @@
 #include "common/allocator.hpp"
 #include "common/common.hpp"
 #include "common/helper.hpp"
+#include "common/io.hpp"
 #include "common/log.hpp"
 #include "common/registry.hpp"
 #include "common/util.hpp"
@@ -135,6 +136,15 @@ class IModule {
   template <>                                                              \
   ModuleHandle<M>::ModuleHandle(const tron::MetaNetParam& meta_net_param,  \
                                 const Argument& arguments) {               \
+    impl_ = std::make_shared<M>(meta_net_param, arguments);                \
+  }                                                                        \
+  template <>                                                              \
+  ModuleHandle<M>::ModuleHandle(const void* meta_net_data,                 \
+                                int meta_net_data_size,                    \
+                                const Argument& arguments) {               \
+    tron::MetaNetParam meta_net_param;                                     \
+    CHECK(IO::ReadProtoFromArray(meta_net_data, meta_net_data_size,        \
+                                 &meta_net_param));                        \
     impl_ = std::make_shared<M>(meta_net_param, arguments);                \
   }                                                                        \
   template <>                                                              \

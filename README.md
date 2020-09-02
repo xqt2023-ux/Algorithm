@@ -13,9 +13,9 @@
 ## 代码结构
 
  - 对外头文件为 `src/algorithm/algorithm.hpp`
- - 公共组件位于 `src/common` 目录下，实现了 `allocator`, `helper`, `io`, `registry` 等组件
+ - 公共组件位于 `src/common` 目录下，实现了 `allocator`, `helper`, `io`, `registry`, `thread_pool` 等组件
  - python模块位于 `src/python` 目录下，实现了 `pyalgorithm` 绑定
- - 检测模块位于 `src/algorithm/detect` 目录下，实现了 `ssd`, `yolo` 等算法
+ - 检测模块位于 `src/algorithm/detect` 目录下，实现了 `ssd`, `yolo`, `fcos` 等算法
  - 提取模块位于 `src/algorithm/extract` 目录下，实现了 `feature` 等算法
  - 关键点模块位于 `src/algorithm/landmark` 目录下，实现了 `east` 等算法
  - 特征图模块位于 `src/algorithm/map` 目录下，实现了 `density` 等算法
@@ -160,14 +160,11 @@ class IPipeLine {
 
 ## 帮助函数定义
 
-### 序列化数据读取
+### 二进制数据读取
 
 ```c++
-bool ReadProtoFromBinaryFile(const std::string &proto_file,
-                             google::protobuf::Message *proto);
-
-bool ReadProtoFromArray(const void *proto_data, int proto_size,
-                        google::protobuf::Message *proto);
+bool ReadBinaryFile(const std::string& binary_file,
+                    std::vector<char>* binary_data);
 ```
 
 ### 图像变换
@@ -186,6 +183,8 @@ template <typename Impl>
 class ModuleHandle {
  public:
   ModuleHandle(const tron::MetaNetParam& meta_net_param,
+               const Argument& arguments);
+  ModuleHandle(const void* meta_net_data, int meta_net_data_size,
                const Argument& arguments);
 
   template <typename... Args>
@@ -208,7 +207,7 @@ using Map = ModuleHandle<MapModule>;
 using OCR = ModuleHandle<OCRModule>;
 ```
 
- - `ModuleHandle` 为模板类，通过 IMPL 方法隐藏具体实现，使用 `tron::MetaNetParam` 及 `Argument` 作为构造函数入参
+ - `ModuleHandle` 为模板类，通过 IMPL 方法隐藏具体实现
  - 调用者需要使用 `DetectModule`, `ExtractModule`, `LandmarkModule`, `MapModule`, `OCRModule`等实现类作为 `ModuleHandle` 的模板参数来实例化对应的模块
  - 所有调用入口为 `ModuleHandle` 中的 `Run` 函数，该函数为不定长模板函数，每个模块支持的模板参数个数及类型都不相同
  - 所有模块均支持如下的 `Run` 函数:
@@ -254,13 +253,13 @@ using OCR = ModuleHandle<OCRModule>;
 
  - 调用者实现的预处理方法必须继承于 `IPipeLine` 基类，并实现 `IPipeLine` 中的纯虚函数
  - `IPipeLine` 中的 `Run` 函数输入、输出向量中的指针必须为 `cv::Mat` 类型，并且其数值类型为 `CV_8UC1` 或者 `CV_8UC3`
+ - 如果自定义预处理不支持异步运行，则需要重载 `IPipeLine` 基类中的 `CanRunAsync` 函数，并使其返回 `false`
  - 使用 `ModuleHandle` 中的公共 `Run` 函数来设置自定义预处理实例，可以参考如下范例
 
 ```c++
 class CustomPipeLine : public IPipeLine {
  public:
-  CustomPipeLine(int height, int width, bool is_bgr = true)
-      : height_(height), width_(width), is_bgr_(is_bgr) {}
+  CustomPipeLine(int height, int width) : height_(height), width_(width) {}
 
   std::string Name() const override { return "CustomPipeLine"; };
 
@@ -279,15 +278,10 @@ class CustomPipeLine : public IPipeLine {
     CHECK(im_src.type() == CV_8UC1 || im_src.type() == CV_8UC3);
 
     cv::resize(im_src, im_dst, cv::Size(width_, height_));
-
-    if (!is_bgr_ && im_src.channels() == 3) {
-      cv::cvtColor(im_dst, im_dst, cv::COLOR_BGR2RGB);
-    }
   }
 
  private:
   int height_, width_;
-  bool is_bgr_;
 };
 
 extract.Run<const std::string&, const std::shared_ptr<IPipeLine>&>(

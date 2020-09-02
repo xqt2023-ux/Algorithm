@@ -112,11 +112,8 @@ using VecString = std::vector<std::string>;
 
 namespace Algorithm {
 
-bool ReadProtoFromBinaryFile(const std::string& proto_file,
-                             google::protobuf::Message* proto);
-
-bool ReadProtoFromArray(const void* proto_data, int proto_size,
-                        google::protobuf::Message* proto);
+bool ReadBinaryFile(const std::string& binary_file,
+                    std::vector<char>* binary_data);
 
 template <typename T>
 cv::Mat PerspectiveAlignment(const cv::Mat& im_mat,
@@ -174,6 +171,8 @@ template <typename Impl>
 class ModuleHandle {
  public:
   ModuleHandle(const tron::MetaNetParam& meta_net_param,
+               const Argument& arguments);
+  ModuleHandle(const void* meta_net_data, int meta_net_data_size,
                const Argument& arguments);
 
   template <typename... Args>

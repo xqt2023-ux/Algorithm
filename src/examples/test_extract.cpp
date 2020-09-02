@@ -11,12 +11,10 @@ int main(int argc, char const* argv[]) {
 
   int loop_count = 1, batch_size = 1;
 
-  tron::MetaNetParam meta_net_param;
-  if (!ReadProtoFromBinaryFile(model_file, &meta_net_param)) {
+  std::vector<char> meta_net_data;
+  if (!ReadBinaryFile(model_file, &meta_net_data)) {
     LOG(FATAL) << "Load model " << model_file << " error";
   }
-
-  meta_net_param.mutable_model_info()->set_method("feature");
 
   Argument arguments;
   arguments.AddSingleArgument<bool>("enable_profiler", true);
@@ -25,7 +23,7 @@ int main(int argc, char const* argv[]) {
   arguments.AddSingleArgument<int>("max_batch_size", 8);
   arguments.AddRepeatedArgument<std::string>("categories", {"feature"});
 
-  Extract extract(meta_net_param, arguments);
+  Extract extract(meta_net_data.data(), meta_net_data.size(), arguments);
 
   const auto& im_mat = cv::imread(im_file);
 

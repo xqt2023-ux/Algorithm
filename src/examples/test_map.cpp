@@ -10,20 +10,20 @@ int main(int argc, char const* argv[]) {
 
   int loop_count = 1;
 
-  tron::MetaNetParam meta_net_param;
-  if (!ReadProtoFromBinaryFile(model_file, &meta_net_param)) {
+  std::vector<char> meta_net_data;
+  if (!ReadBinaryFile(model_file, &meta_net_data)) {
     LOG(FATAL) << "Load model " << model_file << " error";
   }
 
-  meta_net_param.mutable_model_info()->set_method("density");
-
   Argument arguments;
   arguments.AddSingleArgument<bool>("enable_profiler", true);
+  arguments.AddSingleArgument<int>("net_id", 0);
+  arguments.AddSingleArgument<std::string>("method", "density");
   arguments.AddSingleArgument<std::string>("backend_type", "Native");
   arguments.AddSingleArgument<int>("device_id", 0);
   arguments.AddSingleArgument<int>("max_batch_size", 8);
 
-  Map map(meta_net_param, arguments);
+  Map map(meta_net_data.data(), meta_net_data.size(), arguments);
 
   const auto& im_mat = cv::imread(im_file);
 
