@@ -686,12 +686,17 @@ class ProcessBar {
     if (time_start_) {
       auto left = static_cast<int>(timer_.get_millisecond() *
                                    (total_ - current) / current);
-      int left_sec = left / 1000;
-      int sec = left_sec % 60;
-      int left_min = left_sec / 60;
-      int min = left_min % 60;
+      int left_sec = left / 1000, sec = left_sec % 60;
+      int left_min = left_sec / 60, min = left_min % 60;
       int hour = left_min / 60;
       *os << " eta: " << Util::format_int(hour, 2, '0') << ":"
+          << Util::format_int(min, 2, '0') << ":"
+          << Util::format_int(sec, 2, '0');
+      left = static_cast<int>(timer_.get_millisecond());
+      left_sec = left / 1000, sec = left_sec % 60;
+      left_min = left_sec / 60, min = left_min % 60;
+      hour = left_min / 60;
+      *os << ", cost: " << Util::format_int(hour, 2, '0') << ":"
           << Util::format_int(min, 2, '0') << ":"
           << Util::format_int(sec, 2, '0');
     } else {
