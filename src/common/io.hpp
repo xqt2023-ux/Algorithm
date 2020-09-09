@@ -11,8 +11,7 @@ using google::protobuf::Message;
 
 bool ReadProtoFromBinaryFile(const std::string& proto_file, Message* proto);
 
-bool ReadProtoFromArray(const void* proto_data, int proto_size,
-                        google::protobuf::Message* proto);
+bool ReadProtoFromArray(const void* proto_data, int proto_size, Message* proto);
 
 }  // namespace IO
 
