@@ -8,11 +8,11 @@ namespace Algorithm {
 
 class ResizePipeLine : public IPipeLine {
  public:
-  explicit ResizePipeLine(const Argument& arguments) {
-    const auto& in_shape = arguments.GetRepeatedArgument<int>("in_shape");
+  explicit ResizePipeLine(const Argument& argument) {
+    const auto& in_shape = argument.GetRepeatedArgument<int>("in_shape");
     height_ = in_shape[2], width_ = in_shape[3];
-    keep_ratio_ = arguments.GetSingleArgument<bool>("keep_ratio", false);
-    is_bgr_ = arguments.GetSingleArgument<bool>("is_bgr", true);
+    keep_ratio_ = argument.GetSingleArgument<bool>("keep_ratio", false);
+    is_bgr_ = argument.GetSingleArgument<bool>("is_bgr", true);
   }
 
   std::string Name() const override { return "ResizePipeLine"; };
@@ -78,7 +78,7 @@ REGISTER_PIPELINE(ResizePipeLine, ResizePipeLine);
 
 class ConvertPipeLine : public IPipeLine {
  public:
-  explicit ConvertPipeLine(const Argument& arguments) {}
+  explicit ConvertPipeLine(const Argument& argument) {}
 
   std::string Name() const override { return "ConvertPipeLine"; };
 

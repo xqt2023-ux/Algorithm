@@ -8,7 +8,7 @@ namespace Algorithm {
 class ExtractFeature final : public IExtractMethod {
  public:
   ExtractFeature(const tron::MetaNetParam& meta_net_param,
-                 const Shadow::ArgumentHelper& arguments);
+                 const Argument& argument);
 
   std::vector<VecInt> GetNetworkInputShapes() const override {
     return {in_shape_};

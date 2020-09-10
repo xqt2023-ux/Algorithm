@@ -7,14 +7,10 @@ namespace Algorithm {
 
 class ILandmarkMethod : public IMethod {
  public:
-  explicit ILandmarkMethod(const Shadow::ArgumentHelper& arguments)
-      : IMethod(arguments) {}
-  ~ILandmarkMethod() override = default;
+  explicit ILandmarkMethod(const Argument& argument) : IMethod(argument) {}
 
   virtual void Predict(const std::vector<cv::Mat>& im_mats,
                        std::vector<VecPolygonF>* Gpolygons) = 0;
-
-  DISABLE_COPY_AND_ASSIGN(ILandmarkMethod);
 };
 
 #define REGISTER_LANDMARK_METHOD(name, ...) \

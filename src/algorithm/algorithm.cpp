@@ -77,29 +77,21 @@ bool Argument::HasArgument(const std::string& name) const {
   return impl_->arg_helper_->HasArgument(name);
 }
 
-#define INSTANTIATE_SINGLE_ARGUMENT(fieldname, T)                         \
-  template <>                                                             \
-  T Argument::GetSingleArgument<T>(const std::string& name,               \
-                                   const T& default_value) const {        \
-    return impl_->arg_helper_->GetSingleArgument<T>(name, default_value); \
-  }                                                                       \
-  template <>                                                             \
-  void Argument::AddSingleArgument<T>(const std::string& name,            \
-                                      const T& value) {                   \
-    return impl_->arg_helper_->AddSingleArgument<T>(name, value);         \
-  }
-
-INSTANTIATE_SINGLE_ARGUMENT(s_f, float);
-INSTANTIATE_SINGLE_ARGUMENT(s_i, int);
-INSTANTIATE_SINGLE_ARGUMENT(s_i, bool);
-INSTANTIATE_SINGLE_ARGUMENT(s_s, std::string);
-#undef INSTANTIATE_SINGLE_ARGUMENT
-
-#define INSTANTIATE_REPEATED_ARGUMENT(fieldname, T)                         \
+#define INSTANTIATE_GET_ADD_ARGUMENT(T)                                     \
+  template <>                                                               \
+  T Argument::GetSingleArgument<T>(const std::string& name,                 \
+                                   const T& default_value) const {          \
+    return impl_->arg_helper_->GetSingleArgument<T>(name, default_value);   \
+  }                                                                         \
   template <>                                                               \
   std::vector<T> Argument::GetRepeatedArgument<T>(                          \
       const std::string& name, const std::vector<T>& default_value) const { \
     return impl_->arg_helper_->GetRepeatedArgument<T>(name, default_value); \
+  }                                                                         \
+  template <>                                                               \
+  void Argument::AddSingleArgument<T>(const std::string& name,              \
+                                      const T& value) {                     \
+    return impl_->arg_helper_->AddSingleArgument<T>(name, value);           \
   }                                                                         \
   template <>                                                               \
   void Argument::AddRepeatedArgument<T>(const std::string& name,            \
@@ -107,15 +99,14 @@ INSTANTIATE_SINGLE_ARGUMENT(s_s, std::string);
     return impl_->arg_helper_->AddRepeatedArgument<T>(name, value);         \
   }
 
-INSTANTIATE_REPEATED_ARGUMENT(v_f, float);
-INSTANTIATE_REPEATED_ARGUMENT(v_i, int);
-INSTANTIATE_REPEATED_ARGUMENT(v_i, bool);
-INSTANTIATE_REPEATED_ARGUMENT(v_s, std::string);
-#undef INSTANTIATE_REPEATED_ARGUMENT
+INSTANTIATE_GET_ADD_ARGUMENT(float);
+INSTANTIATE_GET_ADD_ARGUMENT(int);
+INSTANTIATE_GET_ADD_ARGUMENT(bool);
+INSTANTIATE_GET_ADD_ARGUMENT(std::string);
+#undef INSTANTIATE_GET_ADD_ARGUMENT
 
-const Shadow::ArgumentHelper& GetArgumentHelper(
-    const std::shared_ptr<Argument::Impl>& impl) {
-  return *impl->arg_helper_;
+const Shadow::ArgumentHelper& GetArgumentHelper(const Argument& argument) {
+  return *argument.impl_->arg_helper_;
 }
 
 }  // namespace Algorithm

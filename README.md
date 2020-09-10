@@ -181,9 +181,9 @@ template <typename Impl>
 class ModuleHandle {
  public:
   ModuleHandle(const tron::MetaNetParam& meta_net_param,
-               const Argument& arguments);
+               const Argument& argument);
   ModuleHandle(const void* meta_net_data, int meta_net_data_size,
-               const Argument& arguments);
+               const Argument& argument);
 
   template <typename... Args>
   void Run(Args&&... args);
@@ -283,7 +283,7 @@ class CustomPipeLine : public IPipeLine {
   int height_, width_;
 };
 
-Extract extract(meta_net_data.data(), meta_net_data.size(), arguments);
+Extract extract(meta_net_data.data(), meta_net_data.size(), argument);
 
 extract.Run<const std::string&, const std::shared_ptr<IPipeLine>&>(
     "SetPipeLine", std::make_shared<CustomPipeLine>(224, 224));

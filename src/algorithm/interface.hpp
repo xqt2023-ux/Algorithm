@@ -38,12 +38,15 @@ class AutoProfiler {
 #define INJECT_PROFILER(Name, Profiler) \
   AutoProfiler ALGORITHM_ANONYMOUS_VARIABLE(l_auto_profiler)(Name, Profiler);
 
+extern const Shadow::ArgumentHelper& GetArgumentHelper(
+    const Argument& argument);
+
 }  // namespace Algorithm
 
 namespace Algorithm {
 
 std::shared_ptr<IPipeLine> CreatePipeLine(const std::string& pipeline_type,
-                                          const Argument& arguments = {});
+                                          const Argument& argument = {});
 
 ALGORITHM_DECLARE_REGISTRY(PipeLineRegistry, IPipeLine, const Argument&);
 
@@ -56,11 +59,11 @@ namespace Algorithm {
 
 class IMethod {
  public:
-  explicit IMethod(const Shadow::ArgumentHelper& arguments) {
+  explicit IMethod(const Argument& argument) {
     max_batch_size_ =
-        arguments.GetSingleArgument<int>("max_batch_size", max_batch_size_);
+        argument.GetSingleArgument<int>("max_batch_size", max_batch_size_);
     worker_ = std::make_shared<Worker>(
-        arguments.GetSingleArgument<int>("max_pipeline_thread", 1));
+        argument.GetSingleArgument<int>("max_pipeline_thread", 1));
 #if defined(USE_CUDA)
     allocator_ = GetAllocator<DeviceType::kGPU>();
     allocator_->set_stream(cudaStreamPerThread);
@@ -102,16 +105,14 @@ class IMethod {
   std::shared_ptr<IPipeLine> pipeline_ = nullptr;
   std::shared_ptr<Profiler> profiler_ = nullptr;
   std::shared_ptr<Allocator> allocator_ = nullptr;
-
-  DISABLE_COPY_AND_ASSIGN(IMethod);
 };
 
 std::shared_ptr<IMethod> CreateMethod(const std::string& module_name,
                                       const tron::MetaNetParam& meta_net_param,
-                                      const Argument& arguments);
+                                      const Argument& argument);
 
 ALGORITHM_DECLARE_REGISTRY(MethodRegistry, IMethod, const tron::MetaNetParam&,
-                           const Shadow::ArgumentHelper&);
+                           const Argument&);
 
 #define REGISTER_METHOD(name, ...) \
   ALGORITHM_REGISTER_CLASS(MethodRegistry, name, __VA_ARGS__)
@@ -122,9 +123,9 @@ namespace Algorithm {
 
 class IModule {
  public:
-  explicit IModule(const Argument& arguments) {
+  explicit IModule(const Argument& argument) {
     profiler_ = std::make_shared<Profiler>(
-        arguments.GetSingleArgument<bool>("enable_profiler", false));
+        argument.GetSingleArgument<bool>("enable_profiler", false));
   }
   virtual ~IModule() = default;
 
@@ -132,24 +133,22 @@ class IModule {
 
  private:
   std::shared_ptr<Profiler> profiler_ = nullptr;
-
-  DISABLE_COPY_AND_ASSIGN(IModule);
 };
 
 #define INSTANTIATE_MODULE(M)                                              \
   template <>                                                              \
   ModuleHandle<M>::ModuleHandle(const tron::MetaNetParam& meta_net_param,  \
-                                const Argument& arguments) {               \
-    impl_ = std::make_shared<M>(meta_net_param, arguments);                \
+                                const Argument& argument) {                \
+    impl_ = std::make_shared<M>(meta_net_param, argument);                 \
   }                                                                        \
   template <>                                                              \
   ModuleHandle<M>::ModuleHandle(const void* meta_net_data,                 \
                                 int meta_net_data_size,                    \
-                                const Argument& arguments) {               \
+                                const Argument& argument) {                \
     tron::MetaNetParam meta_net_param;                                     \
     CHECK(IO::ReadProtoFromArray(meta_net_data, meta_net_data_size,        \
                                  &meta_net_param));                        \
-    impl_ = std::make_shared<M>(meta_net_param, arguments);                \
+    impl_ = std::make_shared<M>(meta_net_param, argument);                 \
   }                                                                        \
   template <>                                                              \
   template <typename... Args>                                              \
@@ -187,10 +186,10 @@ class IModule {
 
 #define DEFINE_MODULE_COMMON_FIELD(Type)                         \
   Type##Module(const tron::MetaNetParam& meta_net_param,         \
-               const Argument& arguments)                        \
-      : IModule(arguments) {                                     \
+               const Argument& argument)                         \
+      : IModule(argument) {                                      \
     method_ = std::dynamic_pointer_cast<I##Type##Method>(        \
-        CreateMethod(#Type, meta_net_param, arguments));         \
+        CreateMethod(#Type, meta_net_param, argument));          \
     CHECK_NOTNULL(method_);                                      \
     method_->SetProfiler(GetProfiler());                         \
   }                                                              \

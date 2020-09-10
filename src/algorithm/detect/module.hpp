@@ -7,9 +7,7 @@ namespace Algorithm {
 
 class IDetectMethod : public IMethod {
  public:
-  explicit IDetectMethod(const Shadow::ArgumentHelper& arguments)
-      : IMethod(arguments) {}
-  ~IDetectMethod() override = default;
+  explicit IDetectMethod(const Argument& argument) : IMethod(argument) {}
 
   virtual void Predict(const std::vector<cv::Mat>& im_mats,
                        std::vector<VecBoxF>* Gboxes) = 0;
@@ -19,8 +17,6 @@ class IDetectMethod : public IMethod {
                        std::vector<VecBoxF>* Gboxes) {
     LOG(FATAL) << "Using device data to predict is not implement";
   };
-
-  DISABLE_COPY_AND_ASSIGN(IDetectMethod);
 };
 
 #define REGISTER_DETECT_METHOD(name, ...) \

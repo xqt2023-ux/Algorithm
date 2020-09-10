@@ -7,15 +7,11 @@ namespace Algorithm {
 
 class IExtractMethod : public IMethod {
  public:
-  explicit IExtractMethod(const Shadow::ArgumentHelper& arguments)
-      : IMethod(arguments) {}
-  ~IExtractMethod() override = default;
+  explicit IExtractMethod(const Argument& argument) : IMethod(argument) {}
 
   virtual void Predict(
       const std::vector<cv::Mat>& im_mats,
       std::vector<std::map<std::string, VecFloat>>* Gvalues) = 0;
-
-  DISABLE_COPY_AND_ASSIGN(IExtractMethod);
 };
 
 #define REGISTER_EXTRACT_METHOD(name, ...) \

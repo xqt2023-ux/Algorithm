@@ -8,7 +8,7 @@ namespace Algorithm {
 class DetectYOLO final : public IDetectMethod {
  public:
   DetectYOLO(const tron::MetaNetParam& meta_net_param,
-             const Shadow::ArgumentHelper& arguments);
+             const Argument& argument);
   ~DetectYOLO() override {
     if (device_data_ != nullptr) {
       allocator_->free(device_data_);

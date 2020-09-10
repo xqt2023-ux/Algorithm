@@ -12,14 +12,10 @@ struct OCRObject {
 
 class IOCRMethod : public IMethod {
  public:
-  explicit IOCRMethod(const Shadow::ArgumentHelper& arguments)
-      : IMethod(arguments) {}
-  ~IOCRMethod() override = default;
+  explicit IOCRMethod(const Argument& argument) : IMethod(argument) {}
 
   virtual void Predict(const std::vector<cv::Mat>& im_mats,
                        std::vector<OCRObject>* objects) = 0;
-
-  DISABLE_COPY_AND_ASSIGN(IOCRMethod);
 };
 
 #define REGISTER_OCR_METHOD(name, ...) REGISTER_METHOD(OCR(name), __VA_ARGS__)

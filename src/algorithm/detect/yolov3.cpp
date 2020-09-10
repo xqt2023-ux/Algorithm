@@ -4,11 +4,11 @@ namespace Algorithm {
 
 class YOLOV3PipeLine : public IPipeLine {
  public:
-  explicit YOLOV3PipeLine(const Argument& arguments) {
-    const auto& in_shape = arguments.GetRepeatedArgument<int>("in_shape");
+  explicit YOLOV3PipeLine(const Argument& argument) {
+    const auto& in_shape = argument.GetRepeatedArgument<int>("in_shape");
     height_ = in_shape[2], width_ = in_shape[3];
-    keep_ratio_ = arguments.GetSingleArgument<bool>("keep_ratio", false);
-    is_bgr_ = arguments.GetSingleArgument<bool>("is_bgr", true);
+    keep_ratio_ = argument.GetSingleArgument<bool>("keep_ratio", false);
+    is_bgr_ = argument.GetSingleArgument<bool>("is_bgr", true);
   }
 
   std::string Name() const override { return "YOLOV3PipeLine"; };
@@ -60,9 +60,9 @@ class YOLOV3PipeLine : public IPipeLine {
 REGISTER_PIPELINE(YOLOV3PipeLine, YOLOV3PipeLine);
 
 DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam& meta_net_param,
-                           const Shadow::ArgumentHelper& arguments)
-    : IDetectMethod(arguments) {
-  net_.LoadXModel(meta_net_param.network(0), arguments);
+                           const Argument& argument)
+    : IDetectMethod(argument) {
+  net_.LoadXModel(meta_net_param.network(0), GetArgumentHelper(argument));
 
   const auto& in_blob = net_.in_blob();
   CHECK_EQ(in_blob.size(), 1);
@@ -92,13 +92,13 @@ DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam& meta_net_param,
   output_max_score_ = net_.get_single_argument<bool>("output_max_score", true);
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
 
-  Argument pipeline_arguments;
-  pipeline_arguments.AddRepeatedArgument<int>("in_shape", in_shape_);
-  pipeline_arguments.AddSingleArgument<bool>("is_bgr", is_bgr_);
-  pipeline_arguments.AddSingleArgument<bool>("keep_ratio", true);
-  SetPipeLine(CreatePipeLine("YOLOV3PipeLine", pipeline_arguments));
+  Argument pipeline_argument;
+  pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
+  pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
+  pipeline_argument.AddSingleArgument<bool>("keep_ratio", true);
+  SetPipeLine(CreatePipeLine("YOLOV3PipeLine", pipeline_argument));
 
-  if (arguments.GetSingleArgument<bool>("device_input", false)) {
+  if (argument.GetSingleArgument<bool>("device_input", false)) {
     device_data_ =
         allocator_->malloc(max_batch_size_ * in_num_ * sizeof(float), nullptr);
   }

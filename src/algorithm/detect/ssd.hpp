@@ -7,8 +7,7 @@ namespace Algorithm {
 
 class DetectSSD final : public IDetectMethod {
  public:
-  DetectSSD(const tron::MetaNetParam& meta_net_param,
-            const Shadow::ArgumentHelper& arguments);
+  DetectSSD(const tron::MetaNetParam& meta_net_param, const Argument& argument);
   ~DetectSSD() override {
     if (device_data_ != nullptr) {
       allocator_->free(device_data_);

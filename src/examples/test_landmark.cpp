@@ -15,15 +15,15 @@ int main(int argc, char const* argv[]) {
     LOG(FATAL) << "Load model " << model_file << " error";
   }
 
-  Argument arguments;
-  arguments.AddSingleArgument<bool>("enable_profiler", true);
-  arguments.AddSingleArgument<int>("net_id", 0);
-  arguments.AddSingleArgument<std::string>("method", "east");
-  arguments.AddSingleArgument<std::string>("backend_type", "Native");
-  arguments.AddSingleArgument<int>("device_id", 0);
-  arguments.AddSingleArgument<int>("max_batch_size", 8);
+  Argument argument;
+  argument.AddSingleArgument<bool>("enable_profiler", true);
+  argument.AddSingleArgument<int>("net_id", 0);
+  argument.AddSingleArgument<std::string>("method", "east");
+  argument.AddSingleArgument<std::string>("backend_type", "Native");
+  argument.AddSingleArgument<int>("device_id", 0);
+  argument.AddSingleArgument<int>("max_batch_size", 8);
 
-  Landmark landmark(meta_net_data.data(), meta_net_data.size(), arguments);
+  Landmark landmark(meta_net_data.data(), meta_net_data.size(), argument);
 
   const auto& im_mat = cv::imread(im_file);
 

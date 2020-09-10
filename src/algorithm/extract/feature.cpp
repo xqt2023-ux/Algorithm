@@ -3,9 +3,9 @@
 namespace Algorithm {
 
 ExtractFeature::ExtractFeature(const tron::MetaNetParam& meta_net_param,
-                               const Shadow::ArgumentHelper& arguments)
-    : IExtractMethod(arguments) {
-  net_.LoadXModel(meta_net_param.network(0), arguments);
+                               const Argument& argument)
+    : IExtractMethod(argument) {
+  net_.LoadXModel(meta_net_param.network(0), GetArgumentHelper(argument));
 
   const auto& in_blob = net_.in_blob();
   CHECK_EQ(in_blob.size(), 1);
@@ -29,13 +29,13 @@ ExtractFeature::ExtractFeature(const tron::MetaNetParam& meta_net_param,
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", true);
   do_normalize_ = net_.get_single_argument<bool>("do_normalize", false);
 
-  categories_ = arguments.GetRepeatedArgument<std::string>("categories");
+  categories_ = argument.GetRepeatedArgument<std::string>("categories");
   CHECK_EQ(out_str_.size(), categories_.size());
 
-  Argument pipeline_arguments;
-  pipeline_arguments.AddRepeatedArgument<int>("in_shape", in_shape_);
-  pipeline_arguments.AddSingleArgument<bool>("is_bgr", is_bgr_);
-  SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_arguments));
+  Argument pipeline_argument;
+  pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
+  pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
+  SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_argument));
 }
 
 void ExtractFeature::Predict(

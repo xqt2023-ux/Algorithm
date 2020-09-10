@@ -3,9 +3,9 @@
 namespace Algorithm {
 
 OCRCRNN::OCRCRNN(const tron::MetaNetParam& meta_net_param,
-                 const Shadow::ArgumentHelper& arguments)
-    : IOCRMethod(arguments) {
-  net_.LoadXModel(meta_net_param.network(0), arguments);
+                 const Argument& argument)
+    : IOCRMethod(argument) {
+  net_.LoadXModel(meta_net_param.network(0), GetArgumentHelper(argument));
 
   const auto& in_blob = net_.in_blob();
   CHECK_EQ(in_blob.size(), 1);
@@ -27,9 +27,9 @@ OCRCRNN::OCRCRNN(const tron::MetaNetParam& meta_net_param,
 
   keys_ = net_.get_repeated_argument<std::string>("keys");
 
-  Argument pipeline_arguments;
-  pipeline_arguments.AddRepeatedArgument<int>("in_shape", in_shape_);
-  SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_arguments));
+  Argument pipeline_argument;
+  pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
+  SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_argument));
 }
 
 void OCRCRNN::Predict(const std::vector<cv::Mat>& im_mats,

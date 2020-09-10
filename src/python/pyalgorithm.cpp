@@ -9,20 +9,20 @@ namespace py = pybind11;
 
 inline Argument parse_params(const py::kwargs& params,
                              const std::set<std::string>& ignored_keys = {}) {
-  Argument arguments;
+  Argument argument;
   for (const auto& param : params) {
     const auto& key = param.first.cast<std::string>();
     const auto& val = param.second;
     if (ignored_keys.count(key)) continue;
     if (val.is_none()) continue;
     if (py::isinstance<py::bool_>(val)) {
-      arguments.AddSingleArgument<bool>(key, val.cast<bool>());
+      argument.AddSingleArgument<bool>(key, val.cast<bool>());
     } else if (py::isinstance<py::int_>(val)) {
-      arguments.AddSingleArgument<int>(key, val.cast<int>());
+      argument.AddSingleArgument<int>(key, val.cast<int>());
     } else if (py::isinstance<py::float_>(val)) {
-      arguments.AddSingleArgument<float>(key, val.cast<float>());
+      argument.AddSingleArgument<float>(key, val.cast<float>());
     } else if (py::isinstance<py::str>(val)) {
-      arguments.AddSingleArgument<std::string>(key, val.cast<std::string>());
+      argument.AddSingleArgument<std::string>(key, val.cast<std::string>());
     } else if (py::isinstance<py::list>(val) ||
                py::isinstance<py::tuple>(val)) {
       if (py::len(val) > 0) {
@@ -43,14 +43,13 @@ inline Argument parse_params(const py::kwargs& params,
           }
         }
         if (is_bool && !is_int && !is_float && !is_string) {
-          arguments.AddRepeatedArgument<bool>(key, val.cast<VecBool>());
+          argument.AddRepeatedArgument<bool>(key, val.cast<VecBool>());
         } else if (!is_bool && is_int && !is_float && !is_string) {
-          arguments.AddRepeatedArgument<int>(key, val.cast<VecInt>());
+          argument.AddRepeatedArgument<int>(key, val.cast<VecInt>());
         } else if (!is_bool && !is_int && is_float && !is_string) {
-          arguments.AddRepeatedArgument<float>(key, val.cast<VecFloat>());
+          argument.AddRepeatedArgument<float>(key, val.cast<VecFloat>());
         } else if (!is_bool && !is_int && !is_float && is_string) {
-          arguments.AddRepeatedArgument<std::string>(key,
-                                                     val.cast<VecString>());
+          argument.AddRepeatedArgument<std::string>(key, val.cast<VecString>());
         } else {
           LOG(FATAL) << "Value in list param " << key
                      << " must have the same type";
@@ -61,7 +60,7 @@ inline Argument parse_params(const py::kwargs& params,
                  << val.get_type();
     }
   }
-  return arguments;
+  return argument;
 }
 
 template <typename T>
@@ -175,8 +174,8 @@ template <typename M>
 class PyBaseModule {
  public:
   PyBaseModule(const void* meta_net_data, int meta_net_data_size,
-               const Argument& arguments) {
-    module_ = std::make_shared<M>(meta_net_data, meta_net_data_size, arguments);
+               const Argument& argument) {
+    module_ = std::make_shared<M>(meta_net_data, meta_net_data_size, argument);
   }
 
   void set_pipeline(const py::object& py_pipeline) {

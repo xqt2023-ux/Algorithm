@@ -134,9 +134,9 @@ void post_process(const float* data, int out_h, int out_w,
 }
 
 LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param,
-                           const Shadow::ArgumentHelper& arguments)
-    : ILandmarkMethod(arguments) {
-  net_.LoadXModel(meta_net_param.network(0), arguments);
+                           const Argument& argument)
+    : ILandmarkMethod(argument) {
+  net_.LoadXModel(meta_net_param.network(0), GetArgumentHelper(argument));
 
   const auto& in_blob = net_.in_blob();
   CHECK_EQ(in_blob.size(), 1);
@@ -156,11 +156,11 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param,
 
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
 
-  Argument pipeline_arguments;
-  pipeline_arguments.AddRepeatedArgument<int>("in_shape", in_shape_);
-  pipeline_arguments.AddSingleArgument<bool>("is_bgr", is_bgr_);
-  pipeline_arguments.AddSingleArgument<bool>("keep_ratio", true);
-  SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_arguments));
+  Argument pipeline_argument;
+  pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
+  pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
+  pipeline_argument.AddSingleArgument<bool>("keep_ratio", true);
+  SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_argument));
 }
 
 void LandmarkEAST::Predict(const std::vector<cv::Mat>& im_mats,

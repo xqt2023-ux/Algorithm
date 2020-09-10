@@ -3,9 +3,9 @@
 namespace Algorithm {
 
 std::shared_ptr<IPipeLine> CreatePipeLine(const std::string& pipeline_type,
-                                          const Argument& arguments) {
+                                          const Argument& argument) {
   auto pipeline = std::shared_ptr<IPipeLine>(
-      PipeLineRegistry()->Create(pipeline_type, arguments));
+      PipeLineRegistry()->Create(pipeline_type, argument));
   CHECK_NOTNULL(pipeline) << "PipeLine: " << pipeline_type
                           << " is not registered, currently registered nodes: "
                           << Util::format_vector(PipeLineRegistry()->Keys(),
@@ -19,18 +19,15 @@ ALGORITHM_DEFINE_REGISTRY(PipeLineRegistry, IPipeLine, const Argument&);
 
 namespace Algorithm {
 
-extern const Shadow::ArgumentHelper& GetArgumentHelper(
-    const std::shared_ptr<Argument::Impl>& impl);
-
 std::shared_ptr<IMethod> CreateMethod(const std::string& module_name,
                                       const tron::MetaNetParam& meta_net_param,
-                                      const Argument& arguments) {
+                                      const Argument& argument) {
   tron::MetaNetParam _meta_net_param;
-  if (arguments.HasArgument("net_id")) {
-    int net_id = arguments.GetSingleArgument<int>("net_id", 0);
+  if (argument.HasArgument("net_id")) {
+    int net_id = argument.GetSingleArgument<int>("net_id", 0);
     CHECK_GE(net_id, 0);
     CHECK_LT(net_id, meta_net_param.network_size());
-    const auto& method = arguments.GetSingleArgument<std::string>("method", "");
+    const auto& method = argument.GetSingleArgument<std::string>("method", "");
     CHECK(!method.empty());
     _meta_net_param.add_network()->CopyFrom(meta_net_param.network(net_id));
     _meta_net_param.mutable_model_info()->set_method(method);
@@ -39,8 +36,8 @@ std::shared_ptr<IMethod> CreateMethod(const std::string& module_name,
   }
   const auto& method_name = _meta_net_param.model_info().method();
   const auto& method_type = module_name + "(" + method_name + ")";
-  auto method = std::shared_ptr<IMethod>(MethodRegistry()->Create(
-      method_type, _meta_net_param, GetArgumentHelper(arguments.impl_)));
+  auto method = std::shared_ptr<IMethod>(
+      MethodRegistry()->Create(method_type, _meta_net_param, argument));
   CHECK_NOTNULL(method) << "Method: " << method_type
                         << " is not registered, currently registered methods: "
                         << Util::format_vector(MethodRegistry()->Keys(), ", ",
@@ -50,6 +47,6 @@ std::shared_ptr<IMethod> CreateMethod(const std::string& module_name,
 }
 
 ALGORITHM_DEFINE_REGISTRY(MethodRegistry, IMethod, const tron::MetaNetParam&,
-                          const Shadow::ArgumentHelper&);
+                          const Argument&);
 
 }  // namespace Algorithm

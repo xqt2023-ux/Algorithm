@@ -7,8 +7,7 @@ namespace Algorithm {
 
 class OCRCRNN final : public IOCRMethod {
  public:
-  OCRCRNN(const tron::MetaNetParam& meta_net_param,
-          const Shadow::ArgumentHelper& arguments);
+  OCRCRNN(const tron::MetaNetParam& meta_net_param, const Argument& argument);
 
   std::vector<VecInt> GetNetworkInputShapes() const override {
     return {in_shape_};

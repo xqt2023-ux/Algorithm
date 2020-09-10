@@ -7,14 +7,10 @@ namespace Algorithm {
 
 class IMapMethod : public IMethod {
  public:
-  explicit IMapMethod(const Shadow::ArgumentHelper& arguments)
-      : IMethod(arguments) {}
-  ~IMapMethod() override = default;
+  explicit IMapMethod(const Argument& argument) : IMethod(argument) {}
 
   virtual void Predict(const std::vector<cv::Mat>& im_mats,
                        std::vector<cv::Mat>* maps) = 0;
-
-  DISABLE_COPY_AND_ASSIGN(IMapMethod);
 };
 
 #define REGISTER_MAP_METHOD(name, ...) REGISTER_METHOD(Map(name), __VA_ARGS__)

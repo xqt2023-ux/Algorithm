@@ -3,9 +3,9 @@
 namespace Algorithm {
 
 DetectYOLOPelee::DetectYOLOPelee(const tron::MetaNetParam& meta_net_param,
-                                 const Shadow::ArgumentHelper& arguments)
-    : IDetectMethod(arguments) {
-  net_.LoadXModel(meta_net_param.network(0), arguments);
+                                 const Argument& argument)
+    : IDetectMethod(argument) {
+  net_.LoadXModel(meta_net_param.network(0), GetArgumentHelper(argument));
 
   const auto& in_blob = net_.in_blob();
   CHECK_EQ(in_blob.size(), 1);
@@ -38,13 +38,13 @@ DetectYOLOPelee::DetectYOLOPelee(const tron::MetaNetParam& meta_net_param,
 
   CHECK_EQ(out_str_.size(), masks_.size());
 
-  Argument pipeline_arguments;
-  pipeline_arguments.AddRepeatedArgument<int>("in_shape", in_shape_);
-  pipeline_arguments.AddSingleArgument<bool>("is_bgr", is_bgr_);
-  pipeline_arguments.AddSingleArgument<bool>("keep_ratio", true);
-  SetPipeLine(CreatePipeLine("YOLOV3PipeLine", pipeline_arguments));
+  Argument pipeline_argument;
+  pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
+  pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
+  pipeline_argument.AddSingleArgument<bool>("keep_ratio", true);
+  SetPipeLine(CreatePipeLine("YOLOV3PipeLine", pipeline_argument));
 
-  if (arguments.GetSingleArgument<bool>("device_input", false)) {
+  if (argument.GetSingleArgument<bool>("device_input", false)) {
     device_data_ =
         allocator_->malloc(max_batch_size_ * in_num_ * sizeof(float), nullptr);
   }
