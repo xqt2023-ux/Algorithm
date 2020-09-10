@@ -83,6 +83,8 @@ class IMethod {
     profiler_ = profiler;
   }
 
+  Argument& GetNetworkArgument() { return network_argument_; }
+
   virtual std::vector<VecInt> GetNetworkInputShapes() const = 0;
 
  protected:
@@ -93,6 +95,8 @@ class IMethod {
   }
 
   int max_batch_size_ = 8;
+
+  Argument network_argument_;
 
   std::shared_ptr<Worker> worker_ = nullptr;
   std::shared_ptr<IPipeLine> pipeline_ = nullptr;
@@ -127,7 +131,7 @@ class IModule {
   std::shared_ptr<Profiler> GetProfiler() const { return profiler_; }
 
  private:
-  std::shared_ptr<Profiler> profiler_;
+  std::shared_ptr<Profiler> profiler_ = nullptr;
 
   DISABLE_COPY_AND_ASSIGN(IModule);
 };
@@ -163,6 +167,13 @@ class IModule {
   template <>                                                              \
   template <>                                                              \
   void ModuleHandle<M>::Run(const std::string& name,                       \
+                            Argument& network_argument) {                  \
+    CHECK_EQ(name, "GetNetworkArgument");                                  \
+    network_argument = impl_->GetNetworkArgument();                        \
+  }                                                                        \
+  template <>                                                              \
+  template <>                                                              \
+  void ModuleHandle<M>::Run(const std::string& name,                       \
                             std::vector<VecInt>& network_input_shapes) {   \
     CHECK_EQ(name, "GetNetworkInputShapes");                               \
     network_input_shapes = impl_->GetNetworkInputShapes();                 \
@@ -187,6 +198,9 @@ class IModule {
     CHECK(method_->SupportExternalPipeLine())                    \
         << "External pipeline is not supported";                 \
     method_->SetPipeLine(pipeline);                              \
+  }                                                              \
+  Argument GetNetworkArgument() const {                          \
+    return method_->GetNetworkArgument();                        \
   }                                                              \
   std::vector<VecInt> GetNetworkInputShapes() const {            \
     return method_->GetNetworkInputShapes();                     \

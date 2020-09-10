@@ -210,6 +210,7 @@ using OCR = ModuleHandle<OCRModule>;
  - 所有调用入口为 `ModuleHandle` 中的 `Run` 函数，该函数为不定长模板函数，每个模块支持的模板参数个数及类型都不相同
  - 所有模块均支持如下的 `Run` 函数:
    - `Run<const std::string&, const std::shared_ptr<IPipeLine>&>("SetPipeLine", pipeline)`
+   - `Run<const std::string&, Argument&>("GetNetworkArgument", network_argument)`
    - `Run<const std::string&, std::vector<VecInt>&>("GetNetworkInputShapes", network_input_shapes)`
    - `Run<const std::string&, std::string&>("GetStats", stats)`
 
@@ -281,6 +282,8 @@ class CustomPipeLine : public IPipeLine {
  private:
   int height_, width_;
 };
+
+Extract extract(meta_net_data.data(), meta_net_data.size(), arguments);
 
 extract.Run<const std::string&, const std::shared_ptr<IPipeLine>&>(
     "SetPipeLine", std::make_shared<CustomPipeLine>(224, 224));
