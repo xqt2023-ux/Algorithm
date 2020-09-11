@@ -45,7 +45,7 @@ inline int round(T x) {
 
 inline float rand_uniform(float min, float max) {
   static std::default_random_engine generator(
-      static_cast<unsigned long>(time(nullptr)));
+      static_cast<uint64_t>(time(nullptr)));
   std::uniform_real_distribution<float> distribute(min, max);
   return distribute(generator);
 }

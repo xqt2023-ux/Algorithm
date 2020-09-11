@@ -14,7 +14,7 @@ inline size_t align_size(int sz, int n) { return (sz + n - 1) & -n; }
 
 template <typename T>
 inline T* align_ptr(T* ptr, int n = sizeof(T)) {
-  return (T*)(((size_t)ptr + n - 1) & -n);
+  return reinterpret_cast<T*>(((size_t)ptr + n - 1) & -n);
 }
 
 inline void* fast_malloc(size_t size, int align) {

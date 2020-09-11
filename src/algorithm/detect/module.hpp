@@ -16,7 +16,7 @@ class IDetectMethod : public IMethod {
                        const std::vector<void*>& im_data,
                        std::vector<VecBoxF>* Gboxes) {
     LOG(FATAL) << "Using device data to predict is not implement";
-  };
+  }
 };
 
 #define REGISTER_DETECT_METHOD(name, ...) \

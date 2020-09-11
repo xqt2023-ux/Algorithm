@@ -73,7 +73,7 @@ class IMethod {
   }
   virtual ~IMethod() = default;
 
-  virtual bool SupportExternalPipeLine() const { return true; };
+  virtual bool SupportExternalPipeLine() const { return true; }
 
   void SetPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {
     if (!pipeline->CanRunAsync()) {
