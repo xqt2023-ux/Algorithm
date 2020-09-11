@@ -1,5 +1,6 @@
 stages:
   - lint
+  - build
 
 clang-format:
   stage: lint
@@ -7,6 +8,18 @@ clang-format:
     - master
   image: ubuntu:18.04
   before_script:
-    - apt update -y && apt install -y --no-install-recommends git clang-format-6.0
+    - apt update -y && apt install -y --no-install-recommends git clang-format
   script:
     - ./scripts/lint_shell.sh
+
+build:
+  stage: build
+  only:
+    - master
+  image: nvidia/cuda:10.0-cudnn7-devel-ubuntu18.04
+  before_script:
+    - rm /etc/apt/sources.list.d/cuda.list /etc/apt/sources.list.d/nvidia-ml.list
+    - export DEBIAN_FRONTEND=noninteractive
+    - apt update -y && apt install -y --no-install-recommends git cmake protobuf-compiler libprotobuf-dev libopencv-dev
+  script:
+    - ./scripts/build_shell.sh -DUSE_TensorRT=OFF
