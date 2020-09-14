@@ -45,7 +45,7 @@ class DetectYOLOPelee final : public IDetectMethod {
   int in_num_, in_c_, in_h_, in_w_;
   int num_classes_, num_km_, version_;
   float nms_threshold_;
-  bool is_bgr_;
+  bool is_bgr_, keep_ratio_;
 
   void* device_data_ = nullptr;
 };

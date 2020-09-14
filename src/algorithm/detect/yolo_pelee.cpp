@@ -35,13 +35,13 @@ DetectYOLOPelee::DetectYOLOPelee(const tron::MetaNetParam& meta_net_param,
   masks_ = net_.get_repeated_argument<int>("masks");
   anchors_ = net_.get_repeated_argument<float>("anchors");
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
-
+  keep_ratio_ = net_.get_single_argument<bool>("keep_ratio", true);
   CHECK_EQ(out_str_.size(), masks_.size());
 
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
-  pipeline_argument.AddSingleArgument<bool>("keep_ratio", true);
+  pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
   SetPipeLine(CreatePipeLine("YOLOV3PipeLine", pipeline_argument));
 
   if (argument.GetSingleArgument<bool>("device_input", false)) {
@@ -80,30 +80,37 @@ void DetectYOLOPelee::Predict(const std::vector<cv::Mat>& im_mats,
   for (int n = 0; n < im_mats.size(); ++n) {
     const auto& im_mat = im_mats[n];
     for (auto& box : Gboxes->at(n)) {
-      float left = 0, top = 0, scale_w = 0, scale_h = 0,
-            in_w_f = static_cast<float>(in_w_),
-            in_h_f = static_cast<float>(in_h_);
-      auto cols = static_cast<float>(im_mat.cols),
-           rows = static_cast<float>(im_mat.rows);
-      float w_div_h = cols / rows;
-      float resize_scale = in_w_f / in_h_f;
-      if (w_div_h <= resize_scale) {
-        left = std::round((rows * in_w_f - cols * in_h_f) / (2 * in_h_f));
-        scale_w = cols + 2 * left;
-        scale_h = rows;
+      if (keep_ratio_) {
+        float left = 0, top = 0, scale_w = 0, scale_h = 0,
+              in_w_f = static_cast<float>(in_w_),
+              in_h_f = static_cast<float>(in_h_);
+        auto cols = static_cast<float>(im_mat.cols),
+             rows = static_cast<float>(im_mat.rows);
+        float w_div_h = cols / rows;
+        float resize_scale = in_w_f / in_h_f;
+        if (w_div_h <= resize_scale) {
+          left = std::round((rows * in_w_f - cols * in_h_f) / (2 * in_h_f));
+          scale_w = cols + 2 * left;
+          scale_h = rows;
+        } else {
+          top = std::round((cols * in_h_f - rows * in_w_f) / (2 * in_w_f));
+          scale_w = cols;
+          scale_h = rows + 2 * top;
+        }
+        box.xmin *= scale_w;
+        box.xmax *= scale_w;
+        box.ymin *= scale_h;
+        box.ymax *= scale_h;
+        box.xmin -= left;
+        box.xmax -= left;
+        box.ymin -= top;
+        box.ymax -= top;
       } else {
-        top = std::round((cols * in_h_f - rows * in_w_f) / (2 * in_w_f));
-        scale_w = cols;
-        scale_h = rows + 2 * top;
+        box.xmin *= im_mat.cols;
+        box.xmax *= im_mat.cols;
+        box.ymin *= im_mat.rows;
+        box.ymax *= im_mat.rows;
       }
-      box.xmin *= scale_w;
-      box.xmax *= scale_w;
-      box.ymin *= scale_h;
-      box.ymax *= scale_h;
-      box.xmin -= left;
-      box.xmax -= left;
-      box.ymin -= top;
-      box.ymax -= top;
     }
   }
 }
@@ -137,30 +144,37 @@ void DetectYOLOPelee::Predict(const std::vector<cv::Mat>& im_mats,
   for (int n = 0; n < im_mats.size(); ++n) {
     const auto& im_mat = im_mats[n];
     for (auto& box : Gboxes->at(n)) {
-      float left = 0, top = 0, scale_w = 0, scale_h = 0,
-            in_w_f = static_cast<float>(in_w_),
-            in_h_f = static_cast<float>(in_h_);
-      auto cols = static_cast<float>(im_mat.cols),
-           rows = static_cast<float>(im_mat.rows);
-      float w_div_h = cols / rows;
-      float resize_scale = in_w_f / in_h_f;
-      if (w_div_h <= resize_scale) {
-        left = std::round((rows * in_w_f - cols * in_h_f) / (2 * in_h_f));
-        scale_w = cols + 2 * left;
-        scale_h = rows;
+      if (keep_ratio_) {
+        float left = 0, top = 0, scale_w = 0, scale_h = 0,
+              in_w_f = static_cast<float>(in_w_),
+              in_h_f = static_cast<float>(in_h_);
+        auto cols = static_cast<float>(im_mat.cols),
+             rows = static_cast<float>(im_mat.rows);
+        float w_div_h = cols / rows;
+        float resize_scale = in_w_f / in_h_f;
+        if (w_div_h <= resize_scale) {
+          left = std::round((rows * in_w_f - cols * in_h_f) / (2 * in_h_f));
+          scale_w = cols + 2 * left;
+          scale_h = rows;
+        } else {
+          top = std::round((cols * in_h_f - rows * in_w_f) / (2 * in_w_f));
+          scale_w = cols;
+          scale_h = rows + 2 * top;
+        }
+        box.xmin *= scale_w;
+        box.xmax *= scale_w;
+        box.ymin *= scale_h;
+        box.ymax *= scale_h;
+        box.xmin -= left;
+        box.xmax -= left;
+        box.ymin -= top;
+        box.ymax -= top;
       } else {
-        top = std::round((cols * in_h_f - rows * in_w_f) / (2 * in_w_f));
-        scale_w = cols;
-        scale_h = rows + 2 * top;
+        box.xmin *= im_mat.cols;
+        box.xmax *= im_mat.cols;
+        box.ymin *= im_mat.rows;
+        box.ymax *= im_mat.rows;
       }
-      box.xmin *= scale_w;
-      box.xmax *= scale_w;
-      box.ymin *= scale_h;
-      box.ymax *= scale_h;
-      box.xmin -= left;
-      box.xmax -= left;
-      box.ymin -= top;
-      box.ymax -= top;
     }
   }
 }
