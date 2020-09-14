@@ -6,6 +6,7 @@
 #include <functional>
 #include <iostream>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -80,9 +81,9 @@ class Register {
 #define ALGORITHM_DEFINE_TYPED_REGISTRY(RegistryName, SrcType, ObjectType, \
                                         ...)                               \
   Registry<SrcType, ObjectType, ##__VA_ARGS__>* RegistryName() {           \
-    static auto* registry =                                                \
-        new Registry<SrcType, ObjectType, ##__VA_ARGS__>();                \
-    return registry;                                                       \
+    static auto registry =                                                 \
+        std::make_shared<Registry<SrcType, ObjectType, ##__VA_ARGS__>>();  \
+    return registry.get();                                                 \
   }
 
 #define ALGORITHM_REGISTER_TYPED_CLASS(RegistryName, key, ...)                \
