@@ -140,32 +140,20 @@ inline void json_encode(std::stringstream& out, const std::shared_ptr<T>& t) {
   json_encode(out, *t);
 }
 
-inline void json_encode(std::stringstream& out,
-                        const std::map<std::string, shadow::Argument>& t) {
-  out << "{";
-  int count = 0;
-  for (const auto& it : t) {
-    const auto& arg = it.second;
-    json_encode(out, arg.name());
-    out << ":";
-    if (arg.has_s_f()) {
-      json_encode(out, arg.s_f());
-    } else if (arg.has_s_i()) {
-      json_encode(out, arg.s_i());
-    } else if (arg.has_s_s()) {
-      json_encode(out, arg.s_s());
-    } else if (arg.v_f_size() > 0) {
-      json_encode_iterable(out, arg.v_f());
-    } else if (arg.v_i_size() > 0) {
-      json_encode_iterable(out, arg.v_i());
-    } else if (arg.v_s_size() > 0) {
-      json_encode_iterable(out, arg.v_s());
-    }
-    if (count++ < t.size() - 1) {
-      out << ",";
-    }
+inline void json_encode(std::stringstream& out, const shadow::Argument& t) {
+  if (t.has_s_f()) {
+    json_encode(out, t.s_f());
+  } else if (t.has_s_i()) {
+    json_encode(out, t.s_i());
+  } else if (t.has_s_s()) {
+    json_encode(out, t.s_s());
+  } else if (t.v_f_size() > 0) {
+    json_encode_iterable(out, t.v_f());
+  } else if (t.v_i_size() > 0) {
+    json_encode_iterable(out, t.v_i());
+  } else if (t.v_s_size() > 0) {
+    json_encode_iterable(out, t.v_s());
   }
-  out << "}";
 }
 
 template <typename T>
