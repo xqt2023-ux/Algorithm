@@ -1,8 +1,8 @@
 #ifndef SRC_ALGORITHM_ALGORITHM_HPP_
 #define SRC_ALGORITHM_ALGORITHM_HPP_
 
-#include <map>
 #include <memory>
+#include <ostream>
 #include <string>
 #include <vector>
 
@@ -145,6 +145,8 @@ class Argument {
   template <typename T>
   void AddRepeatedArgument(const std::string& name,
                            const std::vector<T>& value);
+
+  friend std::ostream& operator<<(std::ostream& os, const Argument& argument);
 
   struct Impl;
   std::shared_ptr<Impl> impl_ = nullptr;
