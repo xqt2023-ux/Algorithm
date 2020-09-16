@@ -184,6 +184,15 @@ class PyBaseModule {
             "SetPipeLine", std::make_shared<PyPipeLine>(py_pipeline));
   }
 
+  std::string get_network_argument() const {
+    Argument network_argument;
+    module_->template Run<const std::string&, Argument&>("GetNetworkArgument",
+                                                         network_argument);
+    std::stringstream ss;
+    ss << network_argument;
+    return ss.str();
+  }
+
   std::string get_stats() const {
     std::string stats_str;
     module_->template Run<const std::string&, std::string&>("GetStats",
@@ -343,6 +352,7 @@ PYBIND11_MODULE(pyalgorithm, pyalgorithm) {
 #define DEFINE_PY_MODULE(Module)                                            \
   py::class_<Py##Module, std::shared_ptr<Py##Module>>(pyalgorithm, #Module) \
       .def("set_pipeline", &Py##Module::set_pipeline, "pipeline"_a)         \
+      .def("get_network_argument", &Py##Module::get_network_argument)       \
       .def("get_stats", &Py##Module::get_stats)                             \
       .def("run", &Py##Module::run, "data"_a);
 
