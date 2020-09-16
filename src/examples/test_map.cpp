@@ -2,6 +2,8 @@
 
 #include "common/log.hpp"
 
+#include <opencv2/opencv.hpp>
+
 using namespace Algorithm;
 
 int main(int argc, char const* argv[]) {

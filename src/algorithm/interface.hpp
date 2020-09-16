@@ -14,6 +14,8 @@
 
 #include "core/network.hpp"
 
+#include <opencv2/opencv.hpp>
+
 namespace Algorithm {
 
 class AutoProfiler {

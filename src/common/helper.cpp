@@ -1,8 +1,7 @@
 #include "helper.hpp"
 
-#include "log.hpp"
-
 #include <algorithm>
+#include <cmath>
 
 namespace Algorithm {
 

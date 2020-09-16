@@ -6,8 +6,6 @@
 #include <string>
 #include <vector>
 
-#include <opencv2/opencv.hpp>
-
 #include "proto/tron.pb.h"
 
 #include "version.hpp"
@@ -114,11 +112,6 @@ namespace Algorithm {
 
 bool ReadBinaryFile(const std::string& binary_file,
                     std::vector<char>* binary_data);
-
-template <typename T>
-cv::Mat PerspectiveAlignment(const cv::Mat& im_mat,
-                             const std::vector<Point<T>>& points, int dst_h,
-                             int dst_w);
 
 }  // namespace Algorithm
 
