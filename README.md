@@ -167,15 +167,6 @@ bool ReadBinaryFile(const std::string& binary_file,
                     std::vector<char>* binary_data);
 ```
 
-### 图像变换
-
-```c++
-template <typename T>
-cv::Mat PerspectiveAlignment(const cv::Mat &im_mat,
-                             const std::vector<Point<T>> &points, int dst_h,
-                             int dst_w);
-```
-
 ## 模块入口
 
 ```c++
@@ -219,34 +210,34 @@ using OCR = ModuleHandle<OCRModule>;
 ### 检测模块
 
  - 使用 `ModuleHandle<DetectModule>` 来实例化
- - `Run` 函数接受如下类型的入参
+ - `Run` 函数接受如下类型的入参:
     - `Run<const std::vector<cv::Mat> &, std::vector<VecBoxF> &>`
 
 ### 提取模块
 
  - 使用 `ModuleHandle<ExtractModule>` 来实例化
- - `Run` 函数接受如下类型的入参
+ - `Run` 函数接受如下类型的入参:
     - `Run<const cv::Mat &, const VecBoxF &, std::vector<std::map<std::string, VecFloat>> &>`
     - `Run<const std::vector<cv::Mat> &, std::vector<std::map<std::string, VecFloat>> &>`
 
 ### 关键点模块
 
  - 使用 `ModuleHandle<LandmarkModule>` 来实例化
- - `Run` 函数接受如下类型的入参
+ - `Run` 函数接受如下类型的入参:
     - `Run<const cv::Mat &, const VecBoxF &, std::vector<VecPolygonF> &>`
     - `Run<const std::vector<cv::Mat> &, std::vector<VecPolygonF> &>`
 
 ### 特征图模块
 
  - 使用 `ModuleHandle<MapModule>` 来实例化
- - `Run` 函数接受如下类型的入参
+ - `Run` 函数接受如下类型的入参:
     - `Run<const cv::Mat &, const VecBoxF &, std::vector<cv::Mat> &>`
     - `Run<const std::vector<cv::Mat> &, std::vector<cv::Mat> &>`
 
 ### OCR模块
 
  - 使用 `ModuleHandle<OCRModule>` 来实例化
- - `Run` 函数接受如下类型的入参
+ - `Run` 函数接受如下类型的入参:
     - `Run<const cv::Mat &, const VecBoxF &, VecString &, std::vector<VecFloat> &>`
     - `Run<const std::vector<cv::Mat> &, VecString &, std::vector<VecFloat> &>`
 
@@ -289,4 +280,84 @@ Extract extract(meta_net_data.data(), meta_net_data.size(), argument);
 
 extract.Run<const std::string&, const std::shared_ptr<IPipeLine>&>(
     "SetPipeLine", std::make_shared<CustomPipeLine>(224, 224));
+```
+
+## PyAlgorithm
+
+### 编译安装
+
+```shell script
+python setup.py install
+```
+
+### 加载模型
+
+ - 使用 `pyalgorithm` 初始化一个 `ModuleHandle`， 其输入为模型文件路径
+ - `ModuleHandle` 支持 `load_detect`, `load_extract`, `load_landmark`, `load_map`, `load_ocr` 等方法加载不同类别的模型
+ - 所有方法均支持如下参数:
+   - `enable_profiler`: 打开性能测试
+   - `net_id`: 模型id
+   - `method`: 模型方法，比如分类的 `classify`，检测的 `ssd` 或者 `yolo`
+   - `backend_type`: 后端推理引擎，比如 `Native`
+   - `device_id`: 推理设备id
+   - `max_batch_size`: 推理支持的最大 `batch_size`
+
+```python
+import pyalgorithm
+
+module_handle = pyalgorithm.ModuleHandle('squeezenet_v1.1_merged.tronmodel')
+
+module = module_handle.load_extract(
+    enable_profiler=True,
+    net_id=0,
+    method='classify',
+    backend_type='Native',
+    device_id=0,
+    max_batch_size=4
+)
+```
+
+### 设置自定义预处理
+
+  - 调用者可以设置支持 `callable` 的 `python` 对象或函数，来作为自定义预处理
+  - 如果调用者没有设置，则使用内置的预处理函数
+
+```python
+class PipelineClass:
+    def __call__(self, img):
+        return cv2.resize(np.asarray(img, dtype=np.uint8), (224, 224))
+
+def pipeline_func(img):
+    return cv2.resize(np.asarray(img, dtype=np.uint8), (224, 224))
+
+module.set_pipeline(pipeline=PipelineClass()) # callable 对象
+module.set_pipeline(pipeline=pipeline_func) # callable 函数
+module.set_pipeline(pipeline=lambda img: cv2.resize(np.asarray(img, dtype=np.uint8), (224, 224))) # callable lambda 表达式
+```
+
+### 推理
+
+ - 输入为一组图片，数据类型为 `uint8`，数据格式为 `(h, w, c)`
+ - 输出结果需要根据模型的对应类别去解析
+   - 检测: list(list(Box))
+   - 提取: list(map(str, list(float))
+   - 关键点: list(list(Polygon))
+   - 特征图: list(list(float))
+   - OCR: list(tuple(str, list(float)))
+
+```python
+result = module.run(data=[cv2.imread('cat.jpg')])
+```
+
+### 帮助函数
+
+```python
+# 查看所有支持的方法
+print(pyalgorithm.methods())
+
+# 获得模型的内置参数
+print(module.get_network_argument())
+
+# 获得推理的性能数据，需要在加载模型时设置 enable_profiler=True
+print(module.get_stats())
 ```
