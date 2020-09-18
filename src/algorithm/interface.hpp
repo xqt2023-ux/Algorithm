@@ -139,11 +139,6 @@ class IModule {
 
 #define INSTANTIATE_MODULE(M)                                              \
   template <>                                                              \
-  ModuleHandle<M>::ModuleHandle(const tron::MetaNetParam& meta_net_param,  \
-                                const Argument& argument) {                \
-    impl_ = std::make_shared<M>(meta_net_param, argument);                 \
-  }                                                                        \
-  template <>                                                              \
   ModuleHandle<M>::ModuleHandle(const void* meta_net_data,                 \
                                 int meta_net_data_size,                    \
                                 const Argument& argument) {                \

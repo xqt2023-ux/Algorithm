@@ -6,8 +6,6 @@
 #include <string>
 #include <vector>
 
-#include "proto/tron.pb.h"
-
 #include "version.hpp"
 
 namespace Algorithm {
@@ -163,8 +161,6 @@ class IPipeLine {
 template <typename Impl>
 class ModuleHandle {
  public:
-  ModuleHandle(const tron::MetaNetParam& meta_net_param,
-               const Argument& argument);
   ModuleHandle(const void* meta_net_data, int meta_net_data_size,
                const Argument& argument);
 

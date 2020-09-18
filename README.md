@@ -173,8 +173,6 @@ bool ReadBinaryFile(const std::string& binary_file,
 template <typename Impl>
 class ModuleHandle {
  public:
-  ModuleHandle(const tron::MetaNetParam& meta_net_param,
-               const Argument& argument);
   ModuleHandle(const void* meta_net_data, int meta_net_data_size,
                const Argument& argument);
 
@@ -198,8 +196,8 @@ using Map = ModuleHandle<MapModule>;
 using OCR = ModuleHandle<OCRModule>;
 ```
 
- - `ModuleHandle` 为模板类，通过 IMPL 方法隐藏具体实现
- - 调用者需要使用 `DetectModule`, `ExtractModule`, `LandmarkModule`, `MapModule`, `OCRModule`等实现类作为 `ModuleHandle` 的模板参数来实例化对应的模块
+ - `ModuleHandle` 为模板类，通过 `IMPL` 方法隐藏具体实现
+ - 调用者需要使用 `DetectModule`, `ExtractModule`, `LandmarkModule`, `MapModule`, `OCRModule` 等实现类作为 `ModuleHandle` 的模板参数来实例化对应的模块
  - 所有调用入口为 `ModuleHandle` 中的 `Run` 函数，该函数为不定长模板函数，每个模块支持的模板参数个数及类型都不相同
  - 所有模块均支持如下的 `Run` 函数:
    - `Run<const std::string&, const std::shared_ptr<IPipeLine>&>("SetPipeLine", pipeline)`
@@ -292,7 +290,7 @@ python setup.py install
 
 ### 加载模型
 
- - 使用 `pyalgorithm` 初始化一个 `ModuleHandle`， 其输入为模型文件路径
+ - 使用 `pyalgorithm` 初始化一个 `ModuleHandle`，其输入为模型文件路径
  - `ModuleHandle` 支持 `load_detect`, `load_extract`, `load_landmark`, `load_map`, `load_ocr` 等方法加载不同类别的模型
  - 所有方法均支持如下参数:
    - `enable_profiler`: 打开性能测试
@@ -339,11 +337,11 @@ module.set_pipeline(pipeline=lambda img: cv2.resize(np.asarray(img, dtype=np.uin
 
  - 输入为一组图片，数据类型为 `uint8`，数据格式为 `(h, w, c)`
  - 输出结果需要根据模型的对应类别去解析
-   - 检测: list(list(Box))
-   - 提取: list(map(str, list(float))
-   - 关键点: list(list(Polygon))
-   - 特征图: list(list(float))
-   - OCR: list(tuple(str, list(float)))
+   - 检测: `list(list(Box))`
+   - 提取: `list(map(str, list(float))`
+   - 关键点: `list(list(Polygon))`
+   - 特征图: `list(list(float))`
+   - OCR: `list(tuple(str, list(float)))`
 
 ```python
 result = module.run(data=[cv2.imread('cat.jpg')])
