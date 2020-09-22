@@ -11,7 +11,7 @@ class YOLOV3PipeLine : public IPipeLine {
     is_bgr_ = argument.GetSingleArgument<bool>("is_bgr", true);
   }
 
-  std::string Name() const override { return "YOLOV3PipeLine"; };
+  std::string Name() const override { return "YOLOV3PipeLine"; }
 
   int NumInput() const override { return 1; }
   int NumOutput() const override { return 1; }

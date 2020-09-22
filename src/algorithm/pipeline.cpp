@@ -15,7 +15,7 @@ class ResizePipeLine : public IPipeLine {
     is_bgr_ = argument.GetSingleArgument<bool>("is_bgr", true);
   }
 
-  std::string Name() const override { return "ResizePipeLine"; };
+  std::string Name() const override { return "ResizePipeLine"; }
 
   int NumInput() const override { return 1; }
   int NumOutput() const override { return 1; }
@@ -80,7 +80,7 @@ class ConvertPipeLine : public IPipeLine {
  public:
   explicit ConvertPipeLine(const Argument& argument) {}
 
-  std::string Name() const override { return "ConvertPipeLine"; };
+  std::string Name() const override { return "ConvertPipeLine"; }
 
   int NumInput() const override { return 1; }
   int NumOutput() const override { return 1; }

@@ -251,7 +251,7 @@ class CustomPipeLine : public IPipeLine {
  public:
   CustomPipeLine(int height, int width) : height_(height), width_(width) {}
 
-  std::string Name() const override { return "CustomPipeLine"; };
+  std::string Name() const override { return "CustomPipeLine"; }
 
   int NumInput() const override { return 1; }
   int NumOutput() const override { return 1; }
