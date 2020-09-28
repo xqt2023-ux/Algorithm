@@ -9,6 +9,8 @@ class YOLOV3PipeLine : public IPipeLine {
     height_ = in_shape[2], width_ = in_shape[3];
     keep_ratio_ = argument.GetSingleArgument<bool>("keep_ratio", false);
     is_bgr_ = argument.GetSingleArgument<bool>("is_bgr", true);
+    padding_value_ = argument.GetRepeatedArgument<float>(
+        "padding_value", {103.53, 116.28, 123.675});
   }
 
   std::string Name() const override { return "YOLOV3PipeLine"; }
@@ -40,9 +42,9 @@ class YOLOV3PipeLine : public IPipeLine {
       int right = std::floor((width_ - im_r_w) / 2.0);
 
       cv::resize(im_src, im_dst, cv::Size(im_r_w, im_r_h));
-      cv::copyMakeBorder(im_dst, im_dst, top, bottom, left, right,
-                         cv::BORDER_CONSTANT,
-                         cv::Scalar(103.53, 116.28, 123.675));
+      cv::copyMakeBorder(
+          im_dst, im_dst, top, bottom, left, right, cv::BORDER_CONSTANT,
+          cv::Scalar(padding_value_[0], padding_value_[1], padding_value_[2]));
     } else {
       cv::resize(im_src, im_dst, cv::Size(width_, height_));
     }
@@ -55,6 +57,7 @@ class YOLOV3PipeLine : public IPipeLine {
  private:
   int height_, width_;
   bool keep_ratio_, is_bgr_;
+  VecFloat padding_value_;
 };
 
 REGISTER_PIPELINE(YOLOV3PipeLine, YOLOV3PipeLine);
@@ -92,11 +95,15 @@ DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam& meta_net_param,
   output_max_score_ = net_.get_single_argument<bool>("output_max_score", true);
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
   keep_ratio_ = net_.get_single_argument<bool>("keep_ratio", true);
+  padding_value_ = net_.get_repeated_argument<float>("padding_value",
+                                                     {103.53, 116.28, 123.675});
 
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
   pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
+  pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
+
   SetPipeLine(CreatePipeLine("YOLOV3PipeLine", pipeline_argument));
 
   if (argument.GetSingleArgument<bool>("device_input", false)) {
