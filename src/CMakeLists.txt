@@ -11,12 +11,12 @@ else ()
   add_library(algorithm ${algorithm_lib_src})
 endif ()
 target_link_libraries(algorithm ${Algorithm_LINKER_LIBS})
-target_include_directories(algorithm PUBLIC ".")
+target_include_directories(algorithm PUBLIC "." "${CMAKE_BINARY_DIR}/include")
 if (APPLE)
   set_target_properties(algorithm PROPERTIES INSTALL_NAME_DIR "@rpath")
 endif ()
 install(TARGETS algorithm DESTINATION ${Algorithm_INSTALL_LIB_PREFIX})
-install(FILES algorithm/algorithm.hpp algorithm/version.hpp
+install(FILES algorithm/algorithm.hpp "${CMAKE_BINARY_DIR}/include/version.hpp"
         DESTINATION ${Algorithm_INSTALL_INCLUDE_PREFIX}/algorithm)
 
 if (${BUILD_EXAMPLES})

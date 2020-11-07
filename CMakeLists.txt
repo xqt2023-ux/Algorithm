@@ -33,6 +33,7 @@ endif ()
 list(APPEND CMAKE_FIND_ROOT_PATH ${PROJECT_SOURCE_DIR})
 list(APPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake/modules)
 include(cmake/Utils.cmake)
+include(cmake/Version.cmake)
 include(cmake/Dependencies.cmake)
 
 add_subdirectory(src)
