@@ -305,27 +305,26 @@ class PyOCRModule : public PyBaseModule<OCR> {
   }
 };
 
-using namespace pybind11::literals;
+using namespace py::literals;
 
-PYBIND11_MODULE(pyalgorithm, pyalgorithm) {
-  pyalgorithm.attr("__version__") = ALGORITHM_VERSION_STRING;
+PYBIND11_MODULE(_algorithm, m) {
+  m.attr("__version__") = ALGORITHM_VERSION_STRING;
+  m.attr("__methods__") = []() { return MethodRegistry()->Keys(); }();
 
-  pyalgorithm.def("methods", []() { return MethodRegistry()->Keys(); });
-
-  py::class_<PointF>(pyalgorithm, "Point")
+  py::class_<PointF>(m, "Point")
       .def(py::init<>())
       .def_readwrite("x", &PointF::x)
       .def_readwrite("y", &PointF::y)
       .def_readwrite("score", &PointF::score);
 
-  py::class_<RectF>(pyalgorithm, "Rect")
+  py::class_<RectF>(m, "Rect")
       .def(py::init<>())
       .def_readwrite("x", &RectF::x)
       .def_readwrite("y", &RectF::y)
       .def_readwrite("w", &RectF::w)
       .def_readwrite("h", &RectF::h);
 
-  py::class_<BoxF>(pyalgorithm, "Box")
+  py::class_<BoxF>(m, "Box")
       .def(py::init<>())
       .def("rect", &BoxF::rect<float>)
       .def_readwrite("xmin", &BoxF::xmin)
@@ -335,13 +334,13 @@ PYBIND11_MODULE(pyalgorithm, pyalgorithm) {
       .def_readwrite("score", &BoxF::score)
       .def_readwrite("label", &BoxF::label);
 
-  py::class_<PolygonF>(pyalgorithm, "Polygon")
+  py::class_<PolygonF>(m, "Polygon")
       .def(py::init<>())
       .def_readwrite("points", &PolygonF::points)
       .def_readwrite("score", &PolygonF::score)
       .def_readwrite("label", &PolygonF::label);
 
-  py::class_<PyModuleHandle>(pyalgorithm, "ModuleHandle")
+  py::class_<PyModuleHandle>(m, "ModuleHandle")
       .def(py::init<const std::string&>(), "model_path"_a)
       .def("load_detect", &PyModuleHandle::load<PyDetectModule>)
       .def("load_extract", &PyModuleHandle::load<PyExtractModule>)
@@ -349,11 +348,11 @@ PYBIND11_MODULE(pyalgorithm, pyalgorithm) {
       .def("load_map", &PyModuleHandle::load<PyMapModule>)
       .def("load_ocr", &PyModuleHandle::load<PyOCRModule>);
 
-#define DEFINE_PY_MODULE(Module)                                            \
-  py::class_<Py##Module, std::shared_ptr<Py##Module>>(pyalgorithm, #Module) \
-      .def("set_pipeline", &Py##Module::set_pipeline, "pipeline"_a)         \
-      .def("get_network_argument", &Py##Module::get_network_argument)       \
-      .def("get_stats", &Py##Module::get_stats)                             \
+#define DEFINE_PY_MODULE(Module)                                      \
+  py::class_<Py##Module, std::shared_ptr<Py##Module>>(m, #Module)     \
+      .def("set_pipeline", &Py##Module::set_pipeline, "pipeline"_a)   \
+      .def("get_network_argument", &Py##Module::get_network_argument) \
+      .def("get_stats", &Py##Module::get_stats)                       \
       .def("run", &Py##Module::run, "data"_a);
 
   DEFINE_PY_MODULE(DetectModule);

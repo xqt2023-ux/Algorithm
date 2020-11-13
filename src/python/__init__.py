@@ -1,4 +1,2 @@
-from .pyalgorithm import *
-
-import importlib
-globals().update(importlib.import_module('pyalgorithm.pyalgorithm').__dict__)
+from ._algorithm import *
+from ._algorithm import __version__, __methods__
