@@ -50,6 +50,10 @@ message(STATUS "Found Shadow: ${Shadow_INCLUDE_DIRS}, ${Shadow_LIBRARIES} (found
 install(DIRECTORY ${Shadow_INCLUDE_DIRS}/core ${Shadow_INCLUDE_DIRS}/proto
         DESTINATION ${Algorithm_INSTALL_INCLUDE_PREFIX})
 install(FILES ${Shadow_LIBRARIES} DESTINATION ${Algorithm_INSTALL_LIB_PREFIX})
+if (Shadow_BACKEND_LIBRARIES)
+  message(STATUS "Found Shadow Backends: ${Shadow_BACKEND_LIBRARIES}")
+  install(FILES ${Shadow_BACKEND_LIBRARIES} DESTINATION ${Algorithm_INSTALL_LIB_PREFIX})
+endif ()
 
 find_package(Protobuf REQUIRED QUIET)
 if (Protobuf_FOUND)

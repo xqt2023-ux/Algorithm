@@ -30,6 +30,16 @@ if (Shadow_INCLUDE_DIRS)
   endif ()
 endif ()
 
+if (Shadow_LIBRARIES)
+  get_filename_component(fil_dir ${Shadow_LIBRARIES} DIRECTORY)
+  file(GLOB backends "${fil_dir}/libbackend_*.so")
+  foreach (backend ${backends})
+    if (NOT IS_DIRECTORY ${backend})
+      list(APPEND Shadow_BACKEND_LIBRARIES ${backend})
+    endif ()
+  endforeach ()
+endif ()
+
 include(FindPackageHandleStandardArgs)
 find_package_handle_standard_args(Shadow
                                   REQUIRED_VARS ${__looked_for}
