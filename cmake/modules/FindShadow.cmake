@@ -31,6 +31,7 @@ if (Shadow_INCLUDE_DIRS)
 endif ()
 
 if (Shadow_LIBRARIES)
+  set(Shadow_BACKEND_LIBRARIES)
   get_filename_component(fil_dir ${Shadow_LIBRARIES} DIRECTORY)
   file(GLOB backends "${fil_dir}/libbackend_*.so")
   foreach (backend ${backends})
