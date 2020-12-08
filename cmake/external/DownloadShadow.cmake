@@ -13,6 +13,7 @@ ExternalProject_Add(shadow
                                "-DUSE_CUDA=${USE_CUDA}"
                                "-DUSE_CUDNN=${USE_CUDNN}"
                                "-DUSE_TensorRT=${USE_TensorRT}"
+                               "-DSHADOW_VERSION=${SHADOW_VERSION}"
                     BUILD_COMMAND ""
                     INSTALL_COMMAND ""
                     TEST_COMMAND ""
