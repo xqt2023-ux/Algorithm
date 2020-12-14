@@ -32,7 +32,7 @@ class ResizePipeLine : public IPipeLine {
     CHECK(im_src.channels() == 3 || im_src.channels() == 1);
 
     if (im_src.rows == height_ && im_src.cols == width_) {
-      im_dst = im_src;
+      im_src.copyTo(im_dst);
     } else {
       if (keep_ratio_) {
         float r = std::min(height_ / static_cast<float>(im_src.rows),
