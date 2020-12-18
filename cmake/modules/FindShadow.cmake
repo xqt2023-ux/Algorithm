@@ -1,4 +1,4 @@
-set(Shadow_ROOT_DIR ${PROJECT_SOURCE_DIR}/third_party/shadow/build CACHE PATH "Folder contains Shadow")
+set(Shadow_ROOT_DIR ${PROJECT_SOURCE_DIR}/third_party/shadow CACHE PATH "Folder contains Shadow")
 
 set(Shadow_DIR ${Shadow_ROOT_DIR})
 

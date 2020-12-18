@@ -1,4 +1,4 @@
-set(Simd_ROOT_DIR ${PROJECT_SOURCE_DIR}/third_party/simd/build CACHE PATH "Folder contains Simd")
+set(Simd_ROOT_DIR ${PROJECT_SOURCE_DIR}/third_party/simd CACHE PATH "Folder contains Simd")
 
 set(Simd_DIR ${Simd_ROOT_DIR})
 

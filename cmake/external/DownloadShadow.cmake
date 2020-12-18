@@ -9,7 +9,7 @@ ExternalProject_Add(shadow
                     GIT_TAG "master"
                     SOURCE_DIR "${PROJECT_SOURCE_DIR}/third_party/shadow"
                     BINARY_DIR "${CMAKE_BINARY_DIR}/shadow-build"
-                    CMAKE_ARGS "-DCMAKE_INSTALL_PREFIX=${PROJECT_SOURCE_DIR}/third_party/shadow/build"
+                    CMAKE_ARGS "-DCMAKE_INSTALL_PREFIX=${PROJECT_SOURCE_DIR}/third_party/shadow"
                                "-DUSE_CUDA=${USE_CUDA}"
                                "-DUSE_CUDNN=${USE_CUDNN}"
                                "-DUSE_TensorRT=${USE_TensorRT}"

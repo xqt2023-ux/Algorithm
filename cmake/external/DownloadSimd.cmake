@@ -9,7 +9,7 @@ ExternalProject_Add(simd
                     GIT_TAG "slim"
                     SOURCE_DIR "${PROJECT_SOURCE_DIR}/third_party/simd"
                     BINARY_DIR "${CMAKE_BINARY_DIR}/simd-build"
-                    CMAKE_ARGS "-DCMAKE_INSTALL_PREFIX=${PROJECT_SOURCE_DIR}/third_party/simd/build"
+                    CMAKE_ARGS "-DCMAKE_INSTALL_PREFIX=${PROJECT_SOURCE_DIR}/third_party/simd"
                                "-DCMAKE_BUILD_TYPE=Release"
                                "-DSIMD_TEST=OFF"
                                "-DSIMD_INFO=OFF"
