@@ -4,8 +4,6 @@ stages:
 
 clang-format:
   stage: lint
-  only:
-    - master
   image: ubuntu:18.04
   before_script:
     - apt update -y && apt install -y --no-install-recommends git clang-format
