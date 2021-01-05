@@ -27,12 +27,6 @@ DetectYOLOV5::DetectYOLOV5(const tron::MetaNetParam& meta_net_param,
   in_w_ = in_shape_[3];
   in_num_ = in_c_ * in_h_ * in_w_;
 
-  threshold_ = net_.get_repeated_argument<float>("threshold");
-  if (threshold_.empty()) {
-    threshold_ = VecFloat(4, net_.get_single_argument<float>("threshold", 0.3));
-  }
-  CHECK_EQ(threshold_.size(), 4);
-
   nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3);
   num_classes_ = net_.get_single_argument<int>("num_classes", 80);
   version_ = net_.get_single_argument<int>("version", 3);
@@ -43,6 +37,13 @@ DetectYOLOV5::DetectYOLOV5(const tron::MetaNetParam& meta_net_param,
   padding_value_ =
       net_.get_repeated_argument<float>("padding_value", {114.0, 114.0, 114.0});
   CHECK_EQ(out_str_.size(), masks_.size());
+
+  threshold_ = net_.get_repeated_argument<float>("threshold");
+  if (threshold_.empty()) {
+    threshold_ = VecFloat(num_classes_,
+                          net_.get_single_argument<float>("threshold", 0.3));
+  }
+  CHECK_EQ(threshold_.size(), num_classes_);
 
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
