@@ -4,8 +4,8 @@ set -e
 
 if [ -x "$(command -v clang-format)" ]; then
   CLANG_FORMAT_BIN="clang-format"
-elif [ -x "$(command -v clang-format-6.0)" ]; then
-  CLANG_FORMAT_BIN="clang-format-6.0"
+elif [ -x "$(command -v clang-format-10)" ]; then
+  CLANG_FORMAT_BIN="clang-format-10"
 else
   echo "Can not find clang-format executable"
   exit 1

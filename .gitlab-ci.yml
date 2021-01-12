@@ -6,7 +6,7 @@ clang-format:
   stage: lint
   image: ubuntu:18.04
   before_script:
-    - apt update -y && apt install -y --no-install-recommends git clang-format
+    - apt update -y && apt install -y --no-install-recommends git clang-format-10
   script:
     - ./scripts/lint_shell.sh
 
