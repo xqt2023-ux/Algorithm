@@ -45,6 +45,18 @@ class Box {
 };
 
 template <typename T>
+class Rel {
+ public:
+  Rel() = default;
+  Rel(Box<T> box_sub_t, Box<T> box_obj_t)
+      : box_sub(box_sub_t), box_obj(box_obj_t) {}
+
+  Box<T> box_sub, box_obj;
+  float score = 0;
+  int label = -1;
+};
+
+template <typename T>
 class Polygon {
  public:
   Polygon() = default;
@@ -84,6 +96,8 @@ using RectI = Rect<int>;
 using RectF = Rect<float>;
 using BoxI = Box<int>;
 using BoxF = Box<float>;
+using RelI = Rel<int>;
+using RelF = Rel<float>;
 using PolygonI = Polygon<int>;
 using PolygonF = Polygon<float>;
 
@@ -93,6 +107,8 @@ using VecRectI = std::vector<RectI>;
 using VecRectF = std::vector<RectF>;
 using VecBoxI = std::vector<BoxI>;
 using VecBoxF = std::vector<BoxF>;
+using VecRelI = std::vector<RelI>;
+using VecRelF = std::vector<RelF>;
 using VecPolygonI = std::vector<PolygonI>;
 using VecPolygonF = std::vector<PolygonF>;
 
@@ -172,12 +188,14 @@ class ModuleHandle {
 };
 
 class DetectModule;
+class HoiModule;
 class ExtractModule;
 class LandmarkModule;
 class MapModule;
 class OCRModule;
 
 using Detect = ModuleHandle<DetectModule>;
+using Hoi = ModuleHandle<HoiModule>;
 using Extract = ModuleHandle<ExtractModule>;
 using Landmark = ModuleHandle<LandmarkModule>;
 using Map = ModuleHandle<MapModule>;
