@@ -88,7 +88,7 @@ void OCRCRNN::Process(const std::map<std::string, void*>& data_map,
 
     OCRObject object{};
     for (int c = 0; c < out_c; ++c) {
-      if (seq[c] != 0 && !(c > 0 and seq[c] == seq[c - 1])) {
+      if (seq[c] != 0 && !(c > 0 && seq[c] == seq[c - 1])) {
         object.content.append(keys_[seq[c] - 1]);
         object.scores.push_back(seq_score[c]);
       }
