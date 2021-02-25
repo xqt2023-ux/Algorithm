@@ -27,7 +27,8 @@ class LandmarkEAST final : public ILandmarkMethod {
   VecInt in_shape_;
   std::string in_str_, out_str_;
   int in_num_, in_c_, in_h_, in_w_;
-  bool is_bgr_;
+  bool is_bgr_, keep_ratio_;
+  float box_threshold_, mean_threshold_;
 };
 
 }  // namespace Algorithm

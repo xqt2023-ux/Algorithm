@@ -33,7 +33,7 @@ int main(int argc, char const* argv[]) {
   for (int n = 0; n < loop_count; ++n) {
     VecBoxF boxes;
     for (int b = 0; b < batch_size; ++b) {
-      boxes.emplace_back(100, 100, im_mat.cols, im_mat.rows);
+      boxes.emplace_back(0, 0, im_mat.cols, im_mat.rows);
     }
 
     landmark.Run<const cv::Mat&, const VecBoxF&, std::vector<VecPolygonF>&>(

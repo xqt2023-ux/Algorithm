@@ -23,8 +23,8 @@ void polys2floats(const std::vector<lanms::Polygon>& polys,
   }
 }
 
-void post_process(const float* data, int out_h, int out_w,
-                  VecPolygonF* polygons) {
+void post_process(const float* data, int out_h, int out_w, float box_threshold,
+                  float mean_threshold, VecPolygonF* polygons) {
   polygons->clear();
 
   cv::Mat score_map(out_h, out_w, CV_32F);
@@ -35,7 +35,7 @@ void post_process(const float* data, int out_h, int out_w,
     for (int w = 0; w < out_w; ++w) {
       float box_score = *data++;
       *score_ptr++ = box_score;
-      if (box_score < 0.2) {
+      if (box_score < box_threshold) {
         data += 5;
       } else {
         float p[10], rotate_matrix_x[2], rotate_matrix_y[2];
@@ -121,7 +121,7 @@ void post_process(const float* data, int out_h, int out_w,
 
     const auto& mean = cv::mean(score_map, mask);
 
-    if (mean[0] > 0.1) {
+    if (mean[0] > mean_threshold) {
       PolygonF polygon{};
       for (int k = 0; k < 4; ++k) {
         polygon.points.emplace_back(boxes_ptr[2 * k], boxes_ptr[2 * k + 1]);
@@ -155,11 +155,14 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param,
   in_num_ = in_c_ * in_h_ * in_w_;
 
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
+  keep_ratio_ = net_.get_single_argument<bool>("keep_ratio", true);
+  box_threshold_ = net_.get_single_argument<float>("box_threshold", 0.2);
+  mean_threshold_ = net_.get_single_argument<float>("mean_threshold", 0.1);
 
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
-  pipeline_argument.AddSingleArgument<bool>("keep_ratio", true);
+  pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
   SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_argument));
 }
 
@@ -192,12 +195,23 @@ void LandmarkEAST::Predict(const std::vector<cv::Mat>& im_mats,
 
   for (int n = 0; n < im_mats.size(); ++n) {
     const auto& im_mat = im_mats[n];
-    float r = std::max(im_mat.rows / static_cast<float>(in_h_),
-                       im_mat.cols / static_cast<float>(in_w_));
-    for (auto& polygon : Gpolygons->at(n)) {
-      for (auto& point : polygon.points) {
-        point.x *= r;
-        point.y *= r;
+    if (keep_ratio_) {
+      float r = std::max(im_mat.rows / static_cast<float>(in_h_),
+                         im_mat.cols / static_cast<float>(in_w_));
+      for (auto& polygon : Gpolygons->at(n)) {
+        for (auto& point : polygon.points) {
+          point.x *= r;
+          point.y *= r;
+        }
+      }
+    } else {
+      float r = im_mat.rows / static_cast<float>(in_h_);
+      float c = im_mat.cols / static_cast<float>(in_w_);
+      for (auto& polygon : Gpolygons->at(n)) {
+        for (auto& point : polygon.points) {
+          point.x *= c;
+          point.y *= r;
+        }
       }
     }
   }
@@ -220,7 +234,8 @@ void LandmarkEAST::Process(const std::map<std::string, void*>& data_map,
 
   for (int b = 0; b < batch; ++b, out_data += out_offset) {
     VecPolygonF landmarks;
-    post_process(out_data, out_shape[1], out_shape[2], &landmarks);
+    post_process(out_data, out_shape[1], out_shape[2], box_threshold_,
+                 mean_threshold_, &landmarks);
     Gpolygons->push_back(std::move(landmarks));
   }
 }
