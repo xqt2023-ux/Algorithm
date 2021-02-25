@@ -1,7 +1,3 @@
-//
-// Created by yankai on 2021/1/21.
-//
-
 #ifndef SRC_ALGORITHM_HOI_PPDM_HPP_
 #define SRC_ALGORITHM_HOI_PPDM_HPP_
 
@@ -53,4 +49,4 @@ class HOIPPDM final : public IHoiMethod {
 
 }  // namespace Algorithm
 
-#endif  // ALGORITHM_SRC_ALGORITHM_HOI_PPDM_HPP_
+#endif  // SRC_ALGORITHM_HOI_PPDM_HPP_

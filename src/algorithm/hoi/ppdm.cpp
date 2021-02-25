@@ -260,15 +260,15 @@ inline void HOIPPDM::DecodePPDM(std::vector<const float*> out_datas,
 
   map_top_k(hm_nms.data(), map_size, sub_top_k, top_k_num_, width, height,
             threshold_update);
-  threshold_update /= sub_top_k.size() > 0 ? sub_top_k[0][3] : 1;
+  threshold_update /= sub_top_k.empty() ? 1 : sub_top_k[0][3];
   map_top_k(hm_nms.data(), hm_size, obj_top_k, top_k_num_, width, height,
             threshold_update);
-  threshold_update /= obj_top_k.size() > 0 ? obj_top_k[0][3] : 1;
+  threshold_update /= obj_top_k.empty() ? 1 : obj_top_k[0][3];
   map_top_k(rel_nms.data(), rel_size, rel_top_k, top_k_num_, width, height,
             threshold_update);
   std::vector<VecInt> rel_tri_vec = {};
   for (auto& rel : rel_top_k) {
-    int rel_pt = int(map_size * rel[2] + width * rel[1] + rel[0]);
+    int rel_pt = static_cast<int>(map_size * rel[2] + width * rel[1] + rel[0]);
     float sub_offset_x = out_datas[5][rel_pt];
     float sub_offset_y = out_datas[5][rel_pt + map_size];
     float obj_offset_x = out_datas[6][rel_pt];
@@ -282,8 +282,8 @@ inline void HOIPPDM::DecodePPDM(std::vector<const float*> out_datas,
     for (int i = 0; i < sub_top_k.size(); i++) {
       auto rel_ship_vec = rel_correct_[rel[2]];
       VecInt sub_list = rel_ship_vec[0];
-      if (std::find(sub_list.begin(), sub_list.end(), int(sub_top_k[i][2])) ==
-          sub_list.end())
+      if (std::find(sub_list.begin(), sub_list.end(),
+                    static_cast<int>(sub_top_k[i][2])) == sub_list.end())
         continue;
 
       float dis_sub_x_score =
@@ -301,8 +301,8 @@ inline void HOIPPDM::DecodePPDM(std::vector<const float*> out_datas,
     for (int i = 0; i < obj_top_k.size(); i++) {
       auto rel_ship_vec = rel_correct_[rel[2]];
       VecInt obj_list = rel_ship_vec[1];
-      if (std::find(obj_list.begin(), obj_list.end(), int(obj_top_k[i][2])) ==
-          obj_list.end())
+      if (std::find(obj_list.begin(), obj_list.end(),
+                    static_cast<int>(obj_top_k[i][2])) == obj_list.end())
         continue;
 
       float dis_obj_x_score =
@@ -317,7 +317,7 @@ inline void HOIPPDM::DecodePPDM(std::vector<const float*> out_datas,
       }
     }
     if (index_sub == -1 || index_obj == -1) continue;
-    VecInt rel_tri = {int(rel[2]), index_sub, index_obj};
+    VecInt rel_tri = {static_cast<int>(rel[2]), index_sub, index_obj};
 
     if (std::find(rel_tri_vec.begin(), rel_tri_vec.end(), rel_tri) ==
         rel_tri_vec.end()) {
@@ -338,26 +338,36 @@ inline void HOIPPDM::DecodePPDM(std::vector<const float*> out_datas,
     float obj_y = obj[1];
 
     if (out_datas.size() == 8) {
-      sub_x += out_datas[7][int(sub[0] + sub[1] * width)];
-      sub_y += out_datas[7][int(sub[0] + sub[1] * width) + map_size];
+      sub_x += out_datas[7][static_cast<int>(sub[0] + sub[1] * width)];
+      sub_y +=
+          out_datas[7][static_cast<int>(sub[0] + sub[1] * width) + map_size];
 
-      obj_x += out_datas[7][int(obj[0] + obj[1] * width)];
-      obj_y += out_datas[7][int(obj[0] + obj[1] * width) + map_size];
+      obj_x += out_datas[7][static_cast<int>(obj[0] + obj[1] * width)];
+      obj_y +=
+          out_datas[7][static_cast<int>(obj[0] + obj[1] * width) + map_size];
     }
 
-    float sub_x_min = sub_x - out_datas[2][int(sub[0] + sub[1] * width)] / 2;
-    float sub_x_max = sub_x + out_datas[2][int(sub[0] + sub[1] * width)] / 2;
+    float sub_x_min =
+        sub_x - out_datas[2][static_cast<int>(sub[0] + sub[1] * width)] / 2;
+    float sub_x_max =
+        sub_x + out_datas[2][static_cast<int>(sub[0] + sub[1] * width)] / 2;
     float sub_y_min =
-        sub_y - out_datas[2][int(sub[0] + sub[1] * width) + map_size] / 2;
+        sub_y -
+        out_datas[2][static_cast<int>(sub[0] + sub[1] * width) + map_size] / 2;
     float sub_y_max =
-        sub_y + out_datas[2][int(sub[0] + sub[1] * width) + map_size] / 2;
+        sub_y +
+        out_datas[2][static_cast<int>(sub[0] + sub[1] * width) + map_size] / 2;
 
-    float obj_x_min = obj_x - out_datas[2][int(obj[0] + obj[1] * width)] / 2;
-    float obj_x_max = obj_x + out_datas[2][int(obj[0] + obj[1] * width)] / 2;
+    float obj_x_min =
+        obj_x - out_datas[2][static_cast<int>(obj[0] + obj[1] * width)] / 2;
+    float obj_x_max =
+        obj_x + out_datas[2][static_cast<int>(obj[0] + obj[1] * width)] / 2;
     float obj_y_min =
-        obj_y - out_datas[2][int(obj[0] + obj[1] * width) + map_size] / 2;
+        obj_y -
+        out_datas[2][static_cast<int>(obj[0] + obj[1] * width) + map_size] / 2;
     float obj_y_max =
-        obj_y + out_datas[2][int(obj[0] + obj[1] * width) + map_size] / 2;
+        obj_y +
+        out_datas[2][static_cast<int>(obj[0] + obj[1] * width) + map_size] / 2;
 
     RelF relf;
 
@@ -368,17 +378,17 @@ inline void HOIPPDM::DecodePPDM(std::vector<const float*> out_datas,
     relf.box_obj.xmax = obj_x_max * w_scale;
     relf.box_obj.ymin = obj_y_min * h_scale;
     relf.box_obj.ymax = obj_y_max * h_scale;
-    relf.box_obj.label = int(obj[2]);
+    relf.box_obj.label = static_cast<int>(obj[2]);
     relf.box_obj.score = obj[3];
 
     relf.box_sub.xmin = sub_x_min * w_scale;
     relf.box_sub.xmax = sub_x_max * w_scale;
     relf.box_sub.ymin = sub_y_min * h_scale;
     relf.box_sub.ymax = sub_y_max * h_scale;
-    relf.box_sub.label = int(sub[2]);
+    relf.box_sub.label = static_cast<int>(sub[2]);
     relf.box_sub.score = sub[3];
 
-    relf.label = int(rel[2]);
+    relf.label = static_cast<int>(rel[2]);
     relf.score = hoi_score;
     rels.push_back(relf);
   }
