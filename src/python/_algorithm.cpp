@@ -360,6 +360,9 @@ PYBIND11_MODULE(_algorithm, m) {
   DEFINE_PY_MODULE(LandmarkModule);
   DEFINE_PY_MODULE(MapModule);
   DEFINE_PY_MODULE(OCRModule);
+
+  // Hack to link libshadow.so
+  Shadow::ArgumentHelper argument_helper;
 }
 
 }  // namespace Algorithm
