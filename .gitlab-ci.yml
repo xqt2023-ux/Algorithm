@@ -1,23 +1,28 @@
+image: ubuntu:18.04
+
 stages:
   - lint
-  - build
+  - check
+
+before_script:
+  - sed -i s/archive.ubuntu.com/mirrors.tuna.tsinghua.edu.cn/g /etc/apt/sources.list
+  - sed -i s/security.ubuntu.com/mirrors.tuna.tsinghua.edu.cn/g /etc/apt/sources.list
+  - export DEBIAN_FRONTEND=noninteractive
+  - apt update -y -qq && apt install -y -qq --no-install-recommends git
 
 clang-format:
   stage: lint
-  image: ubuntu:18.04
-  before_script:
-    - apt update -y && apt install -y --no-install-recommends git clang-format-10
+  retry: 2
   script:
+    - apt install -y -qq --no-install-recommends clang-format-10
     - ./scripts/lint_shell.sh
 
 build:
-  stage: build
+  stage: check
+  retry: 2
   only:
     - master
   image: nvidia/cuda:10.0-cudnn7-devel-ubuntu18.04
-  before_script:
-    - rm /etc/apt/sources.list.d/cuda.list /etc/apt/sources.list.d/nvidia-ml.list
-    - export DEBIAN_FRONTEND=noninteractive
-    - apt update -y && apt install -y --no-install-recommends git cmake protobuf-compiler libprotobuf-dev libopencv-dev
   script:
+    - apt install -y -qq --no-install-recommends cmake protobuf-compiler libprotobuf-dev libopencv-dev
     - ./scripts/build_shell.sh -DUSE_TensorRT=OFF
