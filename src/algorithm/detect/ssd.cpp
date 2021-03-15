@@ -179,5 +179,6 @@ void DetectSSD::Process(const std::map<std::string, void*>& data_map,
 
 REGISTER_DETECT_METHOD(ssd, DetectSSD);
 REGISTER_DETECT_METHOD(refinedet, DetectSSD);
+REGISTER_DETECT_METHOD(sparsercnn, DetectSSD);
 
 }  // namespace Algorithm
