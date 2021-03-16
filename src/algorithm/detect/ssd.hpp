@@ -37,7 +37,7 @@ class DetectSSD final : public IDetectMethod {
   std::string in_str_, out_str_;
   int in_num_, in_c_, in_h_, in_w_, num_classes_, background_label_id_;
   float threshold_, nms_threshold_;
-  bool output_max_score_, is_bgr_;
+  bool output_max_score_, output_normalized_box_, is_bgr_;
 
   void* device_data_ = nullptr;
 };

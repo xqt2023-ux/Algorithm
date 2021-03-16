@@ -32,6 +32,8 @@ DetectSSD::DetectSSD(const tron::MetaNetParam& meta_net_param,
       net_.get_repeated_argument<int>("selected_labels");
   selected_labels_.insert(selected_labels.begin(), selected_labels.end());
   output_max_score_ = net_.get_single_argument<bool>("output_max_score", true);
+  output_normalized_box_ =
+      net_.get_single_argument<bool>("output_normalized_box", true);
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", true);
 
   Argument pipeline_argument;
@@ -81,6 +83,18 @@ void DetectSSD::Predict(const std::vector<cv::Mat>& im_mats,
       box.ymax *= im_mat.rows;
     }
   }
+
+  if (!output_normalized_box_) {
+    for (int n = 0; n < im_mats.size(); ++n) {
+      const auto& im_mat = im_mats[n];
+      for (auto& box : Gboxes->at(n)) {
+        box.xmin /= in_w_;
+        box.xmax /= in_w_;
+        box.ymin /= in_h_;
+        box.ymax /= in_h_;
+      }
+    }
+  }
 }
 
 void DetectSSD::Predict(const std::vector<cv::Mat>& im_mats,
@@ -116,6 +130,18 @@ void DetectSSD::Predict(const std::vector<cv::Mat>& im_mats,
       box.xmax *= im_mat.cols;
       box.ymin *= im_mat.rows;
       box.ymax *= im_mat.rows;
+    }
+  }
+
+  if (!output_normalized_box_) {
+    for (int n = 0; n < im_mats.size(); ++n) {
+      const auto& im_mat = im_mats[n];
+      for (auto& box : Gboxes->at(n)) {
+        box.xmin /= in_w_;
+        box.xmax /= in_w_;
+        box.ymin /= in_h_;
+        box.ymax /= in_h_;
+      }
     }
   }
 }
