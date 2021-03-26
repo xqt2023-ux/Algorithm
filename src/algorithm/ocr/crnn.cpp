@@ -29,7 +29,7 @@ OCRCRNN::OCRCRNN(const tron::MetaNetParam& meta_net_param,
 
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
-  SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_argument));
+  SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 }
 
 void OCRCRNN::Predict(const std::vector<cv::Mat>& im_mats,
@@ -45,8 +45,8 @@ void OCRCRNN::Predict(const std::vector<cv::Mat>& im_mats,
           if (do_equalize_hist_) {
             cv::equalizeHist(im_gray, im_gray);
           }
-          pipeline_->Run({&im_gray}, {&im_dst});
-          RunConvert({&im_dst}, {data});
+          ocv_pipeline_->Run({&im_gray}, {&im_dst});
+          RunOpenCVConvert({&im_dst}, {data});
         },
         im_mats[n], in_data_.data() + n * in_num_);
   }

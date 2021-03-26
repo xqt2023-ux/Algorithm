@@ -35,7 +35,7 @@ ExtractFeature::ExtractFeature(const tron::MetaNetParam& meta_net_param,
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
-  SetPipeLine(CreatePipeLine("ResizePipeLine", pipeline_argument));
+  SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 }
 
 void ExtractFeature::Predict(
@@ -48,8 +48,8 @@ void ExtractFeature::Predict(
     worker_->enqueue(
         [this](const cv::Mat& im_mat, void* data) {
           cv::Mat im_dst;
-          pipeline_->Run({&im_mat}, {&im_dst});
-          RunConvert({&im_dst}, {data});
+          ocv_pipeline_->Run({&im_mat}, {&im_dst});
+          RunOpenCVConvert({&im_dst}, {data});
         },
         im_mats[n], in_data_.data() + n * in_num_);
   }

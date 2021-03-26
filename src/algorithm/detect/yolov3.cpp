@@ -2,9 +2,9 @@
 
 namespace Algorithm {
 
-class YOLOV3PipeLine : public IPipeLine {
+class OpenCVYOLOV3PipeLine : public IPipeLine {
  public:
-  explicit YOLOV3PipeLine(const Argument& argument) {
+  explicit OpenCVYOLOV3PipeLine(const Argument& argument) {
     const auto& in_shape = argument.GetRepeatedArgument<int>("in_shape");
     height_ = in_shape[2], width_ = in_shape[3];
     keep_ratio_ = argument.GetSingleArgument<bool>("keep_ratio", false);
@@ -13,7 +13,7 @@ class YOLOV3PipeLine : public IPipeLine {
         "padding_value", {103.53, 116.28, 123.675});
   }
 
-  std::string Name() const override { return "YOLOV3PipeLine"; }
+  std::string Name() const override { return "OpenCVYOLOV3PipeLine"; }
 
   int NumInput() const override { return 1; }
   int NumOutput() const override { return 1; }
@@ -60,7 +60,7 @@ class YOLOV3PipeLine : public IPipeLine {
   VecFloat padding_value_;
 };
 
-REGISTER_PIPELINE(YOLOV3PipeLine, YOLOV3PipeLine);
+REGISTER_PIPELINE(OpenCVYOLOV3PipeLine, OpenCVYOLOV3PipeLine);
 
 DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam& meta_net_param,
                            const Argument& argument)
@@ -104,7 +104,7 @@ DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
   pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
 
-  SetPipeLine(CreatePipeLine("YOLOV3PipeLine", pipeline_argument));
+  SetOpenCVPipeLine(CreatePipeLine("OpenCVYOLOV3PipeLine", pipeline_argument));
 
   if (argument.GetSingleArgument<bool>("device_input", false)) {
     device_data_ =
@@ -121,8 +121,8 @@ void DetectYOLOV3::Predict(const std::vector<cv::Mat>& im_mats,
     worker_->enqueue(
         [this](const cv::Mat& im_mat, void* data) {
           cv::Mat im_dst;
-          pipeline_->Run({&im_mat}, {&im_dst});
-          RunConvert({&im_dst}, {data});
+          ocv_pipeline_->Run({&im_mat}, {&im_dst});
+          RunOpenCVConvert({&im_dst}, {data});
         },
         im_mats[n], in_data_.data() + n * in_num_);
   }

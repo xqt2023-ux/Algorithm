@@ -6,16 +6,16 @@
 
 namespace Algorithm {
 
-class ResizePipeLine : public IPipeLine {
+class OpenCVResizePipeLine : public IPipeLine {
  public:
-  explicit ResizePipeLine(const Argument& argument) {
+  explicit OpenCVResizePipeLine(const Argument& argument) {
     const auto& in_shape = argument.GetRepeatedArgument<int>("in_shape");
     height_ = in_shape[2], width_ = in_shape[3];
     keep_ratio_ = argument.GetSingleArgument<bool>("keep_ratio", false);
     is_bgr_ = argument.GetSingleArgument<bool>("is_bgr", true);
   }
 
-  std::string Name() const override { return "ResizePipeLine"; }
+  std::string Name() const override { return "OpenCVResizePipeLine"; }
 
   int NumInput() const override { return 1; }
   int NumOutput() const override { return 1; }
@@ -74,13 +74,13 @@ class ResizePipeLine : public IPipeLine {
   bool keep_ratio_, is_bgr_;
 };
 
-REGISTER_PIPELINE(ResizePipeLine, ResizePipeLine);
+REGISTER_PIPELINE(OpenCVResizePipeLine, OpenCVResizePipeLine);
 
-class ConvertPipeLine : public IPipeLine {
+class OpenCVConvertPipeLine : public IPipeLine {
  public:
-  explicit ConvertPipeLine(const Argument& argument) {}
+  explicit OpenCVConvertPipeLine(const Argument& argument) {}
 
-  std::string Name() const override { return "ConvertPipeLine"; }
+  std::string Name() const override { return "OpenCVConvertPipeLine"; }
 
   int NumInput() const override { return 1; }
   int NumOutput() const override { return 1; }
@@ -123,6 +123,6 @@ class ConvertPipeLine : public IPipeLine {
   }
 };
 
-REGISTER_PIPELINE(ConvertPipeLine, ConvertPipeLine);
+REGISTER_PIPELINE(OpenCVConvertPipeLine, OpenCVConvertPipeLine);
 
 }  // namespace Algorithm

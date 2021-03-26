@@ -78,11 +78,11 @@ class IMethod {
 
   virtual bool SupportExternalPipeLine() const { return true; }
 
-  void SetPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {
+  void SetOpenCVPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {
     if (!pipeline->CanRunAsync()) {
       worker_ = std::make_shared<Worker>(0);
     }
-    pipeline_ = pipeline;
+    ocv_pipeline_ = pipeline;
   }
 
   void SetProfiler(const std::shared_ptr<Profiler>& profiler) {
@@ -94,10 +94,10 @@ class IMethod {
   virtual std::vector<VecInt> GetNetworkInputShapes() const = 0;
 
  protected:
-  static void RunConvert(const std::vector<const void*> inputs,
-                         std::vector<void*> outputs) {
-    static auto convert_ = CreatePipeLine("ConvertPipeLine");
-    convert_->Run(inputs, outputs);
+  static void RunOpenCVConvert(const std::vector<const void*> inputs,
+                               std::vector<void*> outputs) {
+    static auto convert = CreatePipeLine("OpenCVConvertPipeLine");
+    convert->Run(inputs, outputs);
   }
 
   int max_batch_size_ = 8;
@@ -105,7 +105,7 @@ class IMethod {
   Argument network_argument_;
 
   std::shared_ptr<Worker> worker_ = nullptr;
-  std::shared_ptr<IPipeLine> pipeline_ = nullptr;
+  std::shared_ptr<IPipeLine> ocv_pipeline_ = nullptr;
   std::shared_ptr<Profiler> profiler_ = nullptr;
   std::shared_ptr<Allocator> allocator_ = nullptr;
 };
@@ -159,7 +159,7 @@ class IModule {
   void ModuleHandle<M>::Run(const std::string& name,                       \
                             const std::shared_ptr<IPipeLine>& pipeline) {  \
     CHECK_EQ(name, "SetPipeLine");                                         \
-    impl_->SetPipeLine(pipeline);                                          \
+    impl_->SetOpenCVPipeLine(pipeline);                                    \
   }                                                                        \
   template <>                                                              \
   template <>                                                              \
@@ -182,25 +182,25 @@ class IModule {
     stats = impl_->GetProfiler()->get_stats_str();                         \
   }
 
-#define DEFINE_MODULE_COMMON_FIELD(Type)                         \
-  Type##Module(const tron::MetaNetParam& meta_net_param,         \
-               const Argument& argument)                         \
-      : IModule(argument) {                                      \
-    method_ = std::dynamic_pointer_cast<I##Type##Method>(        \
-        CreateMethod(#Type, meta_net_param, argument));          \
-    CHECK_NOTNULL(method_);                                      \
-    method_->SetProfiler(GetProfiler());                         \
-  }                                                              \
-  void SetPipeLine(const std::shared_ptr<IPipeLine>& pipeline) { \
-    CHECK(method_->SupportExternalPipeLine())                    \
-        << "External pipeline is not supported";                 \
-    method_->SetPipeLine(pipeline);                              \
-  }                                                              \
-  Argument GetNetworkArgument() const {                          \
-    return method_->GetNetworkArgument();                        \
-  }                                                              \
-  std::vector<VecInt> GetNetworkInputShapes() const {            \
-    return method_->GetNetworkInputShapes();                     \
+#define DEFINE_MODULE_COMMON_FIELD(Type)                               \
+  Type##Module(const tron::MetaNetParam& meta_net_param,               \
+               const Argument& argument)                               \
+      : IModule(argument) {                                            \
+    method_ = std::dynamic_pointer_cast<I##Type##Method>(              \
+        CreateMethod(#Type, meta_net_param, argument));                \
+    CHECK_NOTNULL(method_);                                            \
+    method_->SetProfiler(GetProfiler());                               \
+  }                                                                    \
+  void SetOpenCVPipeLine(const std::shared_ptr<IPipeLine>& pipeline) { \
+    CHECK(method_->SupportExternalPipeLine())                          \
+        << "External pipeline is not supported";                       \
+    method_->SetOpenCVPipeLine(pipeline);                              \
+  }                                                                    \
+  Argument GetNetworkArgument() const {                                \
+    return method_->GetNetworkArgument();                              \
+  }                                                                    \
+  std::vector<VecInt> GetNetworkInputShapes() const {                  \
+    return method_->GetNetworkInputShapes();                           \
   }
 
 #define DECLARE_MODULE_RUN_FUNCTION(...) void Run(__VA_ARGS__)

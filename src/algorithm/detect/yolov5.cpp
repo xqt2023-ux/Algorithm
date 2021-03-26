@@ -51,7 +51,7 @@ DetectYOLOV5::DetectYOLOV5(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
   pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
 
-  SetPipeLine(CreatePipeLine("YOLOV3PipeLine", pipeline_argument));
+  SetOpenCVPipeLine(CreatePipeLine("OpenCVYOLOV3PipeLine", pipeline_argument));
 
   if (argument.GetSingleArgument<bool>("device_input", false)) {
     device_data_ =
@@ -68,8 +68,8 @@ void DetectYOLOV5::Predict(const std::vector<cv::Mat>& im_mats,
     worker_->enqueue(
         [this](const cv::Mat& im_mat, void* data) {
           cv::Mat im_dst;
-          pipeline_->Run({&im_mat}, {&im_dst});
-          RunConvert({&im_dst}, {data});
+          ocv_pipeline_->Run({&im_mat}, {&im_dst});
+          RunOpenCVConvert({&im_dst}, {data});
         },
         im_mats[n], in_data_.data() + n * in_num_);
   }
