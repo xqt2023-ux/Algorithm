@@ -6,8 +6,6 @@
 #include <string>
 #include <vector>
 
-#include "version.hpp"
-
 namespace Algorithm {
 
 template <typename T>

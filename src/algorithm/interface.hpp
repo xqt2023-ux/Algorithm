@@ -2,6 +2,7 @@
 #define SRC_ALGORITHM_INTERFACE_HPP_
 
 #include "algorithm.hpp"
+#include "version.hpp"
 #include "worker.hpp"
 
 #include "common/allocator.hpp"
