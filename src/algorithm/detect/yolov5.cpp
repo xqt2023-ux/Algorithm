@@ -46,8 +46,7 @@ DetectYOLOV5::DetectYOLOV5(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
   pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
   pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
-
-  SetOpenCVPipeLine(CreatePipeLine("OpenCVYOLOV3PipeLine", pipeline_argument));
+  SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 
   if (argument.GetSingleArgument<bool>("device_input", false)) {
     device_data_ = AllocateData(max_batch_size_ * in_num_ * sizeof(float));

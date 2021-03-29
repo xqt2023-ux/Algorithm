@@ -2,66 +2,6 @@
 
 namespace Algorithm {
 
-class OpenCVYOLOV3PipeLine : public IPipeLine {
- public:
-  explicit OpenCVYOLOV3PipeLine(const Argument& argument) {
-    const auto& in_shape = argument.GetRepeatedArgument<int>("in_shape");
-    height_ = in_shape[2], width_ = in_shape[3];
-    keep_ratio_ = argument.GetSingleArgument<bool>("keep_ratio", false);
-    is_bgr_ = argument.GetSingleArgument<bool>("is_bgr", true);
-    padding_value_ = argument.GetRepeatedArgument<float>(
-        "padding_value", {103.53, 116.28, 123.675});
-  }
-
-  std::string Name() const override { return "OpenCVYOLOV3PipeLine"; }
-
-  int NumInput() const override { return 1; }
-  int NumOutput() const override { return 1; }
-
-  void Run(const std::vector<const void*> inputs,
-           std::vector<void*> outputs) override {
-    CHECK_EQ(inputs.size(), NumInput());
-    CHECK_EQ(outputs.size(), NumOutput());
-
-    const auto& im_src = *static_cast<const cv::Mat*>(inputs[0]);
-    auto& im_dst = *static_cast<cv::Mat*>(outputs[0]);
-
-    CHECK(!im_src.empty());
-    CHECK(im_src.channels() == 3 || im_src.channels() == 1);
-
-    if (keep_ratio_) {
-      float r = std::min(height_ / static_cast<float>(im_src.rows),
-                         width_ / static_cast<float>(im_src.cols));
-
-      int im_r_h = static_cast<int>(im_src.rows * r),
-          im_r_w = static_cast<int>(im_src.cols * r);
-      int top = std::ceil((height_ - im_r_h) / 2.0);
-      int bottom = std::floor((height_ - im_r_h) / 2.0);
-
-      int left = std::ceil((width_ - im_r_w) / 2.0);
-      int right = std::floor((width_ - im_r_w) / 2.0);
-
-      cv::resize(im_src, im_dst, cv::Size(im_r_w, im_r_h));
-      cv::copyMakeBorder(
-          im_dst, im_dst, top, bottom, left, right, cv::BORDER_CONSTANT,
-          cv::Scalar(padding_value_[0], padding_value_[1], padding_value_[2]));
-    } else {
-      cv::resize(im_src, im_dst, cv::Size(width_, height_));
-    }
-
-    if (!is_bgr_ && im_src.channels() == 3) {
-      cv::cvtColor(im_dst, im_dst, cv::COLOR_BGR2RGB);
-    }
-  }
-
- private:
-  int height_, width_;
-  bool keep_ratio_, is_bgr_;
-  VecFloat padding_value_;
-};
-
-REGISTER_PIPELINE(OpenCVYOLOV3PipeLine, OpenCVYOLOV3PipeLine);
-
 DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam& meta_net_param,
                            const Argument& argument)
     : IDetectMethod(argument) {
@@ -103,8 +43,7 @@ DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
   pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
   pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
-
-  SetOpenCVPipeLine(CreatePipeLine("OpenCVYOLOV3PipeLine", pipeline_argument));
+  SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 
   if (argument.GetSingleArgument<bool>("device_input", false)) {
     device_data_ = AllocateData(max_batch_size_ * in_num_ * sizeof(float));

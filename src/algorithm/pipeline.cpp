@@ -12,7 +12,10 @@ class OpenCVResizePipeLine : public IPipeLine {
     const auto& in_shape = argument.GetRepeatedArgument<int>("in_shape");
     height_ = in_shape[2], width_ = in_shape[3];
     keep_ratio_ = argument.GetSingleArgument<bool>("keep_ratio", false);
+    align_center_ = argument.GetSingleArgument<bool>("align_center", true);
     is_bgr_ = argument.GetSingleArgument<bool>("is_bgr", true);
+    padding_value_ =
+        argument.GetRepeatedArgument<float>("padding_value", {0, 0, 0});
   }
 
   std::string Name() const override { return "OpenCVResizePipeLine"; }
@@ -50,8 +53,16 @@ class OpenCVResizePipeLine : public IPipeLine {
         cv::resize(im_src, im_dst, cv::Size(im_r_w, im_r_h));
 #endif
 
-        cv::copyMakeBorder(im_dst, im_dst, 0, height_ - im_r_h, 0,
-                           width_ - im_r_w, cv::BORDER_CONSTANT, cv::Scalar(0));
+        int pad_h = height_ - im_r_h, pad_w = width_ - im_r_w;
+
+        int bottom = align_center_ ? pad_h / 2 : pad_h;
+        int right = align_center_ ? pad_w / 2 : pad_w;
+        int top = pad_h - bottom, left = pad_w - right;
+
+        cv::copyMakeBorder(im_dst, im_dst, top, bottom, left, right,
+                           cv::BORDER_CONSTANT,
+                           cv::Scalar(padding_value_[0], padding_value_[1],
+                                      padding_value_[2]));
       } else {
 #if defined(USE_Simd)
         im_dst = cv::Mat(height_, width_, im_src.type());
@@ -71,7 +82,8 @@ class OpenCVResizePipeLine : public IPipeLine {
 
  private:
   int height_, width_;
-  bool keep_ratio_, is_bgr_;
+  bool keep_ratio_, align_center_, is_bgr_;
+  VecFloat padding_value_;
 };
 
 REGISTER_PIPELINE(OpenCVResizePipeLine, OpenCVResizePipeLine);

@@ -163,6 +163,7 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
   pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
+  pipeline_argument.AddSingleArgument<bool>("align_center", false);
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 }
 
@@ -205,12 +206,12 @@ void LandmarkEAST::Predict(const std::vector<cv::Mat>& im_mats,
         }
       }
     } else {
-      float r = im_mat.rows / static_cast<float>(in_h_);
-      float c = im_mat.cols / static_cast<float>(in_w_);
+      float r_h = im_mat.rows / static_cast<float>(in_h_);
+      float r_w = im_mat.cols / static_cast<float>(in_w_);
       for (auto& polygon : Gpolygons->at(n)) {
         for (auto& point : polygon.points) {
-          point.x *= c;
-          point.y *= r;
+          point.x *= r_w;
+          point.y *= r_h;
         }
       }
     }
