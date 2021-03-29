@@ -1,7 +1,3 @@
-//
-// Created by yankai on 2020/9/28.
-//
-
 #ifndef SRC_ALGORITHM_DETECT_YOLOV5_HPP_
 #define SRC_ALGORITHM_DETECT_YOLOV5_HPP_
 
@@ -13,11 +9,6 @@ class DetectYOLOV5 final : public IDetectMethod {
  public:
   DetectYOLOV5(const tron::MetaNetParam& meta_net_param,
                const Argument& argument);
-  ~DetectYOLOV5() override {
-    if (device_data_ != nullptr) {
-      allocator_->free(device_data_);
-    }
-  }
 
   std::vector<VecInt> GetNetworkInputShapes() const override {
     return {in_shape_};
@@ -35,7 +26,10 @@ class DetectYOLOV5 final : public IDetectMethod {
                const std::map<std::string, VecInt>& shape_map,
                std::vector<VecBoxF>* Gboxes);
 
-  void ConvertDetections(float* data, const float* biases, const int num_km_,
+  void AmendBoxes(const std::vector<cv::Mat>& im_mats,
+                  std::vector<VecBoxF>* Gboxes) const;
+
+  void ConvertDetections(float* data, const float* biases, int num_km,
                          int out_h, int out_w, VecBoxF* boxes);
 
   Shadow::Network net_;
@@ -49,8 +43,6 @@ class DetectYOLOV5 final : public IDetectMethod {
   int in_num_, in_c_, in_h_, in_w_, num_classes_, version_;
   float nms_threshold_;
   bool is_bgr_, keep_ratio_;
-
-  void* device_data_ = nullptr;
 };
 
 }  // namespace Algorithm

@@ -8,11 +8,6 @@ namespace Algorithm {
 class DetectSSD final : public IDetectMethod {
  public:
   DetectSSD(const tron::MetaNetParam& meta_net_param, const Argument& argument);
-  ~DetectSSD() override {
-    if (device_data_ != nullptr) {
-      allocator_->free(device_data_);
-    }
-  }
 
   std::vector<VecInt> GetNetworkInputShapes() const override {
     return {in_shape_};
@@ -30,6 +25,9 @@ class DetectSSD final : public IDetectMethod {
                const std::map<std::string, VecInt>& shape_map,
                std::vector<VecBoxF>* Gboxes);
 
+  void AmendBoxes(const std::vector<cv::Mat>& im_mats,
+                  std::vector<VecBoxF>* Gboxes) const;
+
   Shadow::Network net_;
   VecFloat in_data_;
   VecInt in_shape_;
@@ -38,8 +36,6 @@ class DetectSSD final : public IDetectMethod {
   int in_num_, in_c_, in_h_, in_w_, num_classes_, background_label_id_;
   float threshold_, nms_threshold_;
   bool output_max_score_, output_normalized_box_, is_bgr_;
-
-  void* device_data_ = nullptr;
 };
 
 }  // namespace Algorithm

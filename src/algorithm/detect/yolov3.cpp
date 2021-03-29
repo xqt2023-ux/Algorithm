@@ -107,15 +107,12 @@ DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam& meta_net_param,
   SetOpenCVPipeLine(CreatePipeLine("OpenCVYOLOV3PipeLine", pipeline_argument));
 
   if (argument.GetSingleArgument<bool>("device_input", false)) {
-    device_data_ =
-        allocator_->malloc(max_batch_size_ * in_num_ * sizeof(float), nullptr);
+    device_data_ = AllocateData(max_batch_size_ * in_num_ * sizeof(float));
   }
 }
 
 void DetectYOLOV3::Predict(const std::vector<cv::Mat>& im_mats,
                            std::vector<VecBoxF>* Gboxes) {
-  Gboxes->clear();
-
   in_data_.resize(im_mats.size() * in_num_);
   for (int n = 0; n < im_mats.size(); ++n) {
     worker_->enqueue(
@@ -137,53 +134,12 @@ void DetectYOLOV3::Predict(const std::vector<cv::Mat>& im_mats,
 
   CHECK(worker_->empty());
 
-  CHECK_EQ(im_mats.size(), Gboxes->size());
-
-  for (int n = 0; n < im_mats.size(); ++n) {
-    const auto& im_mat = im_mats[n];
-    for (auto& box : Gboxes->at(n)) {
-      if (keep_ratio_) {
-        float left = 0, top = 0, scale_w = 0, scale_h = 0,
-              in_w_f = static_cast<float>(in_w_),
-              in_h_f = static_cast<float>(in_h_);
-        auto cols = static_cast<float>(im_mat.cols),
-             rows = static_cast<float>(im_mat.rows);
-        float w_div_h = cols / rows;
-        float resize_scale = in_w_f / in_h_f;
-        if (w_div_h <= resize_scale) {
-          left = std::round((rows * in_w_f - cols * in_h_f) / (2 * in_h_f));
-          scale_w = cols + 2 * left;
-          scale_h = rows;
-        } else {
-          top = std::round((cols * in_h_f - rows * in_w_f) / (2 * in_w_f));
-          scale_w = cols;
-          scale_h = rows + 2 * top;
-        }
-        box.xmin *= scale_w;
-        box.xmax *= scale_w;
-        box.ymin *= scale_h;
-        box.ymax *= scale_h;
-        box.xmin -= left;
-        box.xmax -= left;
-        box.ymin -= top;
-        box.ymax -= top;
-      } else {
-        box.xmin *= im_mat.cols;
-        box.xmax *= im_mat.cols;
-        box.ymin *= im_mat.rows;
-        box.ymax *= im_mat.rows;
-      }
-    }
-  }
+  AmendBoxes(im_mats, Gboxes);
 }
 
 void DetectYOLOV3::Predict(const std::vector<cv::Mat>& im_mats,
                            const std::vector<void*>& im_data,
                            std::vector<VecBoxF>* Gboxes) {
-  Gboxes->clear();
-
-  CHECK_EQ(im_mats.size(), im_data.size());
-
   const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
@@ -192,53 +148,14 @@ void DetectYOLOV3::Predict(const std::vector<cv::Mat>& im_mats,
     for (int b = 0; b < batch; ++b) {
       CHECK_NOTNULL(device_data_);
       allocator_->copy(in_num_ * sizeof(float), im_data[count++],
-                       static_cast<float*>(device_data_) + b * in_num_);
+                       static_cast<float*>(device_data_.get()) + b * in_num_);
     }
     allocator_->synchronize();
-
     in_shape_[0] = batch;
-
-    Process({{in_str_, device_data_}}, {{in_str_, in_shape_}}, Gboxes);
+    Process({{in_str_, device_data_.get()}}, {{in_str_, in_shape_}}, Gboxes);
   }
 
-  CHECK_EQ(im_mats.size(), Gboxes->size());
-
-  for (int n = 0; n < im_mats.size(); ++n) {
-    const auto& im_mat = im_mats[n];
-    for (auto& box : Gboxes->at(n)) {
-      if (keep_ratio_) {
-        float left = 0, top = 0, scale_w = 0, scale_h = 0,
-              in_w_f = static_cast<float>(in_w_),
-              in_h_f = static_cast<float>(in_h_);
-        auto cols = static_cast<float>(im_mat.cols),
-             rows = static_cast<float>(im_mat.rows);
-        float w_div_h = cols / rows;
-        float resize_scale = in_w_f / in_h_f;
-        if (w_div_h <= resize_scale) {
-          left = std::round((rows * in_w_f - cols * in_h_f) / (2 * in_h_f));
-          scale_w = cols + 2 * left;
-          scale_h = rows;
-        } else {
-          top = std::round((cols * in_h_f - rows * in_w_f) / (2 * in_w_f));
-          scale_w = cols;
-          scale_h = rows + 2 * top;
-        }
-        box.xmin *= scale_w;
-        box.xmax *= scale_w;
-        box.ymin *= scale_h;
-        box.ymax *= scale_h;
-        box.xmin -= left;
-        box.xmax -= left;
-        box.ymin -= top;
-        box.ymax -= top;
-      } else {
-        box.xmin *= im_mat.cols;
-        box.xmax *= im_mat.cols;
-        box.ymin *= im_mat.rows;
-        box.ymax *= im_mat.rows;
-      }
-    }
-  }
+  AmendBoxes(im_mats, Gboxes);
 }
 
 void DetectYOLOV3::Process(const std::map<std::string, void*>& data_map,
@@ -293,7 +210,49 @@ void DetectYOLOV3::Process(const std::map<std::string, void*>& data_map,
         }
       }
     }
-    Gboxes->push_back(std::move(Helper::NMS(boxes, nms_threshold_)));
+    Gboxes->push_back(Helper::NMS(boxes, nms_threshold_));
+  }
+}
+
+void DetectYOLOV3::AmendBoxes(const std::vector<cv::Mat>& im_mats,
+                              std::vector<VecBoxF>* Gboxes) const {
+  CHECK_EQ(im_mats.size(), Gboxes->size());
+
+  for (int n = 0; n < im_mats.size(); ++n) {
+    const auto& im_mat = im_mats[n];
+    for (auto& box : Gboxes->at(n)) {
+      if (keep_ratio_) {
+        float left = 0, top = 0, scale_w = 0, scale_h = 0,
+              in_w_f = static_cast<float>(in_w_),
+              in_h_f = static_cast<float>(in_h_);
+        auto cols = static_cast<float>(im_mat.cols),
+             rows = static_cast<float>(im_mat.rows);
+        float w_div_h = cols / rows;
+        float resize_scale = in_w_f / in_h_f;
+        if (w_div_h <= resize_scale) {
+          left = std::round((rows * in_w_f - cols * in_h_f) / (2 * in_h_f));
+          scale_w = cols + 2 * left;
+          scale_h = rows;
+        } else {
+          top = std::round((cols * in_h_f - rows * in_w_f) / (2 * in_w_f));
+          scale_w = cols;
+          scale_h = rows + 2 * top;
+        }
+        box.xmin *= scale_w;
+        box.xmax *= scale_w;
+        box.ymin *= scale_h;
+        box.ymax *= scale_h;
+        box.xmin -= left;
+        box.xmax -= left;
+        box.ymin -= top;
+        box.ymax -= top;
+      } else {
+        box.xmin *= im_mat.cols;
+        box.xmax *= im_mat.cols;
+        box.ymin *= im_mat.rows;
+        box.ymax *= im_mat.rows;
+      }
+    }
   }
 }
 

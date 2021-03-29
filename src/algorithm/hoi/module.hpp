@@ -14,9 +14,10 @@ class IHoiMethod : public IMethod {
 
   virtual void Predict(const std::vector<cv::Mat>& im_mats,
                        const std::vector<void*>& im_data,
-                       std::vector<VecRelF>* Grels) {
-    LOG(FATAL) << "Using device data to predict is not implement";
-  }
+                       std::vector<VecRelF>* Grels) = 0;
+
+ protected:
+  std::shared_ptr<void> device_data_ = nullptr;
 };
 
 #define REGISTER_HOI_METHOD(name, ...) REGISTER_METHOD(Hoi(name), __VA_ARGS__)

@@ -100,6 +100,15 @@ class IMethod {
     convert->Run(inputs, outputs);
   }
 
+  std::shared_ptr<void> AllocateData(size_t size) {
+    return std::shared_ptr<void>(allocator_->malloc(size, nullptr),
+                                 [this](void* data) {
+                                   if (data != nullptr) {
+                                     allocator_->free(data);
+                                   }
+                                 });
+  }
+
   int max_batch_size_ = 8;
 
   Argument network_argument_;

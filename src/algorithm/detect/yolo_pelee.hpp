@@ -9,11 +9,6 @@ class DetectYOLOPelee final : public IDetectMethod {
  public:
   DetectYOLOPelee(const tron::MetaNetParam& meta_net_param,
                   const Argument& argument);
-  ~DetectYOLOPelee() override {
-    if (device_data_ != nullptr) {
-      allocator_->free(device_data_);
-    }
-  }
 
   std::vector<VecInt> GetNetworkInputShapes() const override {
     return {in_shape_};
@@ -31,23 +26,24 @@ class DetectYOLOPelee final : public IDetectMethod {
                const std::map<std::string, VecInt>& shape_map,
                std::vector<VecBoxF>* Gboxes);
 
-  void ConvertDetections(float* data, const float* biases, const int num_km_,
+  void AmendBoxes(const std::vector<cv::Mat>& im_mats,
+                  std::vector<VecBoxF>* Gboxes) const;
+
+  void ConvertDetections(float* data, const float* biases, int num_km,
                          int out_h, int out_w, VecBoxF* boxes);
 
   Shadow::Network net_;
   VecFloat in_data_;
   VecInt in_shape_;
-  VecFloat biases_, threshold_;
+  VecFloat threshold_;
   std::string in_str_;
   VecString out_str_;
   VecInt masks_;
   VecFloat anchors_;
   int in_num_, in_c_, in_h_, in_w_;
-  int num_classes_, num_km_, version_;
+  int num_classes_, version_;
   float nms_threshold_;
   bool is_bgr_, keep_ratio_;
-
-  void* device_data_ = nullptr;
 };
 
 }  // namespace Algorithm

@@ -28,7 +28,16 @@ void Normalize(VecFloat& feature) {
 }
 
 template <typename T>
-inline T Size(const Box<T>& box) {
+void Clip(const Box<T>& box, Box<T>* clip_box, T x_min, T y_min, T x_max,
+          T y_max) {
+  clip_box->xmin = std::max(std::min(box.xmin, x_max), x_min);
+  clip_box->ymin = std::max(std::min(box.ymin, y_max), y_min);
+  clip_box->xmax = std::max(std::min(box.xmax, x_max), x_min);
+  clip_box->ymax = std::max(std::min(box.ymax, y_max), y_min);
+}
+
+template <typename T>
+T Size(const Box<T>& box) {
   return (box.xmax - box.xmin) * (box.ymax - box.ymin);
 }
 
@@ -92,6 +101,12 @@ std::vector<Box<T>> NMS(const std::vector<Box<T>>& boxes, float iou_threshold) {
 }
 
 // Explicit instantiation
+template void Clip(const BoxI&, BoxI*, int, int, int, int);
+template void Clip(const BoxF&, BoxF*, float, float, float, float);
+
+template int Size(const BoxI&);
+template float Size(const BoxF&);
+
 template float Intersection(const BoxI&, const BoxI&);
 template float Intersection(const BoxF&, const BoxF&);
 

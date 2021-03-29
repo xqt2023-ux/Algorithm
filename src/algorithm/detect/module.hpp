@@ -14,9 +14,10 @@ class IDetectMethod : public IMethod {
 
   virtual void Predict(const std::vector<cv::Mat>& im_mats,
                        const std::vector<void*>& im_data,
-                       std::vector<VecBoxF>* Gboxes) {
-    LOG(FATAL) << "Using device data to predict is not implement";
-  }
+                       std::vector<VecBoxF>* Gboxes) = 0;
+
+ protected:
+  std::shared_ptr<void> device_data_ = nullptr;
 };
 
 #define REGISTER_DETECT_METHOD(name, ...) \

@@ -1,7 +1,3 @@
-//
-// Created by yankai on 2021/1/21.
-//
-
 #include "ppdm.hpp"
 
 namespace Algorithm {
@@ -50,15 +46,12 @@ HOIPPDM::HOIPPDM(const tron::MetaNetParam& meta_net_param,
   SetOpenCVPipeLine(CreatePipeLine("OpenCVYOLOV3PipeLine", pipeline_argument));
 
   if (argument.GetSingleArgument<bool>("device_input", false)) {
-    device_data_ =
-        allocator_->malloc(max_batch_size_ * in_num_ * sizeof(float), nullptr);
+    device_data_ = AllocateData(max_batch_size_ * in_num_ * sizeof(float));
   }
 }
 
 void HOIPPDM::Predict(const std::vector<cv::Mat>& im_mats,
                       std::vector<VecRelF>* Grels) {
-  Grels->clear();
-
   in_data_.resize(im_mats.size() * in_num_);
   for (int n = 0; n < im_mats.size(); ++n) {
     worker_->enqueue(
@@ -80,67 +73,12 @@ void HOIPPDM::Predict(const std::vector<cv::Mat>& im_mats,
 
   CHECK(worker_->empty());
 
-  CHECK_EQ(im_mats.size(), Grels->size());
-
-  for (int n = 0; n < im_mats.size(); ++n) {
-    const auto& im_mat = im_mats[n];
-    for (auto& rel : Grels->at(n)) {
-      if (keep_ratio_) {
-        float left = 0, top = 0, scale_w = 0, scale_h = 0,
-              in_w_f = static_cast<float>(in_w_),
-              in_h_f = static_cast<float>(in_h_);
-        auto cols = static_cast<float>(im_mat.cols),
-             rows = static_cast<float>(im_mat.rows);
-        float w_div_h = cols / rows;
-        float resize_scale = in_w_f / in_h_f;
-        if (w_div_h <= resize_scale) {
-          left = std::round((rows * in_w_f - cols * in_h_f) / (2 * in_h_f));
-          scale_w = cols + 2 * left;
-          scale_h = rows;
-        } else {
-          top = std::round((cols * in_h_f - rows * in_w_f) / (2 * in_w_f));
-          scale_w = cols;
-          scale_h = rows + 2 * top;
-        }
-        rel.box_obj.xmin *= scale_w / (in_w_ * 1.0);
-        rel.box_obj.xmax *= scale_w / (in_w_ * 1.0);
-        rel.box_obj.ymin *= scale_h / (in_h_ * 1.0);
-        rel.box_obj.ymax *= scale_h / (in_h_ * 1.0);
-        rel.box_obj.xmin -= left;
-        rel.box_obj.xmax -= left;
-        rel.box_obj.ymin -= top;
-        rel.box_obj.ymax -= top;
-
-        rel.box_sub.xmin *= scale_w / (in_w_ * 1.0);
-        rel.box_sub.xmax *= scale_w / (in_w_ * 1.0);
-        rel.box_sub.ymin *= scale_h / (in_h_ * 1.0);
-        rel.box_sub.ymax *= scale_h / (in_h_ * 1.0);
-        rel.box_sub.xmin -= left;
-        rel.box_sub.xmax -= left;
-        rel.box_sub.ymin -= top;
-        rel.box_sub.ymax -= top;
-      } else {
-        rel.box_obj.xmin *= im_mat.cols / (in_w_ * 1.0);
-        rel.box_obj.xmax *= im_mat.cols / (in_w_ * 1.0);
-        rel.box_obj.ymin *= im_mat.rows / (in_h_ * 1.0);
-        rel.box_obj.ymax *= im_mat.rows / (in_h_ * 1.0);
-
-        rel.box_sub.xmin *= im_mat.cols / (in_w_ * 1.0);
-        rel.box_sub.xmax *= im_mat.cols / (in_w_ * 1.0);
-        rel.box_sub.ymin *= im_mat.rows / (in_h_ * 1.0);
-        rel.box_sub.ymax *= im_mat.rows / (in_h_ * 1.0);
-      }
-    }
-  }
+  AmendBoxes(im_mats, Grels);
 }
 
 void HOIPPDM::Predict(const std::vector<cv::Mat>& im_mats,
                       const std::vector<void*>& im_data,
                       std::vector<VecRelF>* Grels) {
-  Grels->clear();
-
-  CHECK_EQ(im_mats.size(), im_data.size());
-
   const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
@@ -149,67 +87,14 @@ void HOIPPDM::Predict(const std::vector<cv::Mat>& im_mats,
     for (int b = 0; b < batch; ++b) {
       CHECK_NOTNULL(device_data_);
       allocator_->copy(in_num_ * sizeof(float), im_data[count++],
-                       static_cast<float*>(device_data_) + b * in_num_);
+                       static_cast<float*>(device_data_.get()) + b * in_num_);
     }
     allocator_->synchronize();
-
     in_shape_[0] = batch;
-
-    Process({{in_str_, device_data_}}, {{in_str_, in_shape_}}, Grels);
+    Process({{in_str_, device_data_.get()}}, {{in_str_, in_shape_}}, Grels);
   }
 
-  CHECK_EQ(im_mats.size(), Grels->size());
-
-  for (int n = 0; n < im_mats.size(); ++n) {
-    const auto& im_mat = im_mats[n];
-    for (auto& rel : Grels->at(n)) {
-      if (keep_ratio_) {
-        float left = 0, top = 0, scale_w = 0, scale_h = 0,
-              in_w_f = static_cast<float>(in_w_),
-              in_h_f = static_cast<float>(in_h_);
-        auto cols = static_cast<float>(im_mat.cols),
-             rows = static_cast<float>(im_mat.rows);
-        float w_div_h = cols / rows;
-        float resize_scale = in_w_f / in_h_f;
-        if (w_div_h <= resize_scale) {
-          left = std::round((rows * in_w_f - cols * in_h_f) / (2 * in_h_f));
-          scale_w = cols + 2 * left;
-          scale_h = rows;
-        } else {
-          top = std::round((cols * in_h_f - rows * in_w_f) / (2 * in_w_f));
-          scale_w = cols;
-          scale_h = rows + 2 * top;
-        }
-        rel.box_obj.xmin *= scale_w / (in_w_ * 1.0);
-        rel.box_obj.xmax *= scale_w / (in_w_ * 1.0);
-        rel.box_obj.ymin *= scale_h / (in_h_ * 1.0);
-        rel.box_obj.ymax *= scale_h / (in_h_ * 1.0);
-        rel.box_obj.xmin -= left;
-        rel.box_obj.xmax -= left;
-        rel.box_obj.ymin -= top;
-        rel.box_obj.ymax -= top;
-
-        rel.box_sub.xmin *= scale_w / (in_w_ * 1.0);
-        rel.box_sub.xmax *= scale_w / (in_w_ * 1.0);
-        rel.box_sub.ymin *= scale_h / (in_h_ * 1.0);
-        rel.box_sub.ymax *= scale_h / (in_h_ * 1.0);
-        rel.box_sub.xmin -= left;
-        rel.box_sub.xmax -= left;
-        rel.box_sub.ymin -= top;
-        rel.box_sub.ymax -= top;
-      } else {
-        rel.box_obj.xmin *= im_mat.cols / (in_w_ * 1.0);
-        rel.box_obj.xmax *= im_mat.cols / (in_w_ * 1.0);
-        rel.box_obj.ymin *= im_mat.rows / (in_h_ * 1.0);
-        rel.box_obj.ymax *= im_mat.rows / (in_h_ * 1.0);
-
-        rel.box_sub.xmin *= im_mat.cols / (in_w_ * 1.0);
-        rel.box_sub.xmax *= im_mat.cols / (in_w_ * 1.0);
-        rel.box_sub.ymin *= im_mat.rows / (in_h_ * 1.0);
-        rel.box_sub.ymax *= im_mat.rows / (in_h_ * 1.0);
-      }
-    }
-  }
+  AmendBoxes(im_mats, Grels);
 }
 
 inline void map_top_k(float* map_data, int data_size,
@@ -430,6 +315,62 @@ void HOIPPDM::Process(const std::map<std::string, void*>& data_map,
     }
     DecodePPDM(out_datas, out_shapes, rels);
     Grels->push_back(std::move(rels));
+  }
+}
+
+void HOIPPDM::AmendBoxes(const std::vector<cv::Mat>& im_mats,
+                         std::vector<VecRelF>* Grels) const {
+  CHECK_EQ(im_mats.size(), Grels->size());
+
+  for (int n = 0; n < im_mats.size(); ++n) {
+    const auto& im_mat = im_mats[n];
+    for (auto& rel : Grels->at(n)) {
+      if (keep_ratio_) {
+        float left = 0, top = 0, scale_w = 0, scale_h = 0,
+              in_w_f = static_cast<float>(in_w_),
+              in_h_f = static_cast<float>(in_h_);
+        auto cols = static_cast<float>(im_mat.cols),
+             rows = static_cast<float>(im_mat.rows);
+        float w_div_h = cols / rows;
+        float resize_scale = in_w_f / in_h_f;
+        if (w_div_h <= resize_scale) {
+          left = std::round((rows * in_w_f - cols * in_h_f) / (2 * in_h_f));
+          scale_w = cols + 2 * left;
+          scale_h = rows;
+        } else {
+          top = std::round((cols * in_h_f - rows * in_w_f) / (2 * in_w_f));
+          scale_w = cols;
+          scale_h = rows + 2 * top;
+        }
+        rel.box_obj.xmin *= scale_w / (in_w_ * 1.0);
+        rel.box_obj.xmax *= scale_w / (in_w_ * 1.0);
+        rel.box_obj.ymin *= scale_h / (in_h_ * 1.0);
+        rel.box_obj.ymax *= scale_h / (in_h_ * 1.0);
+        rel.box_obj.xmin -= left;
+        rel.box_obj.xmax -= left;
+        rel.box_obj.ymin -= top;
+        rel.box_obj.ymax -= top;
+
+        rel.box_sub.xmin *= scale_w / (in_w_ * 1.0);
+        rel.box_sub.xmax *= scale_w / (in_w_ * 1.0);
+        rel.box_sub.ymin *= scale_h / (in_h_ * 1.0);
+        rel.box_sub.ymax *= scale_h / (in_h_ * 1.0);
+        rel.box_sub.xmin -= left;
+        rel.box_sub.xmax -= left;
+        rel.box_sub.ymin -= top;
+        rel.box_sub.ymax -= top;
+      } else {
+        rel.box_obj.xmin *= im_mat.cols / (in_w_ * 1.0);
+        rel.box_obj.xmax *= im_mat.cols / (in_w_ * 1.0);
+        rel.box_obj.ymin *= im_mat.rows / (in_h_ * 1.0);
+        rel.box_obj.ymax *= im_mat.rows / (in_h_ * 1.0);
+
+        rel.box_sub.xmin *= im_mat.cols / (in_w_ * 1.0);
+        rel.box_sub.xmax *= im_mat.cols / (in_w_ * 1.0);
+        rel.box_sub.ymin *= im_mat.rows / (in_h_ * 1.0);
+        rel.box_sub.ymax *= im_mat.rows / (in_h_ * 1.0);
+      }
+    }
   }
 }
 

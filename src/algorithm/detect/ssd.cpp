@@ -42,15 +42,12 @@ DetectSSD::DetectSSD(const tron::MetaNetParam& meta_net_param,
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 
   if (argument.GetSingleArgument<bool>("device_input", false)) {
-    device_data_ =
-        allocator_->malloc(max_batch_size_ * in_num_ * sizeof(float), nullptr);
+    device_data_ = AllocateData(max_batch_size_ * in_num_ * sizeof(float));
   }
 }
 
 void DetectSSD::Predict(const std::vector<cv::Mat>& im_mats,
                         std::vector<VecBoxF>* Gboxes) {
-  Gboxes->clear();
-
   in_data_.resize(im_mats.size() * in_num_);
   for (int n = 0; n < im_mats.size(); ++n) {
     worker_->enqueue(
@@ -72,38 +69,12 @@ void DetectSSD::Predict(const std::vector<cv::Mat>& im_mats,
 
   CHECK(worker_->empty());
 
-  CHECK_EQ(im_mats.size(), Gboxes->size());
-
-  for (int n = 0; n < im_mats.size(); ++n) {
-    const auto& im_mat = im_mats[n];
-    for (auto& box : Gboxes->at(n)) {
-      box.xmin *= im_mat.cols;
-      box.xmax *= im_mat.cols;
-      box.ymin *= im_mat.rows;
-      box.ymax *= im_mat.rows;
-    }
-  }
-
-  if (!output_normalized_box_) {
-    for (int n = 0; n < im_mats.size(); ++n) {
-      const auto& im_mat = im_mats[n];
-      for (auto& box : Gboxes->at(n)) {
-        box.xmin /= in_w_;
-        box.xmax /= in_w_;
-        box.ymin /= in_h_;
-        box.ymax /= in_h_;
-      }
-    }
-  }
+  AmendBoxes(im_mats, Gboxes);
 }
 
 void DetectSSD::Predict(const std::vector<cv::Mat>& im_mats,
                         const std::vector<void*>& im_data,
                         std::vector<VecBoxF>* Gboxes) {
-  Gboxes->clear();
-
-  CHECK_EQ(im_mats.size(), im_data.size());
-
   const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
@@ -112,38 +83,14 @@ void DetectSSD::Predict(const std::vector<cv::Mat>& im_mats,
     for (int b = 0; b < batch; ++b) {
       CHECK_NOTNULL(device_data_);
       allocator_->copy(in_num_ * sizeof(float), im_data[count++],
-                       static_cast<float*>(device_data_) + b * in_num_);
+                       static_cast<float*>(device_data_.get()) + b * in_num_);
     }
     allocator_->synchronize();
-
     in_shape_[0] = batch;
-
-    Process({{in_str_, device_data_}}, {{in_str_, in_shape_}}, Gboxes);
+    Process({{in_str_, device_data_.get()}}, {{in_str_, in_shape_}}, Gboxes);
   }
 
-  CHECK_EQ(im_mats.size(), Gboxes->size());
-
-  for (int n = 0; n < im_mats.size(); ++n) {
-    const auto& im_mat = im_mats[n];
-    for (auto& box : Gboxes->at(n)) {
-      box.xmin *= im_mat.cols;
-      box.xmax *= im_mat.cols;
-      box.ymin *= im_mat.rows;
-      box.ymax *= im_mat.rows;
-    }
-  }
-
-  if (!output_normalized_box_) {
-    for (int n = 0; n < im_mats.size(); ++n) {
-      const auto& im_mat = im_mats[n];
-      for (auto& box : Gboxes->at(n)) {
-        box.xmin /= in_w_;
-        box.xmax /= in_w_;
-        box.ymin /= in_h_;
-        box.ymax /= in_h_;
-      }
-    }
-  }
+  AmendBoxes(im_mats, Gboxes);
 }
 
 void DetectSSD::Process(const std::map<std::string, void*>& data_map,
@@ -199,7 +146,33 @@ void DetectSSD::Process(const std::map<std::string, void*>& data_map,
         }
       }
     }
-    Gboxes->push_back(std::move(Helper::NMS(boxes, nms_threshold_)));
+    Gboxes->push_back(Helper::NMS(boxes, nms_threshold_));
+  }
+}
+
+void DetectSSD::AmendBoxes(const std::vector<cv::Mat>& im_mats,
+                           std::vector<VecBoxF>* Gboxes) const {
+  CHECK_EQ(im_mats.size(), Gboxes->size());
+
+  for (int n = 0; n < im_mats.size(); ++n) {
+    const auto& im_mat = im_mats[n];
+    for (auto& box : Gboxes->at(n)) {
+      box.xmin *= im_mat.cols;
+      box.xmax *= im_mat.cols;
+      box.ymin *= im_mat.rows;
+      box.ymax *= im_mat.rows;
+    }
+  }
+
+  if (!output_normalized_box_) {
+    for (int n = 0; n < im_mats.size(); ++n) {
+      for (auto& box : Gboxes->at(n)) {
+        box.xmin /= in_w_;
+        box.xmax /= in_w_;
+        box.ymin /= in_h_;
+        box.ymax /= in_h_;
+      }
+    }
   }
 }
 
