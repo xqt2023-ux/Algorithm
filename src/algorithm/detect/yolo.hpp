@@ -29,19 +29,19 @@ class DetectYOLO final : public IDetectMethod {
   void AmendBoxes(const std::vector<cv::Mat>& im_mats,
                   std::vector<VecBoxF>* Gboxes) const;
 
-  void ConvertDetections(float* data, const float* biases, int out_h, int out_w,
-                         VecBoxF* boxes);
+  void ConvertDetections(float* data, const float* biases, int num_km,
+                         int out_h, int out_w, VecBoxF* boxes);
 
   Shadow::Network net_;
   VecFloat in_data_;
   VecInt in_shape_;
-  VecFloat biases_;
   std::string in_str_;
   VecString out_str_;
-  int in_num_, in_c_, in_h_, in_w_;
-  int num_classes_, num_km_, version_;
-  float threshold_, nms_threshold_;
-  bool is_bgr_;
+  VecInt masks_;
+  VecFloat threshold_, anchors_, padding_value_;
+  int in_num_, in_c_, in_h_, in_w_, num_classes_, version_;
+  float nms_threshold_;
+  bool is_bgr_, keep_ratio_;
 };
 
 }  // namespace Algorithm

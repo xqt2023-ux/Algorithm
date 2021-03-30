@@ -23,19 +23,36 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param,
   in_w_ = in_shape_[3];
   in_num_ = in_c_ * in_h_ * in_w_;
 
-  threshold_ = net_.get_single_argument<float>("threshold", 0.3);
-  nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3);
   num_classes_ = net_.get_single_argument<int>("num_classes", 80);
-  version_ = net_.get_single_argument<int>("version", 3);
-  num_km_ = net_.get_single_argument<int>("num_km", 3);
-  biases_ = net_.get_repeated_argument<float>("biases");
+  threshold_ = net_.get_repeated_argument<float>("threshold");
+  if (threshold_.empty()) {
+    threshold_ = VecFloat(num_classes_,
+                          net_.get_single_argument<float>("threshold", 0.3));
+  }
+  nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3);
+  version_ = net_.get_single_argument<int>("version", 5);
+  masks_ = net_.get_repeated_argument<int>("masks");
+  anchors_ = net_.get_repeated_argument<float>("anchors");
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
+  keep_ratio_ = net_.get_single_argument<bool>("keep_ratio", true);
+  if (version_ == 5) {
+    padding_value_ = net_.get_repeated_argument<float>("padding_value",
+                                                       {114.0, 114.0, 114.0});
+  } else {
+    padding_value_ = net_.get_repeated_argument<float>(
+        "padding_value", {103.53, 116.28, 123.675});
+  }
 
-  CHECK_EQ(out_str_.size(), biases_.size() / num_km_ / 2);
+  CHECK_EQ(threshold_.size(), num_classes_);
+  CHECK_EQ(out_str_.size(), masks_.size());
+  CHECK_EQ(anchors_.size(),
+           2 * std::accumulate(masks_.begin(), masks_.end(), 0));
 
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
+  pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
+  pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 
   if (argument.GetSingleArgument<bool>("device_input", false)) {
@@ -101,20 +118,20 @@ void DetectYOLO::Process(const std::map<std::string, void*>& data_map,
 
   for (int b = 0; b < in_shape_[0]; ++b) {
     VecBoxF all_boxes;
+    const auto* anchors_ptr = anchors_.data();
     for (int n = 0; n < out_str_.size(); ++n) {
       const auto& out_shape = net_.GetBlobShapeByName<float>(out_str_[n]);
       const auto* out_data = net_.GetBlobDataByName<float>(out_str_[n]);
 
-      int out_num = 1;
-      for (int d = 1; d < out_shape.size(); ++d) {
-        out_num *= out_shape[d];
-      }
+      int out_num = std::accumulate(out_shape.begin() + 1, out_shape.end(), 1,
+                                    std::multiplies<int>());
 
       VecBoxF boxes;
-      ConvertDetections(const_cast<float*>(out_data) + b * out_num,
-                        &biases_[n * num_km_ * 2], out_shape[1], out_shape[2],
-                        &boxes);
-      all_boxes.insert(all_boxes.begin(), boxes.begin(), boxes.end());
+      ConvertDetections(const_cast<float*>(out_data) + b * out_num, anchors_ptr,
+                        masks_[n], out_shape[1], out_shape[2], &boxes);
+      all_boxes.insert(all_boxes.end(), boxes.begin(), boxes.end());
+
+      anchors_ptr += 2 * masks_[n];
     }
     Gboxes->push_back(Helper::NMS(all_boxes, nms_threshold_));
   }
@@ -127,10 +144,23 @@ void DetectYOLO::AmendBoxes(const std::vector<cv::Mat>& im_mats,
   for (int n = 0; n < im_mats.size(); ++n) {
     const auto& im_mat = im_mats[n];
     for (auto& box : Gboxes->at(n)) {
-      box.xmin *= im_mat.cols;
-      box.xmax *= im_mat.cols;
-      box.ymin *= im_mat.rows;
-      box.ymax *= im_mat.rows;
+      if (keep_ratio_) {
+        float r = std::min(in_h_ / static_cast<float>(im_mat.rows),
+                           in_w_ / static_cast<float>(im_mat.cols));
+        int im_r_h = static_cast<int>(im_mat.rows * r),
+            im_r_w = static_cast<int>(im_mat.cols * r);
+        int pad_h = in_h_ - im_r_h, pad_w = in_w_ - im_r_w;
+        int top = pad_h - pad_h / 2, left = pad_w - pad_w / 2;
+        box.xmin = (box.xmin * in_w_ - left) / r;
+        box.xmax = (box.xmax * in_w_ - left) / r;
+        box.ymin = (box.ymin * in_h_ - top) / r;
+        box.ymax = (box.ymax * in_h_ - top) / r;
+      } else {
+        box.xmin *= im_mat.cols;
+        box.xmax *= im_mat.cols;
+        box.ymin *= im_mat.rows;
+        box.ymax *= im_mat.rows;
+      }
     }
   }
 }
@@ -159,10 +189,14 @@ inline void ActivateSoftmax(int version, float* data, int classes, int num_km,
     int offset = n * (4 + 1 + classes);
     data[offset + 0] = activate(data[offset + 0]);
     data[offset + 1] = activate(data[offset + 1]);
+    if (version == 5) {
+      data[offset + 2] = activate(data[offset + 2]);
+      data[offset + 3] = activate(data[offset + 3]);
+    }
     data[offset + 4] = activate(data[offset + 4]);
     if (version == 2) {
       softmax(data + offset + 5, classes);
-    } else if (version == 3) {
+    } else if (version == 3 || version == 5) {
       for (int c = 0; c < classes; ++c) {
         data[offset + 5 + c] = activate(data[offset + 5 + c]);
       }
@@ -174,8 +208,7 @@ inline void ActivateSoftmax(int version, float* data, int classes, int num_km,
 
 inline void ConvertBoxes(int version, const float* data, const float* biases,
                          int classes, int num_km, int in_h, int in_w, int out_h,
-                         int out_w, float threshold, VecBoxF* boxes) {
-  boxes->clear();
+                         int out_w, const VecFloat& threshold, VecBoxF* boxes) {
   for (int n = 0; n < out_h * out_w * num_km; ++n) {
     int s = n / num_km, k = n % num_km;
     int row = s / out_w, col = s % out_w;
@@ -191,13 +224,20 @@ inline void ConvertBoxes(int version, const float* data, const float* biases,
         max_index = c;
       }
     }
-    if (max_score > threshold) {
-      float x = (data[offset + 0] + col) / out_w;
-      float y = (data[offset + 1] + row) / out_h;
-      float w = std::exp(data[offset + 2]) * biases[2 * k] / out_w;
-      float h = std::exp(data[offset + 3]) * biases[2 * k + 1] / out_h;
-
-      if (version == 3) {
+    if (max_score > threshold[max_index]) {
+      float x, y, w, h;
+      if (version == 5) {
+        x = (data[offset + 0] * 2.f - 0.5f + col) / out_w;
+        y = (data[offset + 1] * 2.f - 0.5f + row) / out_h;
+        w = 4 * data[offset + 2] * data[offset + 2] * biases[2 * k] / out_w;
+        h = 4 * data[offset + 3] * data[offset + 3] * biases[2 * k + 1] / out_h;
+      } else {
+        x = (data[offset + 0] + col) / out_w;
+        y = (data[offset + 1] + row) / out_h;
+        w = std::exp(data[offset + 2]) * biases[2 * k] / out_w;
+        h = std::exp(data[offset + 3]) * biases[2 * k + 1] / out_h;
+      }
+      if (version == 3 || version == 5) {
         w = w * out_w / in_w;
         h = h * out_h / in_h;
       }
@@ -214,13 +254,14 @@ inline void ConvertBoxes(int version, const float* data, const float* biases,
   }
 }
 
-void DetectYOLO::ConvertDetections(float* data, const float* biases, int out_h,
-                                   int out_w, VecBoxF* boxes) {
-  ActivateSoftmax(version_, data, num_classes_, num_km_, out_h, out_w);
-  ConvertBoxes(version_, data, biases, num_classes_, num_km_, in_h_, in_w_,
+void DetectYOLO::ConvertDetections(float* data, const float* biases, int num_km,
+                                   int out_h, int out_w, VecBoxF* boxes) {
+  ActivateSoftmax(version_, data, num_classes_, num_km, out_h, out_w);
+  ConvertBoxes(version_, data, biases, num_classes_, num_km, in_h_, in_w_,
                out_h, out_w, threshold_, boxes);
 }
 
-REGISTER_DETECT_METHOD(yolo, DetectYOLO);
+REGISTER_DETECT_METHOD(yolo_pelee, DetectYOLO);
+REGISTER_DETECT_METHOD(yolov5, DetectYOLO);
 
 }  // namespace Algorithm
