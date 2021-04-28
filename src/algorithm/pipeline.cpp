@@ -1,9 +1,5 @@
 #include "interface.hpp"
 
-#if defined(USE_Simd)
-#include "Simd/SimdLib.h"
-#endif
-
 namespace Algorithm {
 
 class OpenCVResizePipeLine : public IPipeLine {
@@ -44,34 +40,20 @@ class OpenCVResizePipeLine : public IPipeLine {
         int im_r_h = static_cast<int>(im_src.rows * r),
             im_r_w = static_cast<int>(im_src.cols * r);
 
-#if defined(USE_Simd)
-        im_dst = cv::Mat(im_r_h, im_r_w, im_src.type());
-        SimdResizeBilinear(im_src.data, im_src.cols, im_src.rows, im_src.step,
-                           im_dst.data, im_dst.cols, im_dst.rows, im_dst.step,
-                           im_src.channels());
-#else
-        cv::resize(im_src, im_dst, cv::Size(im_r_w, im_r_h));
-#endif
-
         int pad_h = height_ - im_r_h, pad_w = width_ - im_r_w;
 
         int bottom = align_center_ ? pad_h / 2 : pad_h;
         int right = align_center_ ? pad_w / 2 : pad_w;
         int top = pad_h - bottom, left = pad_w - right;
 
-        cv::copyMakeBorder(im_dst, im_dst, top, bottom, left, right,
-                           cv::BORDER_CONSTANT,
-                           cv::Scalar(padding_value_[0], padding_value_[1],
-                                      padding_value_[2]));
+        im_dst = cv::Mat(height_, width_, im_src.type(),
+                         cv::Scalar(padding_value_[0], padding_value_[1],
+                                    padding_value_[2]));
+
+        cv::resize(im_src, im_dst(cv::Rect(left, top, im_r_w, im_r_h)),
+                   cv::Size(im_r_w, im_r_h));
       } else {
-#if defined(USE_Simd)
-        im_dst = cv::Mat(height_, width_, im_src.type());
-        SimdResizeBilinear(im_src.data, im_src.cols, im_src.rows, im_src.step,
-                           im_dst.data, im_dst.cols, im_dst.rows, im_dst.step,
-                           im_src.channels());
-#else
         cv::resize(im_src, im_dst, cv::Size(width_, height_));
-#endif
       }
     }
 
