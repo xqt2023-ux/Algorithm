@@ -5,8 +5,8 @@ stages:
   - check
 
 before_script:
-  - sed -i s/archive.ubuntu.com/mirrors.tuna.tsinghua.edu.cn/g /etc/apt/sources.list
-  - sed -i s/security.ubuntu.com/mirrors.tuna.tsinghua.edu.cn/g /etc/apt/sources.list
+  - sed -i s/archive.ubuntu.com/mirrors.bfsu.edu.cn/g /etc/apt/sources.list
+  - sed -i s/security.ubuntu.com/mirrors.bfsu.edu.cn/g /etc/apt/sources.list
   - export DEBIAN_FRONTEND=noninteractive
   - apt update -y -qq && apt install -y -qq --no-install-recommends git
 
