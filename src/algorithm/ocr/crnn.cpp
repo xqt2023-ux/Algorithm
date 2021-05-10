@@ -40,12 +40,18 @@ void OCRCRNN::Predict(const std::vector<cv::Mat>& im_mats,
   for (int n = 0; n < im_mats.size(); ++n) {
     worker_->enqueue(
         [this](const cv::Mat& im_mat, void* data) {
-          cv::Mat im_gray, im_dst;
-          cv::cvtColor(im_mat, im_gray, cv::COLOR_BGR2GRAY);
-          if (do_equalize_hist_) {
-            cv::equalizeHist(im_gray, im_gray);
+          cv::Mat im_dst;
+          if (in_c_ == 1) {
+            cv::Mat im_gray;
+            cv::cvtColor(im_mat, im_gray, cv::COLOR_BGR2GRAY);
+            if (do_equalize_hist_) {
+              cv::equalizeHist(im_gray, im_gray);
+            }
+            ocv_pipeline_->Run({&im_gray}, {&im_dst});
+          } else {
+            ocv_pipeline_->Run({&im_mat}, {&im_dst});
           }
-          ocv_pipeline_->Run({&im_gray}, {&im_dst});
+
           RunOpenCVConvert({&im_dst}, {data});
         },
         im_mats[n], in_data_.data() + n * in_num_);

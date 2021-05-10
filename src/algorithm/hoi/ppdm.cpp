@@ -203,8 +203,11 @@ inline void HOIPPDM::DecodePPDM(std::vector<const float*> out_datas,
     if (index_sub == -1 || index_obj == -1) continue;
     VecInt rel_tri = {static_cast<int>(rel[2]), index_sub, index_obj};
 
-    if (std::find(rel_tri_vec.begin(), rel_tri_vec.end(), rel_tri) ==
-        rel_tri_vec.end()) {
+    if (std::find_if(rel_tri_vec.begin(), rel_tri_vec.end(),
+                     [rel_tri](VecInt rel_tri_added) {
+                       return rel_tri[1] == rel_tri_added[1] &&
+                              rel_tri[2] == rel_tri_added[2];
+                     }) == rel_tri_vec.end()) {
       rel_tri_vec.push_back(rel_tri);
     } else {
       continue;
