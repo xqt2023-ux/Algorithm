@@ -147,8 +147,8 @@ void DetectYOLO::AmendBoxes(const std::vector<cv::Mat>& im_mats,
       if (keep_ratio_) {
         float r = std::min(in_h_ / static_cast<float>(im_mat.rows),
                            in_w_ / static_cast<float>(im_mat.cols));
-        int im_r_h = static_cast<int>(im_mat.rows * r),
-            im_r_w = static_cast<int>(im_mat.cols * r);
+        int im_r_h = static_cast<int>(std::round(im_mat.rows * r)),
+            im_r_w = static_cast<int>(std::round(im_mat.cols * r));
         int pad_h = in_h_ - im_r_h, pad_w = in_w_ - im_r_w;
         int top = pad_h - pad_h / 2, left = pad_w - pad_w / 2;
         box.xmin = (box.xmin * in_w_ - left) / r;

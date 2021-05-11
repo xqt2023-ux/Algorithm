@@ -37,8 +37,8 @@ class OpenCVResizePipeLine : public IPipeLine {
         float r = std::min(height_ / static_cast<float>(im_src.rows),
                            width_ / static_cast<float>(im_src.cols));
 
-        int im_r_h = static_cast<int>(im_src.rows * r),
-            im_r_w = static_cast<int>(im_src.cols * r);
+        int im_r_h = static_cast<int>(std::round(im_src.rows * r)),
+            im_r_w = static_cast<int>(std::round(im_src.cols * r));
 
         int pad_h = height_ - im_r_h, pad_w = width_ - im_r_w;
 
