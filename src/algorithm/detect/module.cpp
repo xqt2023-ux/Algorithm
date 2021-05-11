@@ -37,4 +37,19 @@ DEFINE_DETECT_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
   }
 }
 
+DEFINE_DETECT_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
+                                  std::vector<VecBoxF>& Gboxes) {
+  Gboxes.clear();
+
+  method_->Predict(im_srcs, &Gboxes);
+
+  for (int n = 0; n < im_srcs.size(); ++n) {
+    const auto& im_src = im_srcs[n];
+    int im_h = im_src.height, im_w = im_src.width;
+    for (auto& object : Gboxes[n]) {
+      Helper::Clip(object, &object, 0.f, 0.f, im_w - 1.f, im_h - 1.f);
+    }
+  }
+}
+
 }  // namespace Algorithm

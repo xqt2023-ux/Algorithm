@@ -42,4 +42,42 @@ DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
   }
 }
 
+DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const sm_image& im_src,
+                                    const VecBoxF& boxes,
+                                    std::vector<VecPolygonF>& Gpolygons) {
+  std::vector<sm_image> im_srcs;
+  for (const auto& box : boxes) {
+    im_srcs.push_back(shallow_crop_sm_image(im_src, box.rect<int>()));
+  }
+
+  method_->Predict(im_srcs, &Gpolygons);
+
+  for (int n = 0; n < boxes.size(); ++n) {
+    const auto& box = boxes[n];
+    int im_h = im_src.height, im_w = im_src.width;
+    for (auto& polygon : Gpolygons[n]) {
+      for (auto& point : polygon.points) {
+        point.x = Util::constrain(0.f, im_w - 1.f, point.x + box.xmin);
+        point.y = Util::constrain(0.f, im_h - 1.f, point.y + box.ymin);
+      }
+    }
+  }
+}
+
+DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
+                                    std::vector<VecPolygonF>& Gpolygons) {
+  method_->Predict(im_srcs, &Gpolygons);
+
+  for (int n = 0; n < im_srcs.size(); ++n) {
+    const auto& im_src = im_srcs[n];
+    int im_h = im_src.height, im_w = im_src.width;
+    for (auto& polygon : Gpolygons[n]) {
+      for (auto& point : polygon.points) {
+        point.x = Util::constrain(0.f, im_w - 1.f, point.x);
+        point.y = Util::constrain(0.f, im_h - 1.f, point.y);
+      }
+    }
+  }
+}
+
 }  // namespace Algorithm

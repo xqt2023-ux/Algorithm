@@ -40,6 +40,7 @@ DetectSSD::DetectSSD(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
+  SetSMCVPipeLine(CreatePipeLine("SMCVResizePipeLine", pipeline_argument));
 
   if (argument.GetSingleArgument<bool>("device_input", false)) {
     device_data_ = AllocateData(max_batch_size_ * in_num_ * sizeof(float));
@@ -91,6 +92,30 @@ void DetectSSD::Predict(const std::vector<cv::Mat>& im_mats,
   }
 
   AmendBoxes(im_mats, Gboxes);
+}
+
+void DetectSSD::Predict(const std::vector<sm_image>& im_srcs,
+                        std::vector<VecBoxF>* Gboxes) {
+  in_data_.resize(im_srcs.size() * in_num_);
+  for (int n = 0; n < im_srcs.size(); ++n) {
+    worker_->enqueue(
+        [this](const sm_image& im_src, void* data) {
+          smcv_pipeline_->Run({&im_src}, {data});
+        },
+        im_srcs[n], in_data_.data() + n * in_num_);
+  }
+
+  int count = 0;
+  while (count < im_srcs.size()) {
+    in_shape_[0] = worker_->sync(max_batch_size_);
+    Process({{in_str_, in_data_.data() + count * in_num_}},
+            {{in_str_, in_shape_}}, Gboxes);
+    count += in_shape_[0];
+  }
+
+  CHECK(worker_->empty());
+
+  AmendBoxes(im_srcs, Gboxes);
 }
 
 void DetectSSD::Process(const std::map<std::string, void*>& data_map,
@@ -166,6 +191,32 @@ void DetectSSD::AmendBoxes(const std::vector<cv::Mat>& im_mats,
 
   if (!output_normalized_box_) {
     for (int n = 0; n < im_mats.size(); ++n) {
+      for (auto& box : Gboxes->at(n)) {
+        box.xmin /= in_w_;
+        box.xmax /= in_w_;
+        box.ymin /= in_h_;
+        box.ymax /= in_h_;
+      }
+    }
+  }
+}
+
+void DetectSSD::AmendBoxes(const std::vector<sm_image>& im_srcs,
+                           std::vector<VecBoxF>* Gboxes) const {
+  CHECK_EQ(im_srcs.size(), Gboxes->size());
+
+  for (int n = 0; n < im_srcs.size(); ++n) {
+    const auto& im_src = im_srcs[n];
+    for (auto& box : Gboxes->at(n)) {
+      box.xmin *= im_src.width;
+      box.xmax *= im_src.width;
+      box.ymin *= im_src.height;
+      box.ymax *= im_src.height;
+    }
+  }
+
+  if (!output_normalized_box_) {
+    for (int n = 0; n < im_srcs.size(); ++n) {
       for (auto& box : Gboxes->at(n)) {
         box.xmin /= in_w_;
         box.xmax /= in_w_;

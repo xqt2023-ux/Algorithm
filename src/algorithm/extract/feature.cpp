@@ -36,6 +36,7 @@ ExtractFeature::ExtractFeature(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
+  SetSMCVPipeLine(CreatePipeLine("SMCVResizePipeLine", pipeline_argument));
 }
 
 void ExtractFeature::Predict(
@@ -56,6 +57,32 @@ void ExtractFeature::Predict(
 
   int count = 0;
   while (count < im_mats.size()) {
+    in_shape_[0] = worker_->sync(max_batch_size_);
+    Process({{in_str_, in_data_.data() + count * in_num_}},
+            {{in_str_, in_shape_}}, Gvalues);
+    count += in_shape_[0];
+  }
+
+  CHECK(worker_->empty());
+}
+
+void ExtractFeature::Predict(
+    const std::vector<sm_image>& im_srcs,
+    std::vector<std::map<std::string, VecFloat>>* Gvalues) {
+  Gvalues->clear();
+
+  in_data_.resize(im_srcs.size() * in_num_);
+  for (int n = 0; n < im_srcs.size(); ++n) {
+    worker_->enqueue(
+        [this](const sm_image& im_src, void* data) {
+          CHECK_NOTNULL(smcv_pipeline_);
+          smcv_pipeline_->Run({&im_src}, {data});
+        },
+        im_srcs[n], in_data_.data() + n * in_num_);
+  }
+
+  int count = 0;
+  while (count < im_srcs.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     Process({{in_str_, in_data_.data() + count * in_num_}},
             {{in_str_, in_shape_}}, Gvalues);

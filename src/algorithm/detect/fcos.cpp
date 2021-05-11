@@ -42,6 +42,7 @@ DetectFcos::DetectFcos(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddRepeatedArgument<float>("padding_value",
                                                {103.53, 116.28, 123.675});
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
+  SetSMCVPipeLine(CreatePipeLine("SMCVResizePipeLine", pipeline_argument));
 
   if (argument.GetSingleArgument<bool>("device_input", false)) {
     device_data_ = AllocateData(max_batch_size_ * in_num_ * sizeof(float));
@@ -93,6 +94,30 @@ void DetectFcos::Predict(const std::vector<cv::Mat>& im_mats,
   }
 
   AmendBoxes(im_mats, Gboxes);
+}
+
+void DetectFcos::Predict(const std::vector<sm_image>& im_srcs,
+                         std::vector<VecBoxF>* Gboxes) {
+  in_data_.resize(im_srcs.size() * in_num_);
+  for (int n = 0; n < im_srcs.size(); ++n) {
+    worker_->enqueue(
+        [this](const sm_image& im_src, void* data) {
+          smcv_pipeline_->Run({&im_src}, {data});
+        },
+        im_srcs[n], in_data_.data() + n * in_num_);
+  }
+
+  int count = 0;
+  while (count < im_srcs.size()) {
+    in_shape_[0] = worker_->sync(max_batch_size_);
+    Process({{in_str_, in_data_.data() + count * in_num_}},
+            {{in_str_, in_shape_}}, Gboxes);
+    count += in_shape_[0];
+  }
+
+  CHECK(worker_->empty());
+
+  AmendBoxes(im_srcs, Gboxes);
 }
 
 void DetectFcos::Process(const std::map<std::string, void*>& data_map,
@@ -171,6 +196,48 @@ void DetectFcos::AmendBoxes(const std::vector<cv::Mat>& im_mats,
         box.xmax *= im_mat.cols / (in_w_ * 1.0);
         box.ymin *= im_mat.rows / (in_h_ * 1.0);
         box.ymax *= im_mat.rows / (in_h_ * 1.0);
+      }
+    }
+  }
+}
+
+void DetectFcos::AmendBoxes(const std::vector<sm_image>& im_srcs,
+                            std::vector<VecBoxF>* Gboxes) const {
+  CHECK_EQ(im_srcs.size(), Gboxes->size());
+
+  for (int n = 0; n < im_srcs.size(); ++n) {
+    const auto& im_src = im_srcs[n];
+    for (auto& box : Gboxes->at(n)) {
+      if (keep_ratio_) {
+        float left = 0, top = 0, scale_w = 0, scale_h = 0,
+              in_w_f = static_cast<float>(in_w_),
+              in_h_f = static_cast<float>(in_h_);
+        auto cols = static_cast<float>(im_src.width),
+             rows = static_cast<float>(im_src.height);
+        float w_div_h = cols / rows;
+        float resize_scale = in_w_f / in_h_f;
+        if (w_div_h <= resize_scale) {
+          left = std::round((rows * in_w_f - cols * in_h_f) / (2 * in_h_f));
+          scale_w = cols + 2 * left;
+          scale_h = rows;
+        } else {
+          top = std::round((cols * in_h_f - rows * in_w_f) / (2 * in_w_f));
+          scale_w = cols;
+          scale_h = rows + 2 * top;
+        }
+        box.xmin *= scale_w / (in_w_ * 1.0);
+        box.xmax *= scale_w / (in_w_ * 1.0);
+        box.ymin *= scale_h / (in_h_ * 1.0);
+        box.ymax *= scale_h / (in_h_ * 1.0);
+        box.xmin -= left;
+        box.xmax -= left;
+        box.ymin -= top;
+        box.ymax -= top;
+      } else {
+        box.xmin *= im_src.width / (in_w_ * 1.0);
+        box.xmax *= im_src.width / (in_w_ * 1.0);
+        box.ymin *= im_src.height / (in_h_ * 1.0);
+        box.ymax *= im_src.height / (in_h_ * 1.0);
       }
     }
   }

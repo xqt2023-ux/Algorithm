@@ -17,6 +17,9 @@ class LandmarkEAST final : public ILandmarkMethod {
   void Predict(const std::vector<cv::Mat>& im_mats,
                std::vector<VecPolygonF>* Gpolygons) override;
 
+  void Predict(const std::vector<sm_image>& im_srcs,
+               std::vector<VecPolygonF>* Gpolygons) override;
+
  private:
   void Process(const std::map<std::string, void*>& data_map,
                const std::map<std::string, VecInt>& shape_map,

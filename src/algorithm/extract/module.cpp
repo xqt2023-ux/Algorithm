@@ -22,4 +22,21 @@ DEFINE_EXTRACT_MODULE_RUN_FUNCTION(
   method_->Predict(im_mats, &Gvalues);
 }
 
+DEFINE_EXTRACT_MODULE_RUN_FUNCTION(
+    const sm_image& im_src, const VecBoxF& boxes,
+    std::vector<std::map<std::string, VecFloat>>& Gvalues) {
+  std::vector<sm_image> im_srcs;
+  for (const auto& box : boxes) {
+    im_srcs.push_back(shallow_crop_sm_image(im_src, box.rect<int>()));
+  }
+
+  method_->Predict(im_srcs, &Gvalues);
+}
+
+DEFINE_EXTRACT_MODULE_RUN_FUNCTION(
+    const std::vector<sm_image>& im_srcs,
+    std::vector<std::map<std::string, VecFloat>>& Gvalues) {
+  method_->Predict(im_srcs, &Gvalues);
+}
+
 }  // namespace Algorithm

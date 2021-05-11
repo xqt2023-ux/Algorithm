@@ -15,9 +15,65 @@
 
 #include "core/network.hpp"
 
+#include "smcv/smcv.hpp"
+
 #include <opencv2/opencv.hpp>
 
 namespace Algorithm {
+
+class AutoSMCV {
+ public:
+  explicit AutoSMCV(const std::string& config_str) {
+    CHECK_EQ(sm_create_handle(&sm_handle_, config_str.c_str()), sm_result_ok);
+  }
+  ~AutoSMCV() { CHECK_EQ(sm_destroy_handle(&sm_handle_), sm_result_ok); }
+
+  template <typename F, typename... Args>
+  void Run(F func, Args&&... args) {
+    CHECK_EQ(func(sm_handle_, args...), sm_result_ok);
+  }
+
+  std::shared_ptr<sm_image> make_sm_image(int height, int width,
+                                          sm_image_format image_format) const {
+    auto* image = new sm_image();
+    sm_create_image(sm_handle_, height, width, image_format, image);
+    return std::shared_ptr<sm_image>(image, [this](sm_image* image) {
+      sm_destroy_image(sm_handle_, image);
+    });
+  }
+
+ private:
+  sm_handle_t sm_handle_ = nullptr;
+};
+
+inline sm_image shallow_crop_sm_image(const sm_image& src, const RectI& roi) {
+  CHECK_GE(roi.x, 0);
+  CHECK_GE(roi.y, 0);
+  CHECK_LE(roi.x + roi.w, src.width);
+  CHECK_LE(roi.y + roi.h, src.height);
+
+  sm_image dst{};
+
+  dst.channel = src.channel, dst.height = roi.h, dst.width = roi.w;
+  dst.stride = src.stride, dst.format = src.format;
+
+  if (src.format == sm_image_format_bgr_888 ||
+      src.format == sm_image_format_rgb_888) {
+    dst.data[0] = src.data[0] + roi.y * src.stride + roi.x * src.channel;
+  } else if (src.format == sm_image_format_gray ||
+             src.format == sm_image_format_bgr_p ||
+             src.format == sm_image_format_rgb_p) {
+    for (int c = 0; c < src.channel; ++c) {
+      dst.data[c] = src.data[c] + roi.y * src.stride + roi.x;
+    }
+  } else if (src.format == sm_image_format_nv12 ||
+             src.format == sm_image_format_nv21) {
+    dst.data[0] = src.data[0] + roi.y * src.stride + roi.x;
+    dst.data[1] = src.data[1] + roi.y / 2 * src.stride + roi.x;
+  }
+
+  return dst;
+}
 
 class AutoProfiler {
  public:
@@ -85,6 +141,13 @@ class IMethod {
     ocv_pipeline_ = pipeline;
   }
 
+  void SetSMCVPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {
+    if (!pipeline->CanRunAsync()) {
+      worker_ = std::make_shared<Worker>(0);
+    }
+    smcv_pipeline_ = pipeline;
+  }
+
   void SetProfiler(const std::shared_ptr<Profiler>& profiler) {
     profiler_ = profiler;
   }
@@ -114,7 +177,7 @@ class IMethod {
   Argument network_argument_;
 
   std::shared_ptr<Worker> worker_ = nullptr;
-  std::shared_ptr<IPipeLine> ocv_pipeline_ = nullptr;
+  std::shared_ptr<IPipeLine> ocv_pipeline_ = nullptr, smcv_pipeline_ = nullptr;
   std::shared_ptr<Profiler> profiler_ = nullptr;
   std::shared_ptr<Allocator> allocator_ = nullptr;
 };

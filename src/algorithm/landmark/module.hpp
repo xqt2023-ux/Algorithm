@@ -11,6 +11,9 @@ class ILandmarkMethod : public IMethod {
 
   virtual void Predict(const std::vector<cv::Mat>& im_mats,
                        std::vector<VecPolygonF>* Gpolygons) = 0;
+
+  virtual void Predict(const std::vector<sm_image>& im_srcs,
+                       std::vector<VecPolygonF>* Gpolygons) = 0;
 };
 
 #define REGISTER_LANDMARK_METHOD(name, ...) \
@@ -24,6 +27,12 @@ class LandmarkModule : public IModule {
                               std::vector<VecPolygonF>& Gpolygons);
 
   DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
+                              std::vector<VecPolygonF>& Gpolygons);
+
+  DECLARE_MODULE_RUN_FUNCTION(const sm_image& im_src, const VecBoxF& boxes,
+                              std::vector<VecPolygonF>& Gpolygons);
+
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
                               std::vector<VecPolygonF>& Gpolygons);
 
  private:

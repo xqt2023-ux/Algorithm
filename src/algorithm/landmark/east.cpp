@@ -165,6 +165,7 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
   pipeline_argument.AddSingleArgument<bool>("align_center", false);
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
+  SetSMCVPipeLine(CreatePipeLine("SMCVResizePipeLine", pipeline_argument));
 }
 
 void LandmarkEAST::Predict(const std::vector<cv::Mat>& im_mats,
@@ -208,6 +209,55 @@ void LandmarkEAST::Predict(const std::vector<cv::Mat>& im_mats,
     } else {
       float r_h = im_mat.rows / static_cast<float>(in_h_);
       float r_w = im_mat.cols / static_cast<float>(in_w_);
+      for (auto& polygon : Gpolygons->at(n)) {
+        for (auto& point : polygon.points) {
+          point.x *= r_w;
+          point.y *= r_h;
+        }
+      }
+    }
+  }
+}
+
+void LandmarkEAST::Predict(const std::vector<sm_image>& im_srcs,
+                           std::vector<VecPolygonF>* Gpolygons) {
+  Gpolygons->clear();
+
+  in_data_.resize(im_srcs.size() * in_num_);
+  for (int n = 0; n < im_srcs.size(); ++n) {
+    worker_->enqueue(
+        [this](const sm_image& im_src, void* data) {
+          smcv_pipeline_->Run({&im_src}, {data});
+        },
+        im_srcs[n], in_data_.data() + n * in_num_);
+  }
+
+  int count = 0;
+  while (count < im_srcs.size()) {
+    in_shape_[0] = worker_->sync(max_batch_size_);
+    Process({{in_str_, in_data_.data() + count * in_num_}},
+            {{in_str_, in_shape_}}, Gpolygons);
+    count += in_shape_[0];
+  }
+
+  CHECK(worker_->empty());
+
+  CHECK_EQ(im_srcs.size(), Gpolygons->size());
+
+  for (int n = 0; n < im_srcs.size(); ++n) {
+    const auto& im_src = im_srcs[n];
+    if (keep_ratio_) {
+      float r = std::max(im_src.height / static_cast<float>(in_h_),
+                         im_src.width / static_cast<float>(in_w_));
+      for (auto& polygon : Gpolygons->at(n)) {
+        for (auto& point : polygon.points) {
+          point.x *= r;
+          point.y *= r;
+        }
+      }
+    } else {
+      float r_h = im_src.height / static_cast<float>(in_h_);
+      float r_w = im_src.width / static_cast<float>(in_w_);
       for (auto& polygon : Gpolygons->at(n)) {
         for (auto& point : polygon.points) {
           point.x *= r_w;

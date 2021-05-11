@@ -21,12 +21,18 @@ class DetectFcos final : public IDetectMethod {
                const std::vector<void*>& im_data,
                std::vector<VecBoxF>* Gboxes) override;
 
+  void Predict(const std::vector<sm_image>& im_srcs,
+               std::vector<VecBoxF>* Gboxes) override;
+
  private:
   void Process(const std::map<std::string, void*>& data_map,
                const std::map<std::string, VecInt>& shape_map,
                std::vector<VecBoxF>* Gboxes);
 
   void AmendBoxes(const std::vector<cv::Mat>& im_mats,
+                  std::vector<VecBoxF>* Gboxes) const;
+
+  void AmendBoxes(const std::vector<sm_image>& im_srcs,
                   std::vector<VecBoxF>* Gboxes) const;
 
   Shadow::Network net_;
