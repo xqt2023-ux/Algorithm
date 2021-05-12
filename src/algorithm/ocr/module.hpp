@@ -16,6 +16,9 @@ class IOCRMethod : public IMethod {
 
   virtual void Predict(const std::vector<cv::Mat>& im_mats,
                        std::vector<OCRObject>* objects) = 0;
+
+  virtual void Predict(const std::vector<sm_image>& im_srcs,
+                       std::vector<OCRObject>* objects) = 0;
 };
 
 #define REGISTER_OCR_METHOD(name, ...) REGISTER_METHOD(OCR(name), __VA_ARGS__)
@@ -29,6 +32,14 @@ class OCRModule : public IModule {
                               std::vector<VecFloat>& Gscores);
 
   DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
+                              VecString& Gcontents,
+                              std::vector<VecFloat>& Gscores);
+
+  DECLARE_MODULE_RUN_FUNCTION(const sm_image& im_src, const VecBoxF& boxes,
+                              VecString& Gcontents,
+                              std::vector<VecFloat>& Gscores);
+
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
                               VecString& Gcontents,
                               std::vector<VecFloat>& Gscores);
 

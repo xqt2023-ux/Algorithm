@@ -36,4 +36,35 @@ DEFINE_OCR_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
   }
 }
 
+DEFINE_OCR_MODULE_RUN_FUNCTION(const sm_image& im_src, const VecBoxF& boxes,
+                               VecString& Gcontents,
+                               std::vector<VecFloat>& Gscores) {
+  std::vector<sm_image> im_srcs;
+  for (const auto& box : boxes) {
+    im_srcs.push_back(shallow_crop_sm_image(im_src, box.rect<int>()));
+  }
+
+  std::vector<OCRObject> objects;
+  method_->Predict(im_srcs, &objects);
+
+  Gcontents.clear(), Gscores.clear();
+  for (auto& object : objects) {
+    Gcontents.push_back(std::move(object.content));
+    Gscores.push_back(std::move(object.scores));
+  }
+}
+
+DEFINE_OCR_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
+                               VecString& Gcontents,
+                               std::vector<VecFloat>& Gscores) {
+  std::vector<OCRObject> objects;
+  method_->Predict(im_srcs, &objects);
+
+  Gcontents.clear(), Gscores.clear();
+  for (auto& object : objects) {
+    Gcontents.push_back(std::move(object.content));
+    Gscores.push_back(std::move(object.scores));
+  }
+}
+
 }  // namespace Algorithm

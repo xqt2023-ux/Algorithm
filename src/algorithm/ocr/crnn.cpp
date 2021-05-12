@@ -30,6 +30,7 @@ OCRCRNN::OCRCRNN(const tron::MetaNetParam& meta_net_param,
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
+  SetSMCVPipeLine(CreatePipeLine("SMCVResizePipeLine", pipeline_argument));
 }
 
 void OCRCRNN::Predict(const std::vector<cv::Mat>& im_mats,
@@ -51,7 +52,6 @@ void OCRCRNN::Predict(const std::vector<cv::Mat>& im_mats,
           } else {
             ocv_pipeline_->Run({&im_mat}, {&im_dst});
           }
-
           RunOpenCVConvert({&im_dst}, {data});
         },
         im_mats[n], in_data_.data() + n * in_num_);
@@ -59,6 +59,31 @@ void OCRCRNN::Predict(const std::vector<cv::Mat>& im_mats,
 
   int count = 0;
   while (count < im_mats.size()) {
+    in_shape_[0] = worker_->sync(max_batch_size_);
+    Process({{in_str_, in_data_.data() + count * in_num_}},
+            {{in_str_, in_shape_}}, objects);
+    count += in_shape_[0];
+  }
+
+  CHECK(worker_->empty());
+}
+
+void OCRCRNN::Predict(const std::vector<sm_image>& im_srcs,
+                      std::vector<OCRObject>* objects) {
+  objects->clear();
+
+  in_data_.resize(im_srcs.size() * in_num_);
+  for (int n = 0; n < im_srcs.size(); ++n) {
+    worker_->enqueue(
+        [this](const sm_image& im_src, void* data) {
+          CHECK_NOTNULL(smcv_pipeline_);
+          smcv_pipeline_->Run({&im_src}, {data});
+        },
+        im_srcs[n], in_data_.data() + n * in_num_);
+  }
+
+  int count = 0;
+  while (count < im_srcs.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     Process({{in_str_, in_data_.data() + count * in_num_}},
             {{in_str_, in_shape_}}, objects);
