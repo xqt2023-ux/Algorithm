@@ -5,11 +5,7 @@ add_subdirectory(algorithm)
 add_subdirectory(common)
 add_subdirectory(examples)
 
-if (${USE_CUDA})
-  cuda_add_library(algorithm ${algorithm_lib_src})
-else ()
-  add_library(algorithm ${algorithm_lib_src})
-endif ()
+add_library(algorithm ${algorithm_lib_src})
 target_link_libraries(algorithm PUBLIC ${Algorithm_LINKER_LIBS}
                                 ${SMCV_LINK_LIBRARIES_KEYWORD} ${SMCV_LIBRARIES})
 target_include_directories(algorithm PUBLIC "." "${CMAKE_BINARY_DIR}/include")

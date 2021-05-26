@@ -4,7 +4,6 @@
 #include "log.hpp"
 
 #if defined(USE_CUDA)
-#include "cublas_v2.h"
 #include "cuda_runtime.h"
 #include "device_launch_parameters.h"
 #endif
@@ -30,12 +29,6 @@ inline int GetBlocks(const int N) { return (N + NumThreads - 1) / NumThreads; }
   do {                                                         \
     cudaError_t error = condition;                             \
     CHECK_EQ(error, cudaSuccess) << cudaGetErrorString(error); \
-  } while (0)
-
-#define CUBLAS_CHECK(condition)              \
-  do {                                       \
-    cublasStatus_t status = condition;       \
-    CHECK_EQ(status, CUBLAS_STATUS_SUCCESS); \
   } while (0)
 
 #endif
