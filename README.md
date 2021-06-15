@@ -117,6 +117,8 @@ class Argument {
   template <typename T>
   explicit Argument(const T& def);
 
+  Argument(const void* meta_net_data, int meta_net_data_size);
+
   bool HasArgument(const std::string& name) const;
 
   template <typename T>

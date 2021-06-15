@@ -1,5 +1,6 @@
 #include "algorithm.hpp"
 
+#include "common/io.hpp"
 #include "common/json_helper.hpp"
 #include "common/log.hpp"
 
@@ -41,6 +42,17 @@ Argument::Argument(const T& def) : impl_(std::make_shared<Impl>(def)) {}
 
 template Argument::Argument(const tron::NetParam&);
 template Argument::Argument(const tron::OpParam&);
+
+Argument::Argument(const void* meta_net_data, int meta_net_data_size) {
+  tron::MetaNetParam meta_net_param;
+  CHECK(IO::ReadProtoFromArray(meta_net_data, meta_net_data_size,
+                               &meta_net_param));
+  std::map<std::string, tron::Argument> arguments;
+  for (const auto& arg : meta_net_param.arg()) {
+    arguments.insert({arg.name(), arg});
+  }
+  impl_ = std::make_shared<Impl>(arguments);
+}
 
 bool Argument::HasArgument(const std::string& name) const {
   return impl_->HasArgument(name);
