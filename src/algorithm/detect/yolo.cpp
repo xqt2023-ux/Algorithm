@@ -35,6 +35,7 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param,
   anchors_ = net_.get_repeated_argument<float>("anchors");
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
   keep_ratio_ = net_.get_single_argument<bool>("keep_ratio", true);
+  align_center_ = net_.get_single_argument<bool>("align_center", true);
   if (version_ == 5) {
     padding_value_ = net_.get_repeated_argument<float>("padding_value",
                                                        {114.0, 114.0, 114.0});
@@ -52,6 +53,7 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
   pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
+  pipeline_argument.AddSingleArgument<bool>("align_center", align_center_);
   pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
   SetSMCVPipeLine(CreatePipeLine("SMCVResizePipeLine", pipeline_argument));
@@ -175,7 +177,8 @@ void DetectYOLO::AmendBoxes(const std::vector<cv::Mat>& im_mats,
         int im_r_h = static_cast<int>(std::round(im_mat.rows * r)),
             im_r_w = static_cast<int>(std::round(im_mat.cols * r));
         int pad_h = in_h_ - im_r_h, pad_w = in_w_ - im_r_w;
-        int top = pad_h - pad_h / 2, left = pad_w - pad_w / 2;
+        int top = align_center_ ? (pad_h - pad_h / 2) : 0,
+            left = align_center_ ? (pad_w - pad_w / 2) : 0;
         box.xmin = (box.xmin * in_w_ - left) / r;
         box.xmax = (box.xmax * in_w_ - left) / r;
         box.ymin = (box.ymin * in_h_ - top) / r;
@@ -203,7 +206,8 @@ void DetectYOLO::AmendBoxes(const std::vector<sm_image>& im_srcs,
         int im_r_h = static_cast<int>(im_src.height * r),
             im_r_w = static_cast<int>(im_src.width * r);
         int pad_h = in_h_ - im_r_h, pad_w = in_w_ - im_r_w;
-        int top = pad_h - pad_h / 2, left = pad_w - pad_w / 2;
+        int top = align_center_ ? (pad_h - pad_h / 2) : 0,
+            left = align_center_ ? (pad_w - pad_w / 2) : 0;
         box.xmin = (box.xmin * in_w_ - left) / r;
         box.xmax = (box.xmax * in_w_ - left) / r;
         box.ymin = (box.ymin * in_h_ - top) / r;

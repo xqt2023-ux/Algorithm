@@ -34,13 +34,15 @@ DetectFcos::DetectFcos(const tron::MetaNetParam& meta_net_param,
   nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3);
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
   keep_ratio_ = net_.get_single_argument<bool>("keep_ratio", true);
-
+  align_center_ = net_.get_single_argument<bool>("align_center", true);
+  padding_value_ = net_.get_repeated_argument<float>("padding_value",
+                                                     {103.53, 116.28, 123.675});
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
   pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
-  pipeline_argument.AddRepeatedArgument<float>("padding_value",
-                                               {103.53, 116.28, 123.675});
+  pipeline_argument.AddSingleArgument<bool>("align_center", align_center_);
+  pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
   SetSMCVPipeLine(CreatePipeLine("SMCVResizePipeLine", pipeline_argument));
 
@@ -175,13 +177,19 @@ void DetectFcos::AmendBoxes(const std::vector<cv::Mat>& im_mats,
         float w_div_h = cols / rows;
         float resize_scale = in_w_f / in_h_f;
         if (w_div_h <= resize_scale) {
-          left = std::round((rows * in_w_f - cols * in_h_f) / (2 * in_h_f));
-          scale_w = cols + 2 * left;
+          left =
+              align_center_
+                  ? std::round((rows * in_w_f - cols * in_h_f) / (2 * in_h_f))
+                  : 0;
+          scale_w =
+              align_center_ ? (cols + 2 * left) : (rows * in_w_f) / in_h_f;
           scale_h = rows;
         } else {
-          top = std::round((cols * in_h_f - rows * in_w_f) / (2 * in_w_f));
+          top = align_center_
+                    ? std::round((cols * in_h_f - rows * in_w_f) / (2 * in_w_f))
+                    : 0;
           scale_w = cols;
-          scale_h = rows + 2 * top;
+          scale_h = align_center_ ? (rows + 2 * top) : (cols * in_h_f) / in_w_f;
         }
         box.xmin *= scale_w / (in_w_ * 1.0);
         box.xmax *= scale_w / (in_w_ * 1.0);
@@ -217,13 +225,19 @@ void DetectFcos::AmendBoxes(const std::vector<sm_image>& im_srcs,
         float w_div_h = cols / rows;
         float resize_scale = in_w_f / in_h_f;
         if (w_div_h <= resize_scale) {
-          left = std::round((rows * in_w_f - cols * in_h_f) / (2 * in_h_f));
-          scale_w = cols + 2 * left;
+          left =
+              align_center_
+                  ? std::round((rows * in_w_f - cols * in_h_f) / (2 * in_h_f))
+                  : 0;
+          scale_w =
+              align_center_ ? (cols + 2 * left) : (rows * in_w_f) / in_h_f;
           scale_h = rows;
         } else {
-          top = std::round((cols * in_h_f - rows * in_w_f) / (2 * in_w_f));
+          top = align_center_
+                    ? std::round((cols * in_h_f - rows * in_w_f) / (2 * in_w_f))
+                    : 0;
           scale_w = cols;
-          scale_h = rows + 2 * top;
+          scale_h = align_center_ ? (rows + 2 * top) : (cols * in_h_f) / in_w_f;
         }
         box.xmin *= scale_w / (in_w_ * 1.0);
         box.xmax *= scale_w / (in_w_ * 1.0);
