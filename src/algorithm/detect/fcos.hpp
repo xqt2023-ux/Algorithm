@@ -38,11 +38,11 @@ class DetectFcos final : public IDetectMethod {
   Shadow::Network net_;
   VecFloat in_data_;
   VecInt in_shape_;
-  VecFloat threshold_;
+  VecFloat threshold_, padding_value_;
   std::string in_str_, out_str_;
   int in_num_, in_c_, in_h_, in_w_, num_classes_;
   float nms_threshold_;
-  bool is_bgr_, keep_ratio_;
+  bool is_bgr_, keep_ratio_, align_center_;
 };
 
 }  // namespace Algorithm

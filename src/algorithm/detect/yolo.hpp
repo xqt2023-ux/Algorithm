@@ -47,7 +47,7 @@ class DetectYOLO final : public IDetectMethod {
   VecFloat threshold_, anchors_, padding_value_;
   int in_num_, in_c_, in_h_, in_w_, num_classes_, version_;
   float nms_threshold_;
-  bool is_bgr_, keep_ratio_;
+  bool is_bgr_, keep_ratio_, align_center_;
 };
 
 }  // namespace Algorithm
