@@ -29,11 +29,7 @@ class DetectYOLOV3 final : public IDetectMethod {
                const std::map<std::string, VecInt>& shape_map,
                std::vector<VecBoxF>* Gboxes);
 
-  void AmendBoxes(const std::vector<cv::Mat>& im_mats,
-                  std::vector<VecBoxF>* Gboxes) const;
-
-  void AmendBoxes(const std::vector<sm_image>& im_srcs,
-                  std::vector<VecBoxF>* Gboxes) const;
+  void AmendBoxes(const VecSizeI& im_sizes, std::vector<VecBoxF>* Gboxes) const;
 
   Shadow::Network net_;
   VecFloat in_data_;

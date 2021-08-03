@@ -37,6 +37,7 @@ DetectFcos::DetectFcos(const tron::MetaNetParam& meta_net_param,
   align_center_ = net_.get_single_argument<bool>("align_center", true);
   padding_value_ = net_.get_repeated_argument<float>("padding_value",
                                                      {103.53, 116.28, 123.675});
+
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
@@ -53,15 +54,19 @@ DetectFcos::DetectFcos(const tron::MetaNetParam& meta_net_param,
 
 void DetectFcos::Predict(const std::vector<cv::Mat>& im_mats,
                          std::vector<VecBoxF>* Gboxes) {
+  VecSizeI im_sizes;
+
   in_data_.resize(im_mats.size() * in_num_);
   for (int n = 0; n < im_mats.size(); ++n) {
+    const auto& im_mat = im_mats[n];
     worker_->enqueue(
         [this](const cv::Mat& im_mat, void* data) {
           cv::Mat im_dst;
           ocv_pipeline_->Run({&im_mat}, {&im_dst});
           RunOpenCVConvert({&im_dst}, {data});
         },
-        im_mats[n], in_data_.data() + n * in_num_);
+        im_mat, in_data_.data() + n * in_num_);
+    im_sizes.emplace_back(im_mat.cols, im_mat.rows);
   }
 
   int count = 0;
@@ -74,18 +79,22 @@ void DetectFcos::Predict(const std::vector<cv::Mat>& im_mats,
 
   CHECK(worker_->empty());
 
-  AmendBoxes(im_mats, Gboxes);
+  AmendBoxes(im_sizes, Gboxes);
 }
 
 void DetectFcos::Predict(const std::vector<cv::Mat>& im_mats,
                          const std::vector<void*>& im_data,
                          std::vector<VecBoxF>* Gboxes) {
+  VecSizeI im_sizes;
+
   const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
   for (auto batch : batch_sizes) {
     for (int b = 0; b < batch; ++b) {
+      im_sizes.emplace_back(im_mats[count].cols, im_mats[count].rows);
+
       CHECK_NOTNULL(device_data_);
       allocator_->copy(in_num_ * sizeof(float), im_data[count++],
                        static_cast<float*>(device_data_.get()) + b * in_num_);
@@ -95,18 +104,22 @@ void DetectFcos::Predict(const std::vector<cv::Mat>& im_mats,
     Process({{in_str_, device_data_.get()}}, {{in_str_, in_shape_}}, Gboxes);
   }
 
-  AmendBoxes(im_mats, Gboxes);
+  AmendBoxes(im_sizes, Gboxes);
 }
 
 void DetectFcos::Predict(const std::vector<sm_image>& im_srcs,
                          std::vector<VecBoxF>* Gboxes) {
+  VecSizeI im_sizes;
+
   in_data_.resize(im_srcs.size() * in_num_);
   for (int n = 0; n < im_srcs.size(); ++n) {
+    const auto& im_src = im_srcs[n];
     worker_->enqueue(
         [this](const sm_image& im_src, void* data) {
           smcv_pipeline_->Run({&im_src}, {data});
         },
-        im_srcs[n], in_data_.data() + n * in_num_);
+        im_src, in_data_.data() + n * in_num_);
+    im_sizes.emplace_back(im_src.width, im_src.height);
   }
 
   int count = 0;
@@ -119,7 +132,7 @@ void DetectFcos::Predict(const std::vector<sm_image>& im_srcs,
 
   CHECK(worker_->empty());
 
-  AmendBoxes(im_srcs, Gboxes);
+  AmendBoxes(im_sizes, Gboxes);
 }
 
 void DetectFcos::Process(const std::map<std::string, void*>& data_map,
@@ -161,19 +174,19 @@ void DetectFcos::Process(const std::map<std::string, void*>& data_map,
   }
 }
 
-void DetectFcos::AmendBoxes(const std::vector<cv::Mat>& im_mats,
+void DetectFcos::AmendBoxes(const VecSizeI& im_sizes,
                             std::vector<VecBoxF>* Gboxes) const {
-  CHECK_EQ(im_mats.size(), Gboxes->size());
+  CHECK_EQ(im_sizes.size(), Gboxes->size());
 
-  for (int n = 0; n < im_mats.size(); ++n) {
-    const auto& im_mat = im_mats[n];
+  for (int n = 0; n < im_sizes.size(); ++n) {
+    const auto& im_size = im_sizes[n];
     for (auto& box : Gboxes->at(n)) {
       if (keep_ratio_) {
         float left = 0, top = 0, scale_w = 0, scale_h = 0,
               in_w_f = static_cast<float>(in_w_),
               in_h_f = static_cast<float>(in_h_);
-        auto cols = static_cast<float>(im_mat.cols),
-             rows = static_cast<float>(im_mat.rows);
+        auto cols = static_cast<float>(im_size.w),
+             rows = static_cast<float>(im_size.h);
         float w_div_h = cols / rows;
         float resize_scale = in_w_f / in_h_f;
         if (w_div_h <= resize_scale) {
@@ -191,67 +204,19 @@ void DetectFcos::AmendBoxes(const std::vector<cv::Mat>& im_mats,
           scale_w = cols;
           scale_h = align_center_ ? (rows + 2 * top) : (cols * in_h_f) / in_w_f;
         }
-        box.xmin *= scale_w / (in_w_ * 1.0);
-        box.xmax *= scale_w / (in_w_ * 1.0);
-        box.ymin *= scale_h / (in_h_ * 1.0);
-        box.ymax *= scale_h / (in_h_ * 1.0);
+        box.xmin *= scale_w / (in_w_ * 1.f);
+        box.xmax *= scale_w / (in_w_ * 1.f);
+        box.ymin *= scale_h / (in_h_ * 1.f);
+        box.ymax *= scale_h / (in_h_ * 1.f);
         box.xmin -= left;
         box.xmax -= left;
         box.ymin -= top;
         box.ymax -= top;
       } else {
-        box.xmin *= im_mat.cols / (in_w_ * 1.0);
-        box.xmax *= im_mat.cols / (in_w_ * 1.0);
-        box.ymin *= im_mat.rows / (in_h_ * 1.0);
-        box.ymax *= im_mat.rows / (in_h_ * 1.0);
-      }
-    }
-  }
-}
-
-void DetectFcos::AmendBoxes(const std::vector<sm_image>& im_srcs,
-                            std::vector<VecBoxF>* Gboxes) const {
-  CHECK_EQ(im_srcs.size(), Gboxes->size());
-
-  for (int n = 0; n < im_srcs.size(); ++n) {
-    const auto& im_src = im_srcs[n];
-    for (auto& box : Gboxes->at(n)) {
-      if (keep_ratio_) {
-        float left = 0, top = 0, scale_w = 0, scale_h = 0,
-              in_w_f = static_cast<float>(in_w_),
-              in_h_f = static_cast<float>(in_h_);
-        auto cols = static_cast<float>(im_src.width),
-             rows = static_cast<float>(im_src.height);
-        float w_div_h = cols / rows;
-        float resize_scale = in_w_f / in_h_f;
-        if (w_div_h <= resize_scale) {
-          left =
-              align_center_
-                  ? std::round((rows * in_w_f - cols * in_h_f) / (2 * in_h_f))
-                  : 0;
-          scale_w =
-              align_center_ ? (cols + 2 * left) : (rows * in_w_f) / in_h_f;
-          scale_h = rows;
-        } else {
-          top = align_center_
-                    ? std::round((cols * in_h_f - rows * in_w_f) / (2 * in_w_f))
-                    : 0;
-          scale_w = cols;
-          scale_h = align_center_ ? (rows + 2 * top) : (cols * in_h_f) / in_w_f;
-        }
-        box.xmin *= scale_w / (in_w_ * 1.0);
-        box.xmax *= scale_w / (in_w_ * 1.0);
-        box.ymin *= scale_h / (in_h_ * 1.0);
-        box.ymax *= scale_h / (in_h_ * 1.0);
-        box.xmin -= left;
-        box.xmax -= left;
-        box.ymin -= top;
-        box.ymax -= top;
-      } else {
-        box.xmin *= im_src.width / (in_w_ * 1.0);
-        box.xmax *= im_src.width / (in_w_ * 1.0);
-        box.ymin *= im_src.height / (in_h_ * 1.0);
-        box.ymax *= im_src.height / (in_h_ * 1.0);
+        box.xmin *= im_size.w / (in_w_ * 1.f);
+        box.xmax *= im_size.w / (in_w_ * 1.f);
+        box.ymin *= im_size.h / (in_h_ * 1.f);
+        box.ymax *= im_size.h / (in_h_ * 1.f);
       }
     }
   }

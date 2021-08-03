@@ -49,15 +49,19 @@ DetectSSD::DetectSSD(const tron::MetaNetParam& meta_net_param,
 
 void DetectSSD::Predict(const std::vector<cv::Mat>& im_mats,
                         std::vector<VecBoxF>* Gboxes) {
+  VecSizeI im_sizes;
+
   in_data_.resize(im_mats.size() * in_num_);
   for (int n = 0; n < im_mats.size(); ++n) {
+    const auto& im_mat = im_mats[n];
     worker_->enqueue(
         [this](const cv::Mat& im_mat, void* data) {
           cv::Mat im_dst;
           ocv_pipeline_->Run({&im_mat}, {&im_dst});
           RunOpenCVConvert({&im_dst}, {data});
         },
-        im_mats[n], in_data_.data() + n * in_num_);
+        im_mat, in_data_.data() + n * in_num_);
+    im_sizes.emplace_back(im_mat.cols, im_mat.rows);
   }
 
   int count = 0;
@@ -70,18 +74,22 @@ void DetectSSD::Predict(const std::vector<cv::Mat>& im_mats,
 
   CHECK(worker_->empty());
 
-  AmendBoxes(im_mats, Gboxes);
+  AmendBoxes(im_sizes, Gboxes);
 }
 
 void DetectSSD::Predict(const std::vector<cv::Mat>& im_mats,
                         const std::vector<void*>& im_data,
                         std::vector<VecBoxF>* Gboxes) {
+  VecSizeI im_sizes;
+
   const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
   for (auto batch : batch_sizes) {
     for (int b = 0; b < batch; ++b) {
+      im_sizes.emplace_back(im_mats[count].cols, im_mats[count].rows);
+
       CHECK_NOTNULL(device_data_);
       allocator_->copy(in_num_ * sizeof(float), im_data[count++],
                        static_cast<float*>(device_data_.get()) + b * in_num_);
@@ -91,18 +99,22 @@ void DetectSSD::Predict(const std::vector<cv::Mat>& im_mats,
     Process({{in_str_, device_data_.get()}}, {{in_str_, in_shape_}}, Gboxes);
   }
 
-  AmendBoxes(im_mats, Gboxes);
+  AmendBoxes(im_sizes, Gboxes);
 }
 
 void DetectSSD::Predict(const std::vector<sm_image>& im_srcs,
                         std::vector<VecBoxF>* Gboxes) {
+  VecSizeI im_sizes;
+
   in_data_.resize(im_srcs.size() * in_num_);
   for (int n = 0; n < im_srcs.size(); ++n) {
+    const auto& im_src = im_srcs[n];
     worker_->enqueue(
         [this](const sm_image& im_src, void* data) {
           smcv_pipeline_->Run({&im_src}, {data});
         },
-        im_srcs[n], in_data_.data() + n * in_num_);
+        im_src, in_data_.data() + n * in_num_);
+    im_sizes.emplace_back(im_src.width, im_src.height);
   }
 
   int count = 0;
@@ -115,7 +127,7 @@ void DetectSSD::Predict(const std::vector<sm_image>& im_srcs,
 
   CHECK(worker_->empty());
 
-  AmendBoxes(im_srcs, Gboxes);
+  AmendBoxes(im_sizes, Gboxes);
 }
 
 void DetectSSD::Process(const std::map<std::string, void*>& data_map,
@@ -175,48 +187,22 @@ void DetectSSD::Process(const std::map<std::string, void*>& data_map,
   }
 }
 
-void DetectSSD::AmendBoxes(const std::vector<cv::Mat>& im_mats,
+void DetectSSD::AmendBoxes(const VecSizeI& im_sizes,
                            std::vector<VecBoxF>* Gboxes) const {
-  CHECK_EQ(im_mats.size(), Gboxes->size());
+  CHECK_EQ(im_sizes.size(), Gboxes->size());
 
-  for (int n = 0; n < im_mats.size(); ++n) {
-    const auto& im_mat = im_mats[n];
+  for (int n = 0; n < im_sizes.size(); ++n) {
+    const auto& im_size = im_sizes[n];
     for (auto& box : Gboxes->at(n)) {
-      box.xmin *= im_mat.cols;
-      box.xmax *= im_mat.cols;
-      box.ymin *= im_mat.rows;
-      box.ymax *= im_mat.rows;
+      box.xmin *= im_size.w;
+      box.xmax *= im_size.w;
+      box.ymin *= im_size.h;
+      box.ymax *= im_size.h;
     }
   }
 
   if (!output_normalized_box_) {
-    for (int n = 0; n < im_mats.size(); ++n) {
-      for (auto& box : Gboxes->at(n)) {
-        box.xmin /= in_w_;
-        box.xmax /= in_w_;
-        box.ymin /= in_h_;
-        box.ymax /= in_h_;
-      }
-    }
-  }
-}
-
-void DetectSSD::AmendBoxes(const std::vector<sm_image>& im_srcs,
-                           std::vector<VecBoxF>* Gboxes) const {
-  CHECK_EQ(im_srcs.size(), Gboxes->size());
-
-  for (int n = 0; n < im_srcs.size(); ++n) {
-    const auto& im_src = im_srcs[n];
-    for (auto& box : Gboxes->at(n)) {
-      box.xmin *= im_src.width;
-      box.xmax *= im_src.width;
-      box.ymin *= im_src.height;
-      box.ymax *= im_src.height;
-    }
-  }
-
-  if (!output_normalized_box_) {
-    for (int n = 0; n < im_srcs.size(); ++n) {
+    for (int n = 0; n < im_sizes.size(); ++n) {
       for (auto& box : Gboxes->at(n)) {
         box.xmin /= in_w_;
         box.xmax /= in_w_;

@@ -53,15 +53,19 @@ DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam& meta_net_param,
 
 void DetectYOLOV3::Predict(const std::vector<cv::Mat>& im_mats,
                            std::vector<VecBoxF>* Gboxes) {
+  VecSizeI im_sizes;
+
   in_data_.resize(im_mats.size() * in_num_);
   for (int n = 0; n < im_mats.size(); ++n) {
+    const auto& im_mat = im_mats[n];
     worker_->enqueue(
         [this](const cv::Mat& im_mat, void* data) {
           cv::Mat im_dst;
           ocv_pipeline_->Run({&im_mat}, {&im_dst});
           RunOpenCVConvert({&im_dst}, {data});
         },
-        im_mats[n], in_data_.data() + n * in_num_);
+        im_mat, in_data_.data() + n * in_num_);
+    im_sizes.emplace_back(im_mat.cols, im_mat.rows);
   }
 
   int count = 0;
@@ -74,18 +78,22 @@ void DetectYOLOV3::Predict(const std::vector<cv::Mat>& im_mats,
 
   CHECK(worker_->empty());
 
-  AmendBoxes(im_mats, Gboxes);
+  AmendBoxes(im_sizes, Gboxes);
 }
 
 void DetectYOLOV3::Predict(const std::vector<cv::Mat>& im_mats,
                            const std::vector<void*>& im_data,
                            std::vector<VecBoxF>* Gboxes) {
+  VecSizeI im_sizes;
+
   const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
   for (auto batch : batch_sizes) {
     for (int b = 0; b < batch; ++b) {
+      im_sizes.emplace_back(im_mats[count].cols, im_mats[count].rows);
+
       CHECK_NOTNULL(device_data_);
       allocator_->copy(in_num_ * sizeof(float), im_data[count++],
                        static_cast<float*>(device_data_.get()) + b * in_num_);
@@ -95,18 +103,22 @@ void DetectYOLOV3::Predict(const std::vector<cv::Mat>& im_mats,
     Process({{in_str_, device_data_.get()}}, {{in_str_, in_shape_}}, Gboxes);
   }
 
-  AmendBoxes(im_mats, Gboxes);
+  AmendBoxes(im_sizes, Gboxes);
 }
 
 void DetectYOLOV3::Predict(const std::vector<sm_image>& im_srcs,
                            std::vector<VecBoxF>* Gboxes) {
+  VecSizeI im_sizes;
+
   in_data_.resize(im_srcs.size() * in_num_);
   for (int n = 0; n < im_srcs.size(); ++n) {
+    const auto& im_src = im_srcs[n];
     worker_->enqueue(
         [this](const sm_image& im_src, void* data) {
           smcv_pipeline_->Run({&im_src}, {data});
         },
-        im_srcs[n], in_data_.data() + n * in_num_);
+        im_src, in_data_.data() + n * in_num_);
+    im_sizes.emplace_back(im_src.width, im_src.height);
   }
 
   int count = 0;
@@ -119,7 +131,7 @@ void DetectYOLOV3::Predict(const std::vector<sm_image>& im_srcs,
 
   CHECK(worker_->empty());
 
-  AmendBoxes(im_srcs, Gboxes);
+  AmendBoxes(im_sizes, Gboxes);
 }
 
 void DetectYOLOV3::Process(const std::map<std::string, void*>& data_map,
@@ -178,19 +190,19 @@ void DetectYOLOV3::Process(const std::map<std::string, void*>& data_map,
   }
 }
 
-void DetectYOLOV3::AmendBoxes(const std::vector<cv::Mat>& im_mats,
+void DetectYOLOV3::AmendBoxes(const VecSizeI& im_sizes,
                               std::vector<VecBoxF>* Gboxes) const {
-  CHECK_EQ(im_mats.size(), Gboxes->size());
+  CHECK_EQ(im_sizes.size(), Gboxes->size());
 
-  for (int n = 0; n < im_mats.size(); ++n) {
-    const auto& im_mat = im_mats[n];
+  for (int n = 0; n < im_sizes.size(); ++n) {
+    const auto& im_size = im_sizes[n];
     for (auto& box : Gboxes->at(n)) {
       if (keep_ratio_) {
         float left = 0, top = 0, scale_w = 0, scale_h = 0,
               in_w_f = static_cast<float>(in_w_),
               in_h_f = static_cast<float>(in_h_);
-        auto cols = static_cast<float>(im_mat.cols),
-             rows = static_cast<float>(im_mat.rows);
+        auto cols = static_cast<float>(im_size.w),
+             rows = static_cast<float>(im_size.h);
         float w_div_h = cols / rows;
         float resize_scale = in_w_f / in_h_f;
         if (w_div_h <= resize_scale) {
@@ -211,52 +223,10 @@ void DetectYOLOV3::AmendBoxes(const std::vector<cv::Mat>& im_mats,
         box.ymin -= top;
         box.ymax -= top;
       } else {
-        box.xmin *= im_mat.cols;
-        box.xmax *= im_mat.cols;
-        box.ymin *= im_mat.rows;
-        box.ymax *= im_mat.rows;
-      }
-    }
-  }
-}
-
-void DetectYOLOV3::AmendBoxes(const std::vector<sm_image>& im_srcs,
-                              std::vector<VecBoxF>* Gboxes) const {
-  CHECK_EQ(im_srcs.size(), Gboxes->size());
-
-  for (int n = 0; n < im_srcs.size(); ++n) {
-    const auto& im_src = im_srcs[n];
-    for (auto& box : Gboxes->at(n)) {
-      if (keep_ratio_) {
-        float left = 0, top = 0, scale_w = 0, scale_h = 0,
-              in_w_f = static_cast<float>(in_w_),
-              in_h_f = static_cast<float>(in_h_);
-        auto cols = static_cast<float>(im_src.width),
-             rows = static_cast<float>(im_src.height);
-        float w_div_h = cols / rows;
-        float resize_scale = in_w_f / in_h_f;
-        if (w_div_h <= resize_scale) {
-          left = std::round((rows * in_w_f - cols * in_h_f) / (2 * in_h_f));
-          scale_w = cols + 2 * left;
-          scale_h = rows;
-        } else {
-          top = std::round((cols * in_h_f - rows * in_w_f) / (2 * in_w_f));
-          scale_w = cols;
-          scale_h = rows + 2 * top;
-        }
-        box.xmin *= scale_w;
-        box.xmax *= scale_w;
-        box.ymin *= scale_h;
-        box.ymax *= scale_h;
-        box.xmin -= left;
-        box.xmax -= left;
-        box.ymin -= top;
-        box.ymax -= top;
-      } else {
-        box.xmin *= im_src.width;
-        box.xmax *= im_src.width;
-        box.ymin *= im_src.height;
-        box.ymax *= im_src.height;
+        box.xmin *= im_size.w;
+        box.xmax *= im_size.w;
+        box.ymin *= im_size.h;
+        box.ymax *= im_size.h;
       }
     }
   }

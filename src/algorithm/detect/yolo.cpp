@@ -65,15 +65,19 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param,
 
 void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
                          std::vector<VecBoxF>* Gboxes) {
+  VecSizeI im_sizes;
+
   in_data_.resize(im_mats.size() * in_num_);
   for (int n = 0; n < im_mats.size(); ++n) {
+    const auto& im_mat = im_mats[n];
     worker_->enqueue(
         [this](const cv::Mat& im_mat, void* data) {
           cv::Mat im_dst;
           ocv_pipeline_->Run({&im_mat}, {&im_dst});
           RunOpenCVConvert({&im_dst}, {data});
         },
-        im_mats[n], in_data_.data() + n * in_num_);
+        im_mat, in_data_.data() + n * in_num_);
+    im_sizes.emplace_back(im_mat.cols, im_mat.rows);
   }
 
   int count = 0;
@@ -86,18 +90,22 @@ void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
 
   CHECK(worker_->empty());
 
-  AmendBoxes(im_mats, Gboxes);
+  AmendBoxes(im_sizes, Gboxes);
 }
 
 void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
                          const std::vector<void*>& im_data,
                          std::vector<VecBoxF>* Gboxes) {
+  VecSizeI im_sizes;
+
   const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
   for (auto batch : batch_sizes) {
     for (int b = 0; b < batch; ++b) {
+      im_sizes.emplace_back(im_mats[count].cols, im_mats[count].rows);
+
       CHECK_NOTNULL(device_data_);
       allocator_->copy(in_num_ * sizeof(float), im_data[count++],
                        static_cast<float*>(device_data_.get()) + b * in_num_);
@@ -107,18 +115,22 @@ void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
     Process({{in_str_, device_data_.get()}}, {{in_str_, in_shape_}}, Gboxes);
   }
 
-  AmendBoxes(im_mats, Gboxes);
+  AmendBoxes(im_sizes, Gboxes);
 }
 
 void DetectYOLO::Predict(const std::vector<sm_image>& im_srcs,
                          std::vector<VecBoxF>* Gboxes) {
+  VecSizeI im_sizes;
+
   in_data_.resize(im_srcs.size() * in_num_);
   for (int n = 0; n < im_srcs.size(); ++n) {
+    const auto& im_src = im_srcs[n];
     worker_->enqueue(
         [this](const sm_image& im_src, void* data) {
           smcv_pipeline_->Run({&im_src}, {data});
         },
-        im_srcs[n], in_data_.data() + n * in_num_);
+        im_src, in_data_.data() + n * in_num_);
+    im_sizes.emplace_back(im_src.width, im_src.height);
   }
 
   int count = 0;
@@ -131,7 +143,7 @@ void DetectYOLO::Predict(const std::vector<sm_image>& im_srcs,
 
   CHECK(worker_->empty());
 
-  AmendBoxes(im_srcs, Gboxes);
+  AmendBoxes(im_sizes, Gboxes);
 }
 
 void DetectYOLO::Process(const std::map<std::string, void*>& data_map,
@@ -164,18 +176,18 @@ void DetectYOLO::Process(const std::map<std::string, void*>& data_map,
   }
 }
 
-void DetectYOLO::AmendBoxes(const std::vector<cv::Mat>& im_mats,
+void DetectYOLO::AmendBoxes(const VecSizeI& im_sizes,
                             std::vector<VecBoxF>* Gboxes) const {
-  CHECK_EQ(im_mats.size(), Gboxes->size());
+  CHECK_EQ(im_sizes.size(), Gboxes->size());
 
-  for (int n = 0; n < im_mats.size(); ++n) {
-    const auto& im_mat = im_mats[n];
+  for (int n = 0; n < im_sizes.size(); ++n) {
+    const auto& im_size = im_sizes[n];
     for (auto& box : Gboxes->at(n)) {
       if (keep_ratio_) {
-        float r = std::min(in_h_ / static_cast<float>(im_mat.rows),
-                           in_w_ / static_cast<float>(im_mat.cols));
-        int im_r_h = static_cast<int>(std::round(im_mat.rows * r)),
-            im_r_w = static_cast<int>(std::round(im_mat.cols * r));
+        float r = std::min(in_h_ / static_cast<float>(im_size.h),
+                           in_w_ / static_cast<float>(im_size.w));
+        int im_r_h = static_cast<int>(im_size.h * r),
+            im_r_w = static_cast<int>(im_size.w * r);
         int pad_h = in_h_ - im_r_h, pad_w = in_w_ - im_r_w;
         int top = align_center_ ? (pad_h - pad_h / 2) : 0,
             left = align_center_ ? (pad_w - pad_w / 2) : 0;
@@ -184,47 +196,20 @@ void DetectYOLO::AmendBoxes(const std::vector<cv::Mat>& im_mats,
         box.ymin = (box.ymin * in_h_ - top) / r;
         box.ymax = (box.ymax * in_h_ - top) / r;
       } else {
-        box.xmin *= im_mat.cols;
-        box.xmax *= im_mat.cols;
-        box.ymin *= im_mat.rows;
-        box.ymax *= im_mat.rows;
+        box.xmin *= im_size.w;
+        box.xmax *= im_size.w;
+        box.ymin *= im_size.h;
+        box.ymax *= im_size.h;
       }
     }
   }
 }
 
-void DetectYOLO::AmendBoxes(const std::vector<sm_image>& im_srcs,
-                            std::vector<VecBoxF>* Gboxes) const {
-  CHECK_EQ(im_srcs.size(), Gboxes->size());
+namespace {
 
-  for (int n = 0; n < im_srcs.size(); ++n) {
-    const auto& im_src = im_srcs[n];
-    for (auto& box : Gboxes->at(n)) {
-      if (keep_ratio_) {
-        float r = std::min(in_h_ / static_cast<float>(im_src.height),
-                           in_w_ / static_cast<float>(im_src.width));
-        int im_r_h = static_cast<int>(im_src.height * r),
-            im_r_w = static_cast<int>(im_src.width * r);
-        int pad_h = in_h_ - im_r_h, pad_w = in_w_ - im_r_w;
-        int top = align_center_ ? (pad_h - pad_h / 2) : 0,
-            left = align_center_ ? (pad_w - pad_w / 2) : 0;
-        box.xmin = (box.xmin * in_w_ - left) / r;
-        box.xmax = (box.xmax * in_w_ - left) / r;
-        box.ymin = (box.ymin * in_h_ - top) / r;
-        box.ymax = (box.ymax * in_h_ - top) / r;
-      } else {
-        box.xmin *= im_src.width;
-        box.xmax *= im_src.width;
-        box.ymin *= im_src.height;
-        box.ymax *= im_src.height;
-      }
-    }
-  }
-}
+float activate(float x) { return 1.f / (1 + std::exp(-x)); }
 
-inline float activate(float x) { return 1.f / (1 + std::exp(-x)); }
-
-inline void softmax(float* scores, int n) {
+void softmax(float* scores, int n) {
   float largest = -FLT_MAX;
   double sum = 0;
   for (int i = 0; i < n; ++i) {
@@ -240,8 +225,8 @@ inline void softmax(float* scores, int n) {
   }
 }
 
-inline void ActivateSoftmax(int version, float* data, int classes, int num_km,
-                            int out_h, int out_w) {
+void ActivateSoftmax(int version, float* data, int classes, int num_km,
+                     int out_h, int out_w) {
   for (int n = 0; n < out_h * out_w * num_km; ++n) {
     int offset = n * (4 + 1 + classes);
     data[offset + 0] = activate(data[offset + 0]);
@@ -263,9 +248,9 @@ inline void ActivateSoftmax(int version, float* data, int classes, int num_km,
   }
 }
 
-inline void ConvertBoxes(int version, const float* data, const float* biases,
-                         int classes, int num_km, int in_h, int in_w, int out_h,
-                         int out_w, const VecFloat& threshold, VecBoxF* boxes) {
+void ConvertBoxes(int version, const float* data, const float* biases,
+                  int classes, int num_km, int in_h, int in_w, int out_h,
+                  int out_w, const VecFloat& threshold, VecBoxF* boxes) {
   for (int n = 0; n < out_h * out_w * num_km; ++n) {
     int s = n / num_km, k = n % num_km;
     int row = s / out_w, col = s % out_w;
@@ -310,6 +295,8 @@ inline void ConvertBoxes(int version, const float* data, const float* biases,
     }
   }
 }
+
+}  // namespace
 
 void DetectYOLO::ConvertDetections(float* data, const float* biases, int num_km,
                                    int out_h, int out_w, VecBoxF* boxes) {

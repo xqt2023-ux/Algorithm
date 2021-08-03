@@ -25,6 +25,9 @@ class LandmarkEAST final : public ILandmarkMethod {
                const std::map<std::string, VecInt>& shape_map,
                std::vector<VecPolygonF>* Gpolygons);
 
+  void AmendPolygons(const VecSizeI& im_sizes,
+                     std::vector<VecPolygonF>* Gpolygons) const;
+
   Shadow::Network net_;
   VecFloat in_data_;
   VecInt in_shape_;

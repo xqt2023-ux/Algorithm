@@ -18,6 +18,14 @@ class Point {
 };
 
 template <typename T>
+class Size {
+ public:
+  Size() = default;
+  Size(T w_t, T h_t) : w(w_t), h(h_t) {}
+  T w = 0, h = 0;
+};
+
+template <typename T>
 class Rect {
  public:
   Rect() = default;
@@ -90,6 +98,8 @@ class Polygon {
 
 using PointI = Point<int>;
 using PointF = Point<float>;
+using SizeI = Size<int>;
+using SizeF = Size<float>;
 using RectI = Rect<int>;
 using RectF = Rect<float>;
 using BoxI = Box<int>;
@@ -101,6 +111,8 @@ using PolygonF = Polygon<float>;
 
 using VecPointI = std::vector<PointI>;
 using VecPointF = std::vector<PointF>;
+using VecSizeI = std::vector<SizeI>;
+using VecSizeF = std::vector<SizeF>;
 using VecRectI = std::vector<RectI>;
 using VecRectF = std::vector<RectF>;
 using VecBoxI = std::vector<BoxI>;
@@ -188,15 +200,15 @@ class ModuleHandle {
 };
 
 class DetectModule;
-class HoiModule;
 class ExtractModule;
+class HoiModule;
 class LandmarkModule;
 class MapModule;
 class OCRModule;
 
 using Detect = ModuleHandle<DetectModule>;
-using Hoi = ModuleHandle<HoiModule>;
 using Extract = ModuleHandle<ExtractModule>;
+using Hoi = ModuleHandle<HoiModule>;
 using Landmark = ModuleHandle<LandmarkModule>;
 using Map = ModuleHandle<MapModule>;
 using OCR = ModuleHandle<OCRModule>;

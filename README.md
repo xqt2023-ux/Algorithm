@@ -36,6 +36,18 @@ class Point {
 };
 ```
 
+### 尺寸
+
+```c++
+template <typename T>
+class Size {
+ public:
+  Size() = default;
+  Size(T w_t, T h_t) : w(w_t), h(h_t) {}
+  T w = 0, h = 0;
+};
+```
+
 ### 矩形
 
 ```c++

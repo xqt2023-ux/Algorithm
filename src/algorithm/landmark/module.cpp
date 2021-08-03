@@ -6,6 +6,8 @@ INSTANTIATE_MODULE(LandmarkModule);
 
 DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const cv::Mat& im_mat, const VecBoxF& boxes,
                                     std::vector<VecPolygonF>& Gpolygons) {
+  Gpolygons.clear();
+
   std::vector<cv::Mat> im_mats;
   for (const auto& box : boxes) {
     const auto& rect = box.rect<int>();
@@ -28,6 +30,8 @@ DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const cv::Mat& im_mat, const VecBoxF& boxes,
 
 DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
                                     std::vector<VecPolygonF>& Gpolygons) {
+  Gpolygons.clear();
+
   method_->Predict(im_mats, &Gpolygons);
 
   for (int n = 0; n < im_mats.size(); ++n) {
@@ -45,6 +49,8 @@ DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
 DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const sm_image& im_src,
                                     const VecBoxF& boxes,
                                     std::vector<VecPolygonF>& Gpolygons) {
+  Gpolygons.clear();
+
   std::vector<sm_image> im_srcs;
   for (const auto& box : boxes) {
     im_srcs.push_back(shallow_crop_sm_image(im_src, box.rect<int>()));
@@ -66,6 +72,8 @@ DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const sm_image& im_src,
 
 DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
                                     std::vector<VecPolygonF>& Gpolygons) {
+  Gpolygons.clear();
+
   method_->Predict(im_srcs, &Gpolygons);
 
   for (int n = 0; n < im_srcs.size(); ++n) {
