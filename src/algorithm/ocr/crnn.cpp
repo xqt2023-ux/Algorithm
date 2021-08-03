@@ -30,13 +30,13 @@ OCRCRNN::OCRCRNN(const tron::MetaNetParam& meta_net_param,
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
+#if defined(USE_SMCV)
   SetSMCVPipeLine(CreatePipeLine("SMCVResizePipeLine", pipeline_argument));
+#endif
 }
 
 void OCRCRNN::Predict(const std::vector<cv::Mat>& im_mats,
                       std::vector<OCRObject>* objects) {
-  objects->clear();
-
   in_data_.resize(im_mats.size() * in_num_);
   for (int n = 0; n < im_mats.size(); ++n) {
     worker_->enqueue(
@@ -68,10 +68,9 @@ void OCRCRNN::Predict(const std::vector<cv::Mat>& im_mats,
   CHECK(worker_->empty());
 }
 
+#if defined(USE_SMCV)
 void OCRCRNN::Predict(const std::vector<sm_image>& im_srcs,
                       std::vector<OCRObject>* objects) {
-  objects->clear();
-
   in_data_.resize(im_srcs.size() * in_num_);
   for (int n = 0; n < im_srcs.size(); ++n) {
     worker_->enqueue(
@@ -92,6 +91,7 @@ void OCRCRNN::Predict(const std::vector<sm_image>& im_srcs,
 
   CHECK(worker_->empty());
 }
+#endif
 
 void OCRCRNN::Process(const std::map<std::string, void*>& data_map,
                       const std::map<std::string, VecInt>& shape_map,
@@ -113,7 +113,7 @@ void OCRCRNN::Process(const std::map<std::string, void*>& data_map,
     for (int c = 0; c < out_c; ++c, out_data += num_classes) {
       const float* max_score =
           std::max_element(out_data, out_data + num_classes);
-      seq[c] = max_score - out_data;
+      seq[c] = static_cast<int>(std::distance(out_data, max_score));
       seq_score[c] = *max_score;
     }
 

@@ -20,8 +20,10 @@ class DetectSSD final : public IDetectMethod {
                const std::vector<void*>& im_data,
                std::vector<VecBoxF>* Gboxes) override;
 
+#if defined(USE_SMCV)
   void Predict(const std::vector<sm_image>& im_srcs,
                std::vector<VecBoxF>* Gboxes) override;
+#endif
 
  private:
   void Process(const std::map<std::string, void*>& data_map,

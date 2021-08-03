@@ -123,6 +123,8 @@ REGISTER_PIPELINE(OpenCVConvertPipeLine, OpenCVConvertPipeLine);
 
 namespace Algorithm {
 
+#if defined(USE_SMCV)
+
 namespace {
 
 template <int b_idx, int u_idx>
@@ -342,5 +344,7 @@ class SMCVResizePipeLine : public IPipeLine {
 };
 
 REGISTER_PIPELINE(SMCVResizePipeLine, SMCVResizePipeLine);
+
+#endif
 
 }  // namespace Algorithm

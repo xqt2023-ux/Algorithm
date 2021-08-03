@@ -36,6 +36,7 @@ DEFINE_OCR_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
   }
 }
 
+#if defined(USE_SMCV)
 DEFINE_OCR_MODULE_RUN_FUNCTION(const sm_image& im_src, const VecBoxF& boxes,
                                VecString& Gcontents,
                                std::vector<VecFloat>& Gscores) {
@@ -66,5 +67,6 @@ DEFINE_OCR_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
     Gscores.push_back(std::move(object.scores));
   }
 }
+#endif
 
 }  // namespace Algorithm

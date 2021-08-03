@@ -40,7 +40,9 @@ DetectSSD::DetectSSD(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
+#if defined(USE_SMCV)
   SetSMCVPipeLine(CreatePipeLine("SMCVResizePipeLine", pipeline_argument));
+#endif
 
   if (argument.GetSingleArgument<bool>("device_input", false)) {
     device_data_ = AllocateData(max_batch_size_ * in_num_ * sizeof(float));
@@ -102,6 +104,7 @@ void DetectSSD::Predict(const std::vector<cv::Mat>& im_mats,
   AmendBoxes(im_sizes, Gboxes);
 }
 
+#if defined(USE_SMCV)
 void DetectSSD::Predict(const std::vector<sm_image>& im_srcs,
                         std::vector<VecBoxF>* Gboxes) {
   VecSizeI im_sizes;
@@ -129,6 +132,7 @@ void DetectSSD::Predict(const std::vector<sm_image>& im_srcs,
 
   AmendBoxes(im_sizes, Gboxes);
 }
+#endif
 
 void DetectSSD::Process(const std::map<std::string, void*>& data_map,
                         const std::map<std::string, VecInt>& shape_map,

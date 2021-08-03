@@ -15,11 +15,15 @@
 
 #include "core/network.hpp"
 
+#if defined(USE_SMCV)
 #include "smcv/smcv.hpp"
+#endif
 
 #include <opencv2/opencv.hpp>
 
 namespace Algorithm {
+
+#if defined(USE_SMCV)
 
 class AutoSMCV {
  public:
@@ -74,6 +78,8 @@ inline sm_image shallow_crop_sm_image(const sm_image& src, const RectI& roi) {
 
   return dst;
 }
+
+#endif
 
 class AutoProfiler {
  public:

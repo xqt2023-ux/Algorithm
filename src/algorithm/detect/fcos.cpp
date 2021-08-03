@@ -45,7 +45,9 @@ DetectFcos::DetectFcos(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddSingleArgument<bool>("align_center", align_center_);
   pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
+#if defined(USE_SMCV)
   SetSMCVPipeLine(CreatePipeLine("SMCVResizePipeLine", pipeline_argument));
+#endif
 
   if (argument.GetSingleArgument<bool>("device_input", false)) {
     device_data_ = AllocateData(max_batch_size_ * in_num_ * sizeof(float));
@@ -107,6 +109,7 @@ void DetectFcos::Predict(const std::vector<cv::Mat>& im_mats,
   AmendBoxes(im_sizes, Gboxes);
 }
 
+#if defined(USE_SMCV)
 void DetectFcos::Predict(const std::vector<sm_image>& im_srcs,
                          std::vector<VecBoxF>* Gboxes) {
   VecSizeI im_sizes;
@@ -134,6 +137,7 @@ void DetectFcos::Predict(const std::vector<sm_image>& im_srcs,
 
   AmendBoxes(im_sizes, Gboxes);
 }
+#endif
 
 void DetectFcos::Process(const std::map<std::string, void*>& data_map,
                          const std::map<std::string, VecInt>& shape_map,

@@ -16,8 +16,10 @@ class IDetectMethod : public IMethod {
                        const std::vector<void*>& im_data,
                        std::vector<VecBoxF>* Gboxes) = 0;
 
+#if defined(USE_SMCV)
   virtual void Predict(const std::vector<sm_image>& im_srcs,
                        std::vector<VecBoxF>* Gboxes) = 0;
+#endif
 
  protected:
   std::shared_ptr<void> device_data_ = nullptr;
@@ -36,9 +38,10 @@ class DetectModule : public IModule {
   DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
                               const std::vector<void*>& im_data,
                               std::vector<VecBoxF>& Gboxes);
-
+#if defined(USE_SMCV)
   DECLARE_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
                               std::vector<VecBoxF>& Gboxes);
+#endif
 
  private:
   std::shared_ptr<IDetectMethod> method_ = nullptr;

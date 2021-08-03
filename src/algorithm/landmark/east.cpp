@@ -4,6 +4,105 @@
 
 namespace Algorithm {
 
+LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param,
+                           const Argument& argument)
+    : ILandmarkMethod(argument) {
+  net_.LoadXModel(meta_net_param.network(0), GetArgumentHelper(argument));
+
+  const auto& in_blob = net_.in_blob();
+  CHECK_EQ(in_blob.size(), 1);
+  in_str_ = in_blob[0];
+
+  const auto& out_blob = net_.out_blob();
+  CHECK_GE(out_blob.size(), 1);
+  out_str_ = out_blob[0];
+
+  in_shape_ = net_.GetBlobShapeByName<float>(in_str_);
+  CHECK_EQ(in_shape_.size(), 4);
+
+  in_c_ = in_shape_[1];
+  in_h_ = in_shape_[2];
+  in_w_ = in_shape_[3];
+  in_num_ = in_c_ * in_h_ * in_w_;
+
+  is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
+  keep_ratio_ = net_.get_single_argument<bool>("keep_ratio", true);
+  box_threshold_ = net_.get_single_argument<float>("box_threshold", 0.2);
+  mean_threshold_ = net_.get_single_argument<float>("mean_threshold", 0.1);
+
+  Argument pipeline_argument;
+  pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
+  pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
+  pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
+  pipeline_argument.AddSingleArgument<bool>("align_center", false);
+  SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
+#if defined(USE_SMCV)
+  SetSMCVPipeLine(CreatePipeLine("SMCVResizePipeLine", pipeline_argument));
+#endif
+}
+
+void LandmarkEAST::Predict(const std::vector<cv::Mat>& im_mats,
+                           std::vector<VecPolygonF>* Gpolygons) {
+  VecSizeI im_sizes;
+
+  in_data_.resize(im_mats.size() * in_num_);
+  for (int n = 0; n < im_mats.size(); ++n) {
+    const auto& im_mat = im_mats[n];
+    worker_->enqueue(
+        [this](const cv::Mat& im_mat, void* data) {
+          cv::Mat im_dst;
+          ocv_pipeline_->Run({&im_mat}, {&im_dst});
+          RunOpenCVConvert({&im_dst}, {data});
+        },
+        im_mat, in_data_.data() + n * in_num_);
+    im_sizes.emplace_back(im_mat.cols, im_mat.rows);
+  }
+
+  int count = 0;
+  while (count < im_mats.size()) {
+    in_shape_[0] = worker_->sync(max_batch_size_);
+    Process({{in_str_, in_data_.data() + count * in_num_}},
+            {{in_str_, in_shape_}}, Gpolygons);
+    count += in_shape_[0];
+  }
+
+  CHECK(worker_->empty());
+
+  AmendPolygons(im_sizes, Gpolygons);
+}
+
+#if defined(USE_SMCV)
+void LandmarkEAST::Predict(const std::vector<sm_image>& im_srcs,
+                           std::vector<VecPolygonF>* Gpolygons) {
+  VecSizeI im_sizes;
+
+  in_data_.resize(im_srcs.size() * in_num_);
+  for (int n = 0; n < im_srcs.size(); ++n) {
+    const auto& im_src = im_srcs[n];
+    worker_->enqueue(
+        [this](const sm_image& im_src, void* data) {
+          smcv_pipeline_->Run({&im_src}, {data});
+        },
+        im_src, in_data_.data() + n * in_num_);
+    im_sizes.emplace_back(im_src.width, im_src.height);
+  }
+
+  int count = 0;
+  while (count < im_srcs.size()) {
+    in_shape_[0] = worker_->sync(max_batch_size_);
+    Process({{in_str_, in_data_.data() + count * in_num_}},
+            {{in_str_, in_shape_}}, Gpolygons);
+    count += in_shape_[0];
+  }
+
+  CHECK(worker_->empty());
+
+  AmendPolygons(im_sizes, Gpolygons);
+}
+#endif
+
+namespace {
+
 #define MUTILFACTOR 10000.0f
 
 void polys2floats(const std::vector<lanms::Polygon>& polys,
@@ -133,98 +232,7 @@ void post_process(const float* data, int out_h, int out_w, float box_threshold,
   }
 }
 
-LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param,
-                           const Argument& argument)
-    : ILandmarkMethod(argument) {
-  net_.LoadXModel(meta_net_param.network(0), GetArgumentHelper(argument));
-
-  const auto& in_blob = net_.in_blob();
-  CHECK_EQ(in_blob.size(), 1);
-  in_str_ = in_blob[0];
-
-  const auto& out_blob = net_.out_blob();
-  CHECK_GE(out_blob.size(), 1);
-  out_str_ = out_blob[0];
-
-  in_shape_ = net_.GetBlobShapeByName<float>(in_str_);
-  CHECK_EQ(in_shape_.size(), 4);
-
-  in_c_ = in_shape_[1];
-  in_h_ = in_shape_[2];
-  in_w_ = in_shape_[3];
-  in_num_ = in_c_ * in_h_ * in_w_;
-
-  is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
-  keep_ratio_ = net_.get_single_argument<bool>("keep_ratio", true);
-  box_threshold_ = net_.get_single_argument<float>("box_threshold", 0.2);
-  mean_threshold_ = net_.get_single_argument<float>("mean_threshold", 0.1);
-
-  Argument pipeline_argument;
-  pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
-  pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
-  pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
-  pipeline_argument.AddSingleArgument<bool>("align_center", false);
-  SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
-  SetSMCVPipeLine(CreatePipeLine("SMCVResizePipeLine", pipeline_argument));
-}
-
-void LandmarkEAST::Predict(const std::vector<cv::Mat>& im_mats,
-                           std::vector<VecPolygonF>* Gpolygons) {
-  VecSizeI im_sizes;
-
-  in_data_.resize(im_mats.size() * in_num_);
-  for (int n = 0; n < im_mats.size(); ++n) {
-    const auto& im_mat = im_mats[n];
-    worker_->enqueue(
-        [this](const cv::Mat& im_mat, void* data) {
-          cv::Mat im_dst;
-          ocv_pipeline_->Run({&im_mat}, {&im_dst});
-          RunOpenCVConvert({&im_dst}, {data});
-        },
-        im_mat, in_data_.data() + n * in_num_);
-    im_sizes.emplace_back(im_mat.cols, im_mat.rows);
-  }
-
-  int count = 0;
-  while (count < im_mats.size()) {
-    in_shape_[0] = worker_->sync(max_batch_size_);
-    Process({{in_str_, in_data_.data() + count * in_num_}},
-            {{in_str_, in_shape_}}, Gpolygons);
-    count += in_shape_[0];
-  }
-
-  CHECK(worker_->empty());
-
-  AmendPolygons(im_sizes, Gpolygons);
-}
-
-void LandmarkEAST::Predict(const std::vector<sm_image>& im_srcs,
-                           std::vector<VecPolygonF>* Gpolygons) {
-  VecSizeI im_sizes;
-
-  in_data_.resize(im_srcs.size() * in_num_);
-  for (int n = 0; n < im_srcs.size(); ++n) {
-    const auto& im_src = im_srcs[n];
-    worker_->enqueue(
-        [this](const sm_image& im_src, void* data) {
-          smcv_pipeline_->Run({&im_src}, {data});
-        },
-        im_src, in_data_.data() + n * in_num_);
-    im_sizes.emplace_back(im_src.width, im_src.height);
-  }
-
-  int count = 0;
-  while (count < im_srcs.size()) {
-    in_shape_[0] = worker_->sync(max_batch_size_);
-    Process({{in_str_, in_data_.data() + count * in_num_}},
-            {{in_str_, in_shape_}}, Gpolygons);
-    count += in_shape_[0];
-  }
-
-  CHECK(worker_->empty());
-
-  AmendPolygons(im_sizes, Gpolygons);
-}
+}  // namespace
 
 void LandmarkEAST::Process(const std::map<std::string, void*>& data_map,
                            const std::map<std::string, VecInt>& shape_map,

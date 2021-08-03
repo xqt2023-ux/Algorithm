@@ -4,6 +4,8 @@ project(algorithm VERSION 0.0.1)
 option(USE_CUDA "Use CUDA" ON)
 option(USE_CUDNN "Use CUDNN for acceleration" ON)
 
+option(USE_SMCV "Use SMCV for acceleration" OFF)
+
 option(USE_OpenCV "Use OpenCV to read, write and show image" ON)
 
 option(BUILD_EXAMPLES "Build examples" ON)

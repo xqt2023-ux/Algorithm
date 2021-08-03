@@ -36,14 +36,14 @@ ExtractFeature::ExtractFeature(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
+#if defined(USE_SMCV)
   SetSMCVPipeLine(CreatePipeLine("SMCVResizePipeLine", pipeline_argument));
+#endif
 }
 
 void ExtractFeature::Predict(
     const std::vector<cv::Mat>& im_mats,
     std::vector<std::map<std::string, VecFloat>>* Gvalues) {
-  Gvalues->clear();
-
   in_data_.resize(im_mats.size() * in_num_);
   for (int n = 0; n < im_mats.size(); ++n) {
     worker_->enqueue(
@@ -66,11 +66,10 @@ void ExtractFeature::Predict(
   CHECK(worker_->empty());
 }
 
+#if defined(USE_SMCV)
 void ExtractFeature::Predict(
     const std::vector<sm_image>& im_srcs,
     std::vector<std::map<std::string, VecFloat>>* Gvalues) {
-  Gvalues->clear();
-
   in_data_.resize(im_srcs.size() * in_num_);
   for (int n = 0; n < im_srcs.size(); ++n) {
     worker_->enqueue(
@@ -91,6 +90,7 @@ void ExtractFeature::Predict(
 
   CHECK(worker_->empty());
 }
+#endif
 
 void ExtractFeature::Process(
     const std::map<std::string, void*>& data_map,

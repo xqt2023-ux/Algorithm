@@ -16,8 +16,10 @@ class OCRCRNN final : public IOCRMethod {
   void Predict(const std::vector<cv::Mat>& im_mats,
                std::vector<OCRObject>* objects) override;
 
+#if defined(USE_SMCV)
   void Predict(const std::vector<sm_image>& im_srcs,
                std::vector<OCRObject>* objects) override;
+#endif
 
  private:
   void Process(const std::map<std::string, void*>& data_map,

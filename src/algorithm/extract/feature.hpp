@@ -17,8 +17,10 @@ class ExtractFeature final : public IExtractMethod {
   void Predict(const std::vector<cv::Mat>& im_mats,
                std::vector<std::map<std::string, VecFloat>>* Gvalues) override;
 
+#if defined(USE_SMCV)
   void Predict(const std::vector<sm_image>& im_src,
                std::vector<std::map<std::string, VecFloat>>* Gvalues) override;
+#endif
 
  private:
   void Process(const std::map<std::string, void*>& data_map,

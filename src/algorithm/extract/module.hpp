@@ -13,9 +13,11 @@ class IExtractMethod : public IMethod {
       const std::vector<cv::Mat>& im_mats,
       std::vector<std::map<std::string, VecFloat>>* Gvalues) = 0;
 
+#if defined(USE_SMCV)
   virtual void Predict(
       const std::vector<sm_image>& im_srcs,
       std::vector<std::map<std::string, VecFloat>>* Gvalues) = 0;
+#endif
 };
 
 #define REGISTER_EXTRACT_METHOD(name, ...) \
@@ -33,6 +35,7 @@ class ExtractModule : public IModule {
       const std::vector<cv::Mat>& im_mats,
       std::vector<std::map<std::string, VecFloat>>& Gvalues);
 
+#if defined(USE_SMCV)
   DECLARE_MODULE_RUN_FUNCTION(
       const sm_image& im_src, const VecBoxF& boxes,
       std::vector<std::map<std::string, VecFloat>>& Gvalues);
@@ -40,6 +43,7 @@ class ExtractModule : public IModule {
   DECLARE_MODULE_RUN_FUNCTION(
       const std::vector<sm_image>& im_srcs,
       std::vector<std::map<std::string, VecFloat>>& Gvalues);
+#endif
 
  private:
   std::shared_ptr<IExtractMethod> method_ = nullptr;

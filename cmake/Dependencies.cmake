@@ -23,17 +23,20 @@ if (${USE_CUDA})
   endif ()
 endif ()
 
-find_package(SMCV QUIET)
-if (NOT SMCV_FOUND)
-  message(STATUS "Could not find SMCV library, build it from source")
-  download_external("${PROJECT_SOURCE_DIR}/cmake/external/DownloadSMCV.cmake"
-                    "${CMAKE_BINARY_DIR}/smcv-download")
-  find_package(SMCV REQUIRED QUIET)
+if (${USE_SMCV})
+  find_package(SMCV QUIET)
+  if (NOT SMCV_FOUND)
+    message(STATUS "Could not find SMCV library, build it from source")
+    download_external("${PROJECT_SOURCE_DIR}/cmake/external/DownloadSMCV.cmake"
+                      "${CMAKE_BINARY_DIR}/smcv-download")
+    find_package(SMCV REQUIRED QUIET)
+  endif ()
+  include_directories(SYSTEM ${SMCV_INCLUDE_DIRS})
+  message(STATUS "Found SMCV: ${SMCV_INCLUDE_DIRS}, ${SMCV_LIBRARIES} (found version ${SMCV_VERSION})")
+  add_definitions(-DUSE_SMCV)
+  install(DIRECTORY ${SMCV_INCLUDE_DIRS}/smcv
+          DESTINATION ${Algorithm_INSTALL_INCLUDE_PREFIX})
 endif ()
-include_directories(SYSTEM ${SMCV_INCLUDE_DIRS})
-message(STATUS "Found SMCV: ${SMCV_INCLUDE_DIRS}, ${SMCV_LIBRARIES} (found version ${SMCV_VERSION})")
-install(DIRECTORY ${SMCV_INCLUDE_DIRS}/smcv
-        DESTINATION ${Algorithm_INSTALL_INCLUDE_PREFIX})
 
 find_package(Shadow QUIET)
 if (NOT Shadow_FOUND)

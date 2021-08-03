@@ -37,6 +37,7 @@ DEFINE_DETECT_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
   }
 }
 
+#if defined(USE_SMCV)
 DEFINE_DETECT_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
                                   std::vector<VecBoxF>& Gboxes) {
   Gboxes.clear();
@@ -51,5 +52,6 @@ DEFINE_DETECT_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
     }
   }
 }
+#endif
 
 }  // namespace Algorithm

@@ -46,6 +46,7 @@ DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
   }
 }
 
+#if defined(USE_SMCV)
 DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const sm_image& im_src,
                                     const VecBoxF& boxes,
                                     std::vector<VecPolygonF>& Gpolygons) {
@@ -87,5 +88,6 @@ DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
     }
   }
 }
+#endif
 
 }  // namespace Algorithm

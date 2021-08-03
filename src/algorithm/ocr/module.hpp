@@ -17,8 +17,10 @@ class IOCRMethod : public IMethod {
   virtual void Predict(const std::vector<cv::Mat>& im_mats,
                        std::vector<OCRObject>* objects) = 0;
 
+#if defined(USE_SMCV)
   virtual void Predict(const std::vector<sm_image>& im_srcs,
                        std::vector<OCRObject>* objects) = 0;
+#endif
 };
 
 #define REGISTER_OCR_METHOD(name, ...) REGISTER_METHOD(OCR(name), __VA_ARGS__)
@@ -35,6 +37,7 @@ class OCRModule : public IModule {
                               VecString& Gcontents,
                               std::vector<VecFloat>& Gscores);
 
+#if defined(USE_SMCV)
   DECLARE_MODULE_RUN_FUNCTION(const sm_image& im_src, const VecBoxF& boxes,
                               VecString& Gcontents,
                               std::vector<VecFloat>& Gscores);
@@ -42,6 +45,7 @@ class OCRModule : public IModule {
   DECLARE_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
                               VecString& Gcontents,
                               std::vector<VecFloat>& Gscores);
+#endif
 
  private:
   std::shared_ptr<IOCRMethod> method_ = nullptr;
