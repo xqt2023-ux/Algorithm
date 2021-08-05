@@ -13,7 +13,7 @@ class Allocator {
 
   virtual DeviceType device_type() const = 0;
 
-  virtual void* malloc(size_t size, const void* host_ptr) const = 0;
+  virtual void* malloc(size_t size) const = 0;
 
   virtual void read(size_t size, const void* src, void* dst) const = 0;
 

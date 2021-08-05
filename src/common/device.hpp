@@ -25,10 +25,11 @@ inline int GetBlocks(const int N) { return (N + NumThreads - 1) / NumThreads; }
   for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < (n); \
        i += blockDim.x * gridDim.x)
 
-#define CUDA_CHECK(condition)                                  \
-  do {                                                         \
-    cudaError_t error = condition;                             \
-    CHECK_EQ(error, cudaSuccess) << cudaGetErrorString(error); \
+#define CUDA_CHECK(func)                                      \
+  do {                                                        \
+    cudaError_t __ret = func;                                 \
+    CHECK_EQ(__ret, cudaSuccess)                              \
+        << #func << " failed: " << cudaGetErrorString(__ret); \
   } while (0)
 
 #endif

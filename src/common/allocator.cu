@@ -2,16 +2,15 @@
 
 namespace Algorithm {
 
+namespace {
+
 class GPUAllocator : public Allocator {
  public:
   DeviceType device_type() const override { return DeviceType::kGPU; }
 
-  void* malloc(size_t size, const void* host_ptr) const override {
+  void* malloc(size_t size) const override {
     void* ptr;
     CUDA_CHECK(cudaMalloc(&ptr, size));
-    if (host_ptr != nullptr) {
-      write(size, host_ptr, ptr);
-    }
     return ptr;
   }
 
@@ -57,6 +56,8 @@ class GPUAllocator : public Allocator {
  private:
   cudaStream_t cuda_stream_ = nullptr;
 };
+
+}  // namespace
 
 template <>
 std::shared_ptr<Allocator> GetAllocator<DeviceType::kGPU>() {

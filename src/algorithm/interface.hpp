@@ -43,6 +43,7 @@ class AutoSMCV {
     sm_create_image(sm_handle_, height, width, image_format, image);
     return std::shared_ptr<sm_image>(image, [this](sm_image* image) {
       sm_destroy_image(sm_handle_, image);
+      delete image;
     });
   }
 
@@ -170,12 +171,11 @@ class IMethod {
   }
 
   std::shared_ptr<void> AllocateData(size_t size) {
-    return std::shared_ptr<void>(allocator_->malloc(size, nullptr),
-                                 [this](void* data) {
-                                   if (data != nullptr) {
-                                     allocator_->free(data);
-                                   }
-                                 });
+    return std::shared_ptr<void>(allocator_->malloc(size), [this](void* data) {
+      if (data != nullptr) {
+        allocator_->free(data);
+      }
+    });
   }
 
   int max_batch_size_ = 8;
