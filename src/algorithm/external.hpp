@@ -1,7 +1,7 @@
-#ifndef SRC_COMMON_DEVICE_HPP_
-#define SRC_COMMON_DEVICE_HPP_
+#ifndef SRC_ALGORITHM_EXTERNAL_HPP_
+#define SRC_ALGORITHM_EXTERNAL_HPP_
 
-#include "log.hpp"
+#include "common/log.hpp"
 
 #if defined(USE_CUDA)
 #include "cuda_runtime.h"
@@ -10,12 +10,10 @@
 
 namespace Algorithm {
 
-enum class DeviceType { kCPU, kGPU };
-
 #if defined(USE_CUDA)
 
 // CUDA: use 512 threads per block
-const int NumThreads = 512;
+constexpr int NumThreads = 512;
 
 // CUDA: number of blocks for threads
 inline int GetBlocks(const int N) { return (N + NumThreads - 1) / NumThreads; }
@@ -36,4 +34,4 @@ inline int GetBlocks(const int N) { return (N + NumThreads - 1) / NumThreads; }
 
 }  // namespace Algorithm
 
-#endif  // SRC_COMMON_DEVICE_HPP_
+#endif  // SRC_ALGORITHM_EXTERNAL_HPP_

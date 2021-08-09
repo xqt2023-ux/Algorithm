@@ -1,17 +1,15 @@
-#ifndef SRC_COMMON_ALLOCATOR_HPP_
-#define SRC_COMMON_ALLOCATOR_HPP_
-
-#include "device.hpp"
+#ifndef SRC_ALGORITHM_ALLOCATOR_HPP_
+#define SRC_ALGORITHM_ALLOCATOR_HPP_
 
 #include <memory>
 
 namespace Algorithm {
 
-class Allocator {
- public:
-  virtual ~Allocator() = default;
+enum class DeviceType { kCPU, kGPU };
 
-  virtual DeviceType device_type() const = 0;
+class IAllocator {
+ public:
+  virtual ~IAllocator() = default;
 
   virtual void* malloc(size_t size) const = 0;
 
@@ -24,13 +22,11 @@ class Allocator {
   virtual void free(void* ptr) const = 0;
 
   virtual void set_stream(void* stream) = 0;
-
-  virtual void synchronize() = 0;
 };
 
 template <DeviceType D>
-std::shared_ptr<Allocator> GetAllocator();
+std::shared_ptr<IAllocator> CreateAllocator();
 
 }  // namespace Algorithm
 
-#endif  // SRC_COMMON_ALLOCATOR_HPP_
+#endif  // SRC_ALGORITHM_ALLOCATOR_HPP_

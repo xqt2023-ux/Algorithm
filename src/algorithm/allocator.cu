@@ -1,13 +1,13 @@
 #include "allocator.hpp"
 
+#include "external.hpp"
+
 namespace Algorithm {
 
 namespace {
 
-class GPUAllocator : public Allocator {
+class GPUAllocator : public IAllocator {
  public:
-  DeviceType device_type() const override { return DeviceType::kGPU; }
-
   void* malloc(size_t size) const override {
     void* ptr;
     CUDA_CHECK(cudaMalloc(&ptr, size));
@@ -47,12 +47,6 @@ class GPUAllocator : public Allocator {
     cuda_stream_ = cudaStream_t(stream);
   }
 
-  void synchronize() override {
-    if (cuda_stream_ != nullptr) {
-      CUDA_CHECK(cudaStreamSynchronize(cuda_stream_));
-    }
-  }
-
  private:
   cudaStream_t cuda_stream_ = nullptr;
 };
@@ -60,7 +54,7 @@ class GPUAllocator : public Allocator {
 }  // namespace
 
 template <>
-std::shared_ptr<Allocator> GetAllocator<DeviceType::kGPU>() {
+std::shared_ptr<IAllocator> CreateAllocator<DeviceType::kGPU>() {
   return std::make_shared<GPUAllocator>();
 }
 

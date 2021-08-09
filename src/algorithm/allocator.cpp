@@ -31,10 +31,8 @@ void fast_free(void* ptr) {
   }
 }
 
-class CPUAllocator : public Allocator {
+class CPUAllocator : public IAllocator {
  public:
-  DeviceType device_type() const override { return DeviceType::kCPU; }
-
   void* malloc(size_t size) const override {
     return fast_malloc(size, MemoryAlignment);
   }
@@ -54,14 +52,12 @@ class CPUAllocator : public Allocator {
   void free(void* ptr) const override { fast_free(ptr); }
 
   void set_stream(void* stream) override {}
-
-  void synchronize() override {}
 };
 
 }  // namespace
 
 template <>
-std::shared_ptr<Allocator> GetAllocator<DeviceType::kCPU>() {
+std::shared_ptr<IAllocator> CreateAllocator<DeviceType::kCPU>() {
   return std::make_shared<CPUAllocator>();
 }
 

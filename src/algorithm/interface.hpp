@@ -2,10 +2,10 @@
 #define SRC_ALGORITHM_INTERFACE_HPP_
 
 #include "algorithm.hpp"
+#include "context.hpp"
 #include "version.hpp"
 #include "worker.hpp"
 
-#include "common/allocator.hpp"
 #include "common/common.hpp"
 #include "common/helper.hpp"
 #include "common/io.hpp"
@@ -131,10 +131,9 @@ class IMethod {
     worker_ = std::make_shared<Worker>(
         argument.GetSingleArgument<int>("max_pipeline_thread", 1));
 #if defined(USE_CUDA)
-    allocator_ = GetAllocator<DeviceType::kGPU>();
-    allocator_->set_stream(cudaStreamPerThread);
+    context_ = CreateContext<DeviceType::kGPU>(argument);
 #else
-    allocator_ = GetAllocator<DeviceType::kCPU>();
+    context_ = CreateContext<DeviceType::kCPU>(argument);
 #endif
   }
   virtual ~IMethod() = default;
@@ -171,11 +170,12 @@ class IMethod {
   }
 
   std::shared_ptr<void> AllocateData(size_t size) {
-    return std::shared_ptr<void>(allocator_->malloc(size), [this](void* data) {
-      if (data != nullptr) {
-        allocator_->free(data);
-      }
-    });
+    return std::shared_ptr<void>(context_->allocator()->malloc(size),
+                                 [this](void* data) {
+                                   if (data != nullptr) {
+                                     context_->allocator()->free(data);
+                                   }
+                                 });
   }
 
   int max_batch_size_ = 8;
@@ -185,7 +185,7 @@ class IMethod {
   std::shared_ptr<Worker> worker_ = nullptr;
   std::shared_ptr<IPipeLine> ocv_pipeline_ = nullptr, smcv_pipeline_ = nullptr;
   std::shared_ptr<Profiler> profiler_ = nullptr;
-  std::shared_ptr<Allocator> allocator_ = nullptr;
+  std::shared_ptr<IContext> context_ = nullptr;
 };
 
 std::shared_ptr<IMethod> CreateMethod(const std::string& module_name,

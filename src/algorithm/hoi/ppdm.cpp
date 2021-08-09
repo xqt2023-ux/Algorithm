@@ -85,10 +85,11 @@ void HOIPPDM::Predict(const std::vector<cv::Mat>& im_mats,
   for (auto batch : batch_sizes) {
     for (int b = 0; b < batch; ++b) {
       CHECK_NOTNULL(device_data_);
-      allocator_->copy(in_num_ * sizeof(float), im_data[count++],
-                       static_cast<float*>(device_data_.get()) + b * in_num_);
+      context_->allocator()->copy(
+          in_num_ * sizeof(float), im_data[count++],
+          static_cast<float*>(device_data_.get()) + b * in_num_);
     }
-    allocator_->synchronize();
+    context_->synchronize();
     in_shape_[0] = batch;
     Process({{in_str_, device_data_.get()}}, {{in_str_, in_shape_}}, Grels);
   }
