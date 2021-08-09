@@ -156,13 +156,16 @@ void DetectFcos::Process(const std::map<std::string, void*>& data_map,
 
   CHECK_EQ(num_data, 5 + num_classes_);
 
-  for (int b = 0; b < batch; ++b) {
+  Gboxes->resize(batch);
+
+  auto func = [&](int b) {
     VecBoxF boxes;
-    for (int n = 0; n < num_priors; ++n, out_data += num_data) {
-      float x = out_data[0], y = out_data[1], w = out_data[2], h = out_data[3],
-            centerness = out_data[4];
+    const auto* out_data_ptr = out_data + b * num_priors * num_data;
+    for (int n = 0; n < num_priors; ++n, out_data_ptr += num_data) {
+      float x = out_data_ptr[0], y = out_data_ptr[1], w = out_data_ptr[2],
+            h = out_data_ptr[3], centerness = out_data_ptr[4];
       for (int c = 0; c < num_classes_; ++c) {
-        float score = centerness * out_data[5 + c];
+        float score = centerness * out_data_ptr[5 + c];
         if (score > threshold_[c]) {
           BoxF box{};
           box.label = c;
@@ -175,8 +178,10 @@ void DetectFcos::Process(const std::map<std::string, void*>& data_map,
         }
       }
     }
-    Gboxes->push_back(Helper::NMS(boxes, nms_threshold_));
-  }
+    Gboxes->at(b) = Helper::NMS(boxes, nms_threshold_);
+  };
+
+  parallel_->Run(0, batch, 1, func);
 }
 
 void DetectFcos::AmendBoxes(const VecSizeI& im_sizes,

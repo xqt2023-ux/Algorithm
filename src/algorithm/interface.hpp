@@ -3,6 +3,7 @@
 
 #include "algorithm.hpp"
 #include "context.hpp"
+#include "parallel.hpp"
 #include "version.hpp"
 #include "worker.hpp"
 
@@ -130,6 +131,9 @@ class IMethod {
         argument.GetSingleArgument<int>("max_batch_size", max_batch_size_);
     worker_ = std::make_shared<Worker>(
         argument.GetSingleArgument<int>("max_pipeline_thread", 1));
+    parallel_ = CreateParallel(
+        argument.GetSingleArgument<std::string>("parallel_type", "ThreadPool"),
+        argument.GetSingleArgument<int>("max_parallel_thread", 0));
 #if defined(USE_CUDA)
     context_ = CreateContext<DeviceType::kGPU>(argument);
 #else
@@ -182,9 +186,10 @@ class IMethod {
 
   Argument network_argument_;
 
+  std::shared_ptr<Profiler> profiler_ = nullptr;
   std::shared_ptr<Worker> worker_ = nullptr;
   std::shared_ptr<IPipeLine> ocv_pipeline_ = nullptr, smcv_pipeline_ = nullptr;
-  std::shared_ptr<Profiler> profiler_ = nullptr;
+  std::shared_ptr<IParallel> parallel_ = nullptr;
   std::shared_ptr<IContext> context_ = nullptr;
 };
 
