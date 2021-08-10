@@ -29,7 +29,7 @@ class DetectFcos final : public IDetectMethod {
  private:
   void Process(const std::map<std::string, void*>& data_map,
                const std::map<std::string, VecInt>& shape_map,
-               std::vector<VecBoxF>* Gboxes);
+               std::vector<VecBoxF>* Bboxes);
 
   void AmendBoxes(const VecSizeI& im_sizes, std::vector<VecBoxF>* Gboxes) const;
 

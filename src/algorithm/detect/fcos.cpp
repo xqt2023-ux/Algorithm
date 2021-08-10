@@ -74,8 +74,10 @@ void DetectFcos::Predict(const std::vector<cv::Mat>& im_mats,
   int count = 0;
   while (count < im_mats.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
+    std::vector<VecBoxF> Bboxes;
     Process({{in_str_, in_data_.data() + count * in_num_}},
-            {{in_str_, in_shape_}}, Gboxes);
+            {{in_str_, in_shape_}}, &Bboxes);
+    Gboxes->insert(Gboxes->end(), Bboxes.begin(), Bboxes.end());
     count += in_shape_[0];
   }
 
@@ -104,7 +106,9 @@ void DetectFcos::Predict(const std::vector<cv::Mat>& im_mats,
     }
     context_->synchronize();
     in_shape_[0] = batch;
-    Process({{in_str_, device_data_.get()}}, {{in_str_, in_shape_}}, Gboxes);
+    std::vector<VecBoxF> Bboxes;
+    Process({{in_str_, device_data_.get()}}, {{in_str_, in_shape_}}, &Bboxes);
+    Gboxes->insert(Gboxes->end(), Bboxes.begin(), Bboxes.end());
   }
 
   AmendBoxes(im_sizes, Gboxes);
@@ -129,8 +133,10 @@ void DetectFcos::Predict(const std::vector<sm_image>& im_srcs,
   int count = 0;
   while (count < im_srcs.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
+    std::vector<VecBoxF> Bboxes;
     Process({{in_str_, in_data_.data() + count * in_num_}},
-            {{in_str_, in_shape_}}, Gboxes);
+            {{in_str_, in_shape_}}, &Bboxes);
+    Gboxes->insert(Gboxes->end(), Bboxes.begin(), Bboxes.end());
     count += in_shape_[0];
   }
 
@@ -142,7 +148,7 @@ void DetectFcos::Predict(const std::vector<sm_image>& im_srcs,
 
 void DetectFcos::Process(const std::map<std::string, void*>& data_map,
                          const std::map<std::string, VecInt>& shape_map,
-                         std::vector<VecBoxF>* Gboxes) {
+                         std::vector<VecBoxF>* Bboxes) {
   INJECT_PROFILER("Process", profiler_);
 
   profiler_->tic("Forward");
@@ -156,7 +162,7 @@ void DetectFcos::Process(const std::map<std::string, void*>& data_map,
 
   CHECK_EQ(num_data, 5 + num_classes_);
 
-  Gboxes->resize(batch);
+  Bboxes->resize(batch);
 
   auto func = [&](int b) {
     VecBoxF boxes;
@@ -178,7 +184,7 @@ void DetectFcos::Process(const std::map<std::string, void*>& data_map,
         }
       }
     }
-    Gboxes->at(b) = Helper::NMS(boxes, nms_threshold_);
+    Bboxes->at(b) = Helper::NMS(boxes, nms_threshold_);
   };
 
   parallel_->Run(0, batch, 1, func);
