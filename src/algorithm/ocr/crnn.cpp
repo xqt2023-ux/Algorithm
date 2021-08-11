@@ -11,9 +11,12 @@ OCRCRNN::OCRCRNN(const tron::MetaNetParam& meta_net_param,
   CHECK_EQ(in_blob.size(), 1);
   in_str_ = in_blob[0];
 
-  const auto& out_blob = net_.out_blob();
-  CHECK_GE(out_blob.size(), 1);
-  out_str_ = out_blob[0];
+  if (net_.has_argument("out_blob")) {
+    out_str_ = net_.get_repeated_argument<std::string>("out_blob");
+  } else {
+    out_str_ = net_.out_blob();
+  }
+  CHECK_GE(out_str_.size(), 1);
 
   in_shape_ = net_.GetBlobShapeByName<float>(in_str_);
   CHECK_EQ(in_shape_.size(), 4);
@@ -24,6 +27,9 @@ OCRCRNN::OCRCRNN(const tron::MetaNetParam& meta_net_param,
   in_num_ = in_c_ * in_h_ * in_w_;
 
   do_equalize_hist_ = net_.get_single_argument<bool>("do_equalize_hist", false);
+
+  categories_ = argument.GetRepeatedArgument<std::string>("categories");
+  CHECK_EQ(out_str_.size(), categories_.size() + 1);
 
   keys_ = net_.get_repeated_argument<std::string>("keys");
 
@@ -36,7 +42,7 @@ OCRCRNN::OCRCRNN(const tron::MetaNetParam& meta_net_param,
 }
 
 void OCRCRNN::Predict(const std::vector<cv::Mat>& im_mats,
-                      std::vector<OCRObject>* objects) {
+                      std::vector<OCRObject>* Gobjects) {
   in_data_.resize(im_mats.size() * in_num_);
   for (int n = 0; n < im_mats.size(); ++n) {
     worker_->enqueue(
@@ -60,8 +66,10 @@ void OCRCRNN::Predict(const std::vector<cv::Mat>& im_mats,
   int count = 0;
   while (count < im_mats.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
+    std::vector<OCRObject> Bobjects;
     Process({{in_str_, in_data_.data() + count * in_num_}},
-            {{in_str_, in_shape_}}, objects);
+            {{in_str_, in_shape_}}, &Bobjects);
+    Gobjects->insert(Gobjects->end(), Bobjects.begin(), Bobjects.end());
     count += in_shape_[0];
   }
 
@@ -70,7 +78,7 @@ void OCRCRNN::Predict(const std::vector<cv::Mat>& im_mats,
 
 #if defined(USE_SMCV)
 void OCRCRNN::Predict(const std::vector<sm_image>& im_srcs,
-                      std::vector<OCRObject>* objects) {
+                      std::vector<OCRObject>* Gobjects) {
   in_data_.resize(im_srcs.size() * in_num_);
   for (int n = 0; n < im_srcs.size(); ++n) {
     worker_->enqueue(
@@ -84,8 +92,10 @@ void OCRCRNN::Predict(const std::vector<sm_image>& im_srcs,
   int count = 0;
   while (count < im_srcs.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
+    std::vector<OCRObject> Bobjects;
     Process({{in_str_, in_data_.data() + count * in_num_}},
-            {{in_str_, in_shape_}}, objects);
+            {{in_str_, in_shape_}}, &Bobjects);
+    Gobjects->insert(Gobjects->end(), Bobjects.begin(), Bobjects.end());
     count += in_shape_[0];
   }
 
@@ -95,29 +105,36 @@ void OCRCRNN::Predict(const std::vector<sm_image>& im_srcs,
 
 void OCRCRNN::Process(const std::map<std::string, void*>& data_map,
                       const std::map<std::string, VecInt>& shape_map,
-                      std::vector<OCRObject>* objects) {
+                      std::vector<OCRObject>* Bobjects) {
   INJECT_PROFILER("Process", profiler_);
 
   profiler_->tic("Forward");
   net_.Forward(data_map, shape_map);
   profiler_->toc("Forward");
 
-  const auto* out_data = net_.GetBlobDataByName<float>(out_str_);
-  const auto& out_shape = net_.GetBlobShapeByName<float>(out_str_);
+  std::vector<const float*> out_data;
+  std::vector<VecInt> out_shape;
+  for (const auto& out_str : out_str_) {
+    out_data.push_back(net_.GetBlobDataByName<float>(out_str));
+    out_shape.push_back(net_.GetBlobShapeByName<float>(out_str));
+  }
 
-  int batch = out_shape[0], out_c = out_shape[1], num_classes = out_shape[2];
+  Bobjects->resize(in_shape_[0]);
 
-  for (int b = 0; b < batch; ++b) {
+  auto func = [&](int b) {
+    auto& object = Bobjects->at(b);
+
+    int out_c = out_shape[0][1], num_classes = out_shape[0][2];
     VecInt seq(out_c);
     VecFloat seq_score(out_c);
-    for (int c = 0; c < out_c; ++c, out_data += num_classes) {
+    const auto* out_data_ptr = out_data[0] + b * out_c * num_classes;
+    for (int c = 0; c < out_c; ++c, out_data_ptr += num_classes) {
       const float* max_score =
-          std::max_element(out_data, out_data + num_classes);
-      seq[c] = static_cast<int>(std::distance(out_data, max_score));
+          std::max_element(out_data_ptr, out_data_ptr + num_classes);
+      seq[c] = static_cast<int>(std::distance(out_data_ptr, max_score));
       seq_score[c] = *max_score;
     }
 
-    OCRObject object{};
     for (int c = 0; c < out_c; ++c) {
       if (seq[c] != 0 && !(c > 0 && seq[c] == seq[c - 1])) {
         object.content.append(keys_[seq[c] - 1]);
@@ -125,8 +142,19 @@ void OCRCRNN::Process(const std::map<std::string, void*>& data_map,
       }
     }
 
-    objects->push_back(std::move(object));
-  }
+    for (int n = 1; n < out_data.size(); ++n) {
+      const auto& shape = out_shape[n];
+      CHECK_GE(shape.size(), 2);
+      CHECK_EQ(shape[0], in_shape_[0]);
+      int count = std::accumulate(shape.begin() + 1, shape.end(), 1,
+                                  std::multiplies<int>());
+      const auto* fea_ptr = out_data[n] + b * count;
+      object.values.insert(
+          {categories_[n - 1], VecFloat(fea_ptr, fea_ptr + count)});
+    }
+  };
+
+  parallel_->Run(0, in_shape_[0], 1, func);
 }
 
 REGISTER_OCR_METHOD(crnn, OCRCRNN);
