@@ -34,7 +34,7 @@ class DetectFcos final : public IDetectMethod {
   void AmendBoxes(const VecSizeI& im_sizes, std::vector<VecBoxF>* Gboxes) const;
 
   Shadow::Network net_;
-  VecFloat in_data_;
+  std::shared_ptr<void> in_data_ = nullptr;
   VecInt in_shape_;
   VecFloat threshold_, padding_value_;
   std::string in_str_, out_str_;

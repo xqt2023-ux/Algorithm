@@ -20,9 +20,6 @@ class IDetectMethod : public IMethod {
   virtual void Predict(const std::vector<sm_image>& im_srcs,
                        std::vector<VecBoxF>* Gboxes) = 0;
 #endif
-
- protected:
-  std::shared_ptr<void> device_data_ = nullptr;
 };
 
 #define REGISTER_DETECT_METHOD(name, ...) \

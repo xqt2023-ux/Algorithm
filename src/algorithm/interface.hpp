@@ -173,13 +173,15 @@ class IMethod {
     convert->Run(inputs, outputs);
   }
 
+  template <typename T>
   std::shared_ptr<void> AllocateData(size_t size) {
-    return std::shared_ptr<void>(context_->allocator()->malloc(size),
-                                 [this](void* data) {
-                                   if (data != nullptr) {
-                                     context_->allocator()->free(data);
-                                   }
-                                 });
+    return std::shared_ptr<void>(
+        context_->allocator()->memory_pool()->malloc(size * sizeof(T)),
+        [this](void* ptr) {
+          if (ptr != nullptr) {
+            context_->allocator()->memory_pool()->free(ptr);
+          }
+        });
   }
 
   int max_batch_size_ = 8;

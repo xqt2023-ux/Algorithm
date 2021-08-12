@@ -6,8 +6,37 @@ namespace Algorithm {
 
 namespace {
 
+void* malloc_func(size_t size) {
+  void* ptr;
+  CUDA_CHECK(cudaMalloc(&ptr, size));
+  return ptr;
+}
+
+void free_func(void* ptr) {
+  if (ptr != nullptr) {
+    CUDA_CHECK(cudaFree(ptr));
+  }
+}
+
+void* malloc_host_func(size_t size) {
+  void* ptr;
+  CUDA_CHECK(cudaMallocHost(&ptr, size));
+  return ptr;
+}
+
+void free_host_func(void* ptr) {
+  if (ptr != nullptr) {
+    CUDA_CHECK(cudaFreeHost(ptr));
+  }
+}
+
 class GPUAllocator : public IAllocator {
  public:
+  explicit GPUAllocator(const Argument& argument) {
+    device_input_ =
+        argument.GetSingleArgument<bool>("device_input", device_input_);
+  }
+
   void* malloc(size_t size) const override {
     void* ptr;
     CUDA_CHECK(cudaMalloc(&ptr, size));
@@ -47,15 +76,30 @@ class GPUAllocator : public IAllocator {
     cuda_stream_ = cudaStream_t(stream);
   }
 
+  std::shared_ptr<IMemoryPool> memory_pool() override {
+    if (device_input_) {
+      static auto memory_pool =
+          std::make_shared<MemoryPool<malloc_func, free_func>>();
+      return memory_pool;
+    } else {
+      static auto memory_pool =
+          std::make_shared<MemoryPool<malloc_host_func, free_host_func>>();
+      return memory_pool;
+    }
+  }
+
  private:
+  bool device_input_ = false;
+
   cudaStream_t cuda_stream_ = nullptr;
 };
 
 }  // namespace
 
 template <>
-std::shared_ptr<IAllocator> CreateAllocator<DeviceType::kGPU>() {
-  return std::make_shared<GPUAllocator>();
+std::shared_ptr<IAllocator> CreateAllocator<DeviceType::kGPU>(
+    const Argument& argument) {
+  return std::make_shared<GPUAllocator>(argument);
 }
 
 }  // namespace Algorithm

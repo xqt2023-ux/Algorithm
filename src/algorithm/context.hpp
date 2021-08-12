@@ -1,7 +1,6 @@
 #ifndef SRC_ALGORITHM_CONTEXT_HPP_
 #define SRC_ALGORITHM_CONTEXT_HPP_
 
-#include "algorithm.hpp"
 #include "allocator.hpp"
 
 #include <memory>

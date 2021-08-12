@@ -27,7 +27,7 @@ class OCRCRNN final : public IOCRMethod {
                std::vector<OCRObject>* Bobjects);
 
   Shadow::Network net_;
-  VecFloat in_data_;
+  std::shared_ptr<void> in_data_ = nullptr;
   VecInt in_shape_;
   VecString categories_;
   std::string in_str_;

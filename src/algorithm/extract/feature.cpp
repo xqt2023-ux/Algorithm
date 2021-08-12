@@ -44,7 +44,8 @@ ExtractFeature::ExtractFeature(const tron::MetaNetParam& meta_net_param,
 void ExtractFeature::Predict(
     const std::vector<cv::Mat>& im_mats,
     std::vector<std::map<std::string, VecFloat>>* Gvalues) {
-  in_data_.resize(im_mats.size() * in_num_);
+  in_data_ = AllocateData<float>(im_mats.size() * in_num_);
+
   for (int n = 0; n < im_mats.size(); ++n) {
     worker_->enqueue(
         [this](const cv::Mat& im_mat, void* data) {
@@ -52,13 +53,13 @@ void ExtractFeature::Predict(
           ocv_pipeline_->Run({&im_mat}, {&im_dst});
           RunOpenCVConvert({&im_dst}, {data});
         },
-        im_mats[n], in_data_.data() + n * in_num_);
+        im_mats[n], static_cast<float*>(in_data_.get()) + n * in_num_);
   }
 
   int count = 0;
   while (count < im_mats.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
-    Process({{in_str_, in_data_.data() + count * in_num_}},
+    Process({{in_str_, static_cast<float*>(in_data_.get()) + count * in_num_}},
             {{in_str_, in_shape_}}, Gvalues);
     count += in_shape_[0];
   }
@@ -70,20 +71,21 @@ void ExtractFeature::Predict(
 void ExtractFeature::Predict(
     const std::vector<sm_image>& im_srcs,
     std::vector<std::map<std::string, VecFloat>>* Gvalues) {
-  in_data_.resize(im_srcs.size() * in_num_);
+  in_data_ = AllocateData<float>(im_srcs.size() * in_num_);
+
   for (int n = 0; n < im_srcs.size(); ++n) {
     worker_->enqueue(
         [this](const sm_image& im_src, void* data) {
           CHECK_NOTNULL(smcv_pipeline_);
           smcv_pipeline_->Run({&im_src}, {data});
         },
-        im_srcs[n], in_data_.data() + n * in_num_);
+        im_srcs[n], static_cast<float*>(in_data_.get()) + n * in_num_);
   }
 
   int count = 0;
   while (count < im_srcs.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
-    Process({{in_str_, in_data_.data() + count * in_num_}},
+    Process({{in_str_, static_cast<float*>(in_data_.get()) + count * in_num_}},
             {{in_str_, in_shape_}}, Gvalues);
     count += in_shape_[0];
   }
@@ -103,25 +105,25 @@ void ExtractFeature::Process(
   profiler_->toc("Forward");
 
   std::vector<const float*> out_data;
-  VecInt out_c;
+  VecInt out_num;
   for (const auto& out_str : out_str_) {
     out_data.push_back(net_.GetBlobDataByName<float>(out_str));
     const auto& shape = net_.GetBlobShapeByName<float>(out_str);
     CHECK_GE(shape.size(), 2);
     CHECK_EQ(shape[0], in_shape_[0]);
-    out_c.push_back(std::accumulate(shape.begin() + 1, shape.end(), 1,
-                                    std::multiplies<int>()));
+    out_num.push_back(std::accumulate(shape.begin() + 1, shape.end(), 1,
+                                      std::multiplies<int>()));
   }
 
   for (int b = 0; b < in_shape_[0]; ++b) {
     std::map<std::string, VecFloat> fea_map;
     for (int n = 0; n < out_str_.size(); ++n) {
-      VecFloat feature(out_data[n], out_data[n] + out_c[n]);
+      VecFloat feature(out_data[n], out_data[n] + out_num[n]);
       if (do_normalize_) {
         Helper::Normalize(feature);
       }
       fea_map.insert({categories_[n], feature});
-      out_data[n] += out_c[n];
+      out_data[n] += out_num[n];
     }
     Gvalues->push_back(std::move(fea_map));
   }

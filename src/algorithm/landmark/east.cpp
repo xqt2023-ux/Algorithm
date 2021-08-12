@@ -43,9 +43,9 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param,
 
 void LandmarkEAST::Predict(const std::vector<cv::Mat>& im_mats,
                            std::vector<VecPolygonF>* Gpolygons) {
-  VecSizeI im_sizes;
+  in_data_ = AllocateData<float>(im_mats.size() * in_num_);
 
-  in_data_.resize(im_mats.size() * in_num_);
+  VecSizeI im_sizes;
   for (int n = 0; n < im_mats.size(); ++n) {
     const auto& im_mat = im_mats[n];
     worker_->enqueue(
@@ -54,15 +54,17 @@ void LandmarkEAST::Predict(const std::vector<cv::Mat>& im_mats,
           ocv_pipeline_->Run({&im_mat}, {&im_dst});
           RunOpenCVConvert({&im_dst}, {data});
         },
-        im_mat, in_data_.data() + n * in_num_);
+        im_mat, static_cast<float*>(in_data_.get()) + n * in_num_);
     im_sizes.emplace_back(im_mat.cols, im_mat.rows);
   }
 
   int count = 0;
   while (count < im_mats.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
-    Process({{in_str_, in_data_.data() + count * in_num_}},
-            {{in_str_, in_shape_}}, Gpolygons);
+    std::vector<VecPolygonF> Bpolygons;
+    Process({{in_str_, static_cast<float*>(in_data_.get()) + count * in_num_}},
+            {{in_str_, in_shape_}}, &Bpolygons);
+    Gpolygons->insert(Gpolygons->end(), Bpolygons.begin(), Bpolygons.end());
     count += in_shape_[0];
   }
 
@@ -74,24 +76,26 @@ void LandmarkEAST::Predict(const std::vector<cv::Mat>& im_mats,
 #if defined(USE_SMCV)
 void LandmarkEAST::Predict(const std::vector<sm_image>& im_srcs,
                            std::vector<VecPolygonF>* Gpolygons) {
-  VecSizeI im_sizes;
+  in_data_ = AllocateData<float>(im_srcs.size() * in_num_);
 
-  in_data_.resize(im_srcs.size() * in_num_);
+  VecSizeI im_sizes;
   for (int n = 0; n < im_srcs.size(); ++n) {
     const auto& im_src = im_srcs[n];
     worker_->enqueue(
         [this](const sm_image& im_src, void* data) {
           smcv_pipeline_->Run({&im_src}, {data});
         },
-        im_src, in_data_.data() + n * in_num_);
+        im_src, static_cast<float*>(in_data_.get()) + n * in_num_);
     im_sizes.emplace_back(im_src.width, im_src.height);
   }
 
   int count = 0;
   while (count < im_srcs.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
-    Process({{in_str_, in_data_.data() + count * in_num_}},
-            {{in_str_, in_shape_}}, Gpolygons);
+    std::vector<VecPolygonF> Bpolygons;
+    Process({{in_str_, static_cast<float*>(in_data_.get()) + count * in_num_}},
+            {{in_str_, in_shape_}}, &Bpolygons);
+    Gpolygons->insert(Gpolygons->end(), Bpolygons.begin(), Bpolygons.end());
     count += in_shape_[0];
   }
 
@@ -236,7 +240,7 @@ void post_process(const float* data, int out_h, int out_w, float box_threshold,
 
 void LandmarkEAST::Process(const std::map<std::string, void*>& data_map,
                            const std::map<std::string, VecInt>& shape_map,
-                           std::vector<VecPolygonF>* Gpolygons) {
+                           std::vector<VecPolygonF>* Bpolygons) {
   INJECT_PROFILER("Process", profiler_);
 
   profiler_->tic("Forward");
@@ -249,12 +253,14 @@ void LandmarkEAST::Process(const std::map<std::string, void*>& data_map,
   int batch = out_shape[0],
       out_offset = out_shape[1] * out_shape[2] * out_shape[3];
 
-  for (int b = 0; b < batch; ++b, out_data += out_offset) {
-    VecPolygonF landmarks;
-    post_process(out_data, out_shape[1], out_shape[2], box_threshold_,
-                 mean_threshold_, &landmarks);
-    Gpolygons->push_back(std::move(landmarks));
-  }
+  Bpolygons->resize(batch);
+
+  auto func = [&](int b) {
+    post_process(out_data + b * out_offset, out_shape[1], out_shape[2],
+                 box_threshold_, mean_threshold_, &Bpolygons->at(b));
+  };
+
+  parallel_->Run(0, batch, 1, func);
 }
 
 void LandmarkEAST::AmendPolygons(const VecSizeI& im_sizes,

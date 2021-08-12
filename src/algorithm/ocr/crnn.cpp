@@ -43,7 +43,8 @@ OCRCRNN::OCRCRNN(const tron::MetaNetParam& meta_net_param,
 
 void OCRCRNN::Predict(const std::vector<cv::Mat>& im_mats,
                       std::vector<OCRObject>* Gobjects) {
-  in_data_.resize(im_mats.size() * in_num_);
+  in_data_ = AllocateData<float>(im_mats.size() * in_num_);
+
   for (int n = 0; n < im_mats.size(); ++n) {
     worker_->enqueue(
         [this](const cv::Mat& im_mat, void* data) {
@@ -60,14 +61,14 @@ void OCRCRNN::Predict(const std::vector<cv::Mat>& im_mats,
           }
           RunOpenCVConvert({&im_dst}, {data});
         },
-        im_mats[n], in_data_.data() + n * in_num_);
+        im_mats[n], static_cast<float*>(in_data_.get()) + n * in_num_);
   }
 
   int count = 0;
   while (count < im_mats.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     std::vector<OCRObject> Bobjects;
-    Process({{in_str_, in_data_.data() + count * in_num_}},
+    Process({{in_str_, static_cast<float*>(in_data_.get()) + count * in_num_}},
             {{in_str_, in_shape_}}, &Bobjects);
     Gobjects->insert(Gobjects->end(), Bobjects.begin(), Bobjects.end());
     count += in_shape_[0];
@@ -79,21 +80,22 @@ void OCRCRNN::Predict(const std::vector<cv::Mat>& im_mats,
 #if defined(USE_SMCV)
 void OCRCRNN::Predict(const std::vector<sm_image>& im_srcs,
                       std::vector<OCRObject>* Gobjects) {
-  in_data_.resize(im_srcs.size() * in_num_);
+  in_data_ = AllocateData<float>(im_srcs.size() * in_num_);
+
   for (int n = 0; n < im_srcs.size(); ++n) {
     worker_->enqueue(
         [this](const sm_image& im_src, void* data) {
           CHECK_NOTNULL(smcv_pipeline_);
           smcv_pipeline_->Run({&im_src}, {data});
         },
-        im_srcs[n], in_data_.data() + n * in_num_);
+        im_srcs[n], static_cast<float*>(in_data_.get()) + n * in_num_);
   }
 
   int count = 0;
   while (count < im_srcs.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     std::vector<OCRObject> Bobjects;
-    Process({{in_str_, in_data_.data() + count * in_num_}},
+    Process({{in_str_, static_cast<float*>(in_data_.get()) + count * in_num_}},
             {{in_str_, in_shape_}}, &Bobjects);
     Gobjects->insert(Gobjects->end(), Bobjects.begin(), Bobjects.end());
     count += in_shape_[0];
@@ -146,11 +148,11 @@ void OCRCRNN::Process(const std::map<std::string, void*>& data_map,
       const auto& shape = out_shape[n];
       CHECK_GE(shape.size(), 2);
       CHECK_EQ(shape[0], in_shape_[0]);
-      int count = std::accumulate(shape.begin() + 1, shape.end(), 1,
-                                  std::multiplies<int>());
-      const auto* fea_ptr = out_data[n] + b * count;
+      int out_num = std::accumulate(shape.begin() + 1, shape.end(), 1,
+                                    std::multiplies<int>());
+      const auto* fea_ptr = out_data[n] + b * out_num;
       object.values.insert(
-          {categories_[n - 1], VecFloat(fea_ptr, fea_ptr + count)});
+          {categories_[n - 1], VecFloat(fea_ptr, fea_ptr + out_num)});
     }
   };
 

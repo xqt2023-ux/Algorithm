@@ -59,17 +59,13 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param,
 #if defined(USE_SMCV)
   SetSMCVPipeLine(CreatePipeLine("SMCVResizePipeLine", pipeline_argument));
 #endif
-
-  if (argument.GetSingleArgument<bool>("device_input", false)) {
-    device_data_ = AllocateData(max_batch_size_ * in_num_ * sizeof(float));
-  }
 }
 
 void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
                          std::vector<VecBoxF>* Gboxes) {
-  VecSizeI im_sizes;
+  in_data_ = AllocateData<float>(im_mats.size() * in_num_);
 
-  in_data_.resize(im_mats.size() * in_num_);
+  VecSizeI im_sizes;
   for (int n = 0; n < im_mats.size(); ++n) {
     const auto& im_mat = im_mats[n];
     worker_->enqueue(
@@ -78,15 +74,17 @@ void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
           ocv_pipeline_->Run({&im_mat}, {&im_dst});
           RunOpenCVConvert({&im_dst}, {data});
         },
-        im_mat, in_data_.data() + n * in_num_);
+        im_mat, static_cast<float*>(in_data_.get()) + n * in_num_);
     im_sizes.emplace_back(im_mat.cols, im_mat.rows);
   }
 
   int count = 0;
   while (count < im_mats.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
-    Process({{in_str_, in_data_.data() + count * in_num_}},
-            {{in_str_, in_shape_}}, Gboxes);
+    std::vector<VecBoxF> Bboxes;
+    Process({{in_str_, static_cast<float*>(in_data_.get()) + count * in_num_}},
+            {{in_str_, in_shape_}}, &Bboxes);
+    Gboxes->insert(Gboxes->end(), Bboxes.begin(), Bboxes.end());
     count += in_shape_[0];
   }
 
@@ -98,24 +96,25 @@ void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
 void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
                          const std::vector<void*>& im_data,
                          std::vector<VecBoxF>* Gboxes) {
-  VecSizeI im_sizes;
+  in_data_ = AllocateData<float>(max_batch_size_ * in_num_);
 
   const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
+  VecSizeI im_sizes;
   for (auto batch : batch_sizes) {
     for (int b = 0; b < batch; ++b) {
       im_sizes.emplace_back(im_mats[count].cols, im_mats[count].rows);
-
-      CHECK_NOTNULL(device_data_);
       context_->allocator()->copy(
           in_num_ * sizeof(float), im_data[count++],
-          static_cast<float*>(device_data_.get()) + b * in_num_);
+          static_cast<float*>(in_data_.get()) + b * in_num_);
     }
     context_->synchronize();
     in_shape_[0] = batch;
-    Process({{in_str_, device_data_.get()}}, {{in_str_, in_shape_}}, Gboxes);
+    std::vector<VecBoxF> Bboxes;
+    Process({{in_str_, in_data_.get()}}, {{in_str_, in_shape_}}, &Bboxes);
+    Gboxes->insert(Gboxes->end(), Bboxes.begin(), Bboxes.end());
   }
 
   AmendBoxes(im_sizes, Gboxes);
@@ -124,24 +123,26 @@ void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
 #if defined(USE_SMCV)
 void DetectYOLO::Predict(const std::vector<sm_image>& im_srcs,
                          std::vector<VecBoxF>* Gboxes) {
-  VecSizeI im_sizes;
+  in_data_ = AllocateData<float>(im_srcs.size() * in_num_);
 
-  in_data_.resize(im_srcs.size() * in_num_);
+  VecSizeI im_sizes;
   for (int n = 0; n < im_srcs.size(); ++n) {
     const auto& im_src = im_srcs[n];
     worker_->enqueue(
         [this](const sm_image& im_src, void* data) {
           smcv_pipeline_->Run({&im_src}, {data});
         },
-        im_src, in_data_.data() + n * in_num_);
+        im_src, static_cast<float*>(in_data_.get()) + n * in_num_);
     im_sizes.emplace_back(im_src.width, im_src.height);
   }
 
   int count = 0;
   while (count < im_srcs.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
-    Process({{in_str_, in_data_.data() + count * in_num_}},
-            {{in_str_, in_shape_}}, Gboxes);
+    std::vector<VecBoxF> Bboxes;
+    Process({{in_str_, static_cast<float*>(in_data_.get()) + count * in_num_}},
+            {{in_str_, in_shape_}}, &Bboxes);
+    Gboxes->insert(Gboxes->end(), Bboxes.begin(), Bboxes.end());
     count += in_shape_[0];
   }
 
@@ -153,32 +154,39 @@ void DetectYOLO::Predict(const std::vector<sm_image>& im_srcs,
 
 void DetectYOLO::Process(const std::map<std::string, void*>& data_map,
                          const std::map<std::string, VecInt>& shape_map,
-                         std::vector<VecBoxF>* Gboxes) {
+                         std::vector<VecBoxF>* Bboxes) {
   INJECT_PROFILER("Process", profiler_);
 
   profiler_->tic("Forward");
   net_.Forward(data_map, shape_map);
   profiler_->toc("Forward");
 
-  for (int b = 0; b < in_shape_[0]; ++b) {
-    VecBoxF all_boxes;
+  std::vector<const float*> out_data;
+  std::vector<VecInt> out_shape;
+  for (const auto& out_str : out_str_) {
+    out_data.push_back(net_.GetBlobDataByName<float>(out_str));
+    out_shape.push_back(net_.GetBlobShapeByName<float>(out_str));
+  }
+
+  Bboxes->resize(in_shape_[0]);
+
+  auto func = [&](int b) {
+    VecBoxF boxes;
     const auto* anchors_ptr = anchors_.data();
-    for (int n = 0; n < out_str_.size(); ++n) {
-      const auto& out_shape = net_.GetBlobShapeByName<float>(out_str_[n]);
-      const auto* out_data = net_.GetBlobDataByName<float>(out_str_[n]);
-
-      int out_num = std::accumulate(out_shape.begin() + 1, out_shape.end(), 1,
+    for (int n = 0; n < out_data.size(); ++n) {
+      const auto& shape = out_shape[n];
+      CHECK_EQ(shape.size(), 4);
+      CHECK_EQ(shape[0], in_shape_[0]);
+      int out_num = std::accumulate(shape.begin() + 1, shape.end(), 1,
                                     std::multiplies<int>());
-
-      VecBoxF boxes;
-      ConvertDetections(const_cast<float*>(out_data) + b * out_num, anchors_ptr,
-                        masks_[n], out_shape[1], out_shape[2], &boxes);
-      all_boxes.insert(all_boxes.end(), boxes.begin(), boxes.end());
-
+      ConvertDetections(const_cast<float*>(out_data[n]) + b * out_num,
+                        anchors_ptr, masks_[n], shape[1], shape[2], &boxes);
       anchors_ptr += 2 * masks_[n];
     }
-    Gboxes->push_back(Helper::NMS(all_boxes, nms_threshold_));
-  }
+    Bboxes->at(b) = Helper::NMS(boxes, nms_threshold_);
+  };
+
+  parallel_->Run(0, in_shape_[0], 1, func);
 }
 
 void DetectYOLO::AmendBoxes(const VecSizeI& im_sizes,

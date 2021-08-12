@@ -25,13 +25,13 @@ class LandmarkEAST final : public ILandmarkMethod {
  private:
   void Process(const std::map<std::string, void*>& data_map,
                const std::map<std::string, VecInt>& shape_map,
-               std::vector<VecPolygonF>* Gpolygons);
+               std::vector<VecPolygonF>* Bpolygons);
 
   void AmendPolygons(const VecSizeI& im_sizes,
                      std::vector<VecPolygonF>* Gpolygons) const;
 
   Shadow::Network net_;
-  VecFloat in_data_;
+  std::shared_ptr<void> in_data_ = nullptr;
   VecInt in_shape_;
   std::string in_str_, out_str_;
   int in_num_, in_c_, in_h_, in_w_;

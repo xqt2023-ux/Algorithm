@@ -23,7 +23,7 @@ class MapDensity final : public IMapMethod {
                std::vector<cv::Mat>* maps);
 
   Shadow::Network net_;
-  VecFloat in_data_;
+  std::shared_ptr<void> in_data_ = nullptr;
   VecInt in_shape_;
   std::string in_str_, out_str_;
   int in_num_, in_c_, in_h_, in_w_;

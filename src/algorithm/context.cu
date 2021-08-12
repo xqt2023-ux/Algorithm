@@ -25,7 +25,7 @@ class GPUContext : public IContext {
 
     CHECK_NOTNULL(cuda_stream_);
 
-    allocator_ = CreateAllocator<DeviceType::kGPU>();
+    allocator_ = CreateAllocator<DeviceType::kGPU>(argument);
     allocator_->set_stream(cuda_stream_);
   }
   ~GPUContext() override {

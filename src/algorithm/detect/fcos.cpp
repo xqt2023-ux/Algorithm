@@ -48,17 +48,13 @@ DetectFcos::DetectFcos(const tron::MetaNetParam& meta_net_param,
 #if defined(USE_SMCV)
   SetSMCVPipeLine(CreatePipeLine("SMCVResizePipeLine", pipeline_argument));
 #endif
-
-  if (argument.GetSingleArgument<bool>("device_input", false)) {
-    device_data_ = AllocateData(max_batch_size_ * in_num_ * sizeof(float));
-  }
 }
 
 void DetectFcos::Predict(const std::vector<cv::Mat>& im_mats,
                          std::vector<VecBoxF>* Gboxes) {
-  VecSizeI im_sizes;
+  in_data_ = AllocateData<float>(im_mats.size() * in_num_);
 
-  in_data_.resize(im_mats.size() * in_num_);
+  VecSizeI im_sizes;
   for (int n = 0; n < im_mats.size(); ++n) {
     const auto& im_mat = im_mats[n];
     worker_->enqueue(
@@ -67,7 +63,7 @@ void DetectFcos::Predict(const std::vector<cv::Mat>& im_mats,
           ocv_pipeline_->Run({&im_mat}, {&im_dst});
           RunOpenCVConvert({&im_dst}, {data});
         },
-        im_mat, in_data_.data() + n * in_num_);
+        im_mat, static_cast<float*>(in_data_.get()) + n * in_num_);
     im_sizes.emplace_back(im_mat.cols, im_mat.rows);
   }
 
@@ -75,7 +71,7 @@ void DetectFcos::Predict(const std::vector<cv::Mat>& im_mats,
   while (count < im_mats.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     std::vector<VecBoxF> Bboxes;
-    Process({{in_str_, in_data_.data() + count * in_num_}},
+    Process({{in_str_, static_cast<float*>(in_data_.get()) + count * in_num_}},
             {{in_str_, in_shape_}}, &Bboxes);
     Gboxes->insert(Gboxes->end(), Bboxes.begin(), Bboxes.end());
     count += in_shape_[0];
@@ -89,25 +85,24 @@ void DetectFcos::Predict(const std::vector<cv::Mat>& im_mats,
 void DetectFcos::Predict(const std::vector<cv::Mat>& im_mats,
                          const std::vector<void*>& im_data,
                          std::vector<VecBoxF>* Gboxes) {
-  VecSizeI im_sizes;
+  in_data_ = AllocateData<float>(max_batch_size_ * in_num_);
 
   const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
+  VecSizeI im_sizes;
   for (auto batch : batch_sizes) {
     for (int b = 0; b < batch; ++b) {
       im_sizes.emplace_back(im_mats[count].cols, im_mats[count].rows);
-
-      CHECK_NOTNULL(device_data_);
       context_->allocator()->copy(
           in_num_ * sizeof(float), im_data[count++],
-          static_cast<float*>(device_data_.get()) + b * in_num_);
+          static_cast<float*>(in_data_.get()) + b * in_num_);
     }
     context_->synchronize();
     in_shape_[0] = batch;
     std::vector<VecBoxF> Bboxes;
-    Process({{in_str_, device_data_.get()}}, {{in_str_, in_shape_}}, &Bboxes);
+    Process({{in_str_, in_data_.get()}}, {{in_str_, in_shape_}}, &Bboxes);
     Gboxes->insert(Gboxes->end(), Bboxes.begin(), Bboxes.end());
   }
 
@@ -117,16 +112,16 @@ void DetectFcos::Predict(const std::vector<cv::Mat>& im_mats,
 #if defined(USE_SMCV)
 void DetectFcos::Predict(const std::vector<sm_image>& im_srcs,
                          std::vector<VecBoxF>* Gboxes) {
-  VecSizeI im_sizes;
+  in_data_ = AllocateData<float>(im_srcs.size() * in_num_);
 
-  in_data_.resize(im_srcs.size() * in_num_);
+  VecSizeI im_sizes;
   for (int n = 0; n < im_srcs.size(); ++n) {
     const auto& im_src = im_srcs[n];
     worker_->enqueue(
         [this](const sm_image& im_src, void* data) {
           smcv_pipeline_->Run({&im_src}, {data});
         },
-        im_src, in_data_.data() + n * in_num_);
+        im_src, static_cast<float*>(in_data_.get()) + n * in_num_);
     im_sizes.emplace_back(im_src.width, im_src.height);
   }
 
@@ -134,7 +129,7 @@ void DetectFcos::Predict(const std::vector<sm_image>& im_srcs,
   while (count < im_srcs.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     std::vector<VecBoxF> Bboxes;
-    Process({{in_str_, in_data_.data() + count * in_num_}},
+    Process({{in_str_, static_cast<float*>(in_data_.get()) + count * in_num_}},
             {{in_str_, in_shape_}}, &Bboxes);
     Gboxes->insert(Gboxes->end(), Bboxes.begin(), Bboxes.end());
     count += in_shape_[0];

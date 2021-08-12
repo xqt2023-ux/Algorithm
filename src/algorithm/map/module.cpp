@@ -6,6 +6,8 @@ INSTANTIATE_MODULE(MapModule);
 
 DEFINE_MAP_MODULE_RUN_FUNCTION(const cv::Mat& im_mat, const VecBoxF& boxes,
                                std::vector<cv::Mat>& maps) {
+  maps.clear();
+
   std::vector<cv::Mat> im_mats;
   for (const auto& box : boxes) {
     const auto& rect = box.rect<int>();
@@ -17,6 +19,8 @@ DEFINE_MAP_MODULE_RUN_FUNCTION(const cv::Mat& im_mat, const VecBoxF& boxes,
 
 DEFINE_MAP_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
                                std::vector<cv::Mat>& maps) {
+  maps.clear();
+
   method_->Predict(im_mats, &maps);
 }
 

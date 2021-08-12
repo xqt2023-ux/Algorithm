@@ -32,12 +32,13 @@ class HOIPPDM final : public IHoiMethod {
                   const std::vector<VecInt>& out_shapes, VecRelF& rels);
 
   Shadow::Network net_;
-  VecFloat in_data_, padding_value_;
+  std::shared_ptr<void> in_data_ = nullptr;
   VecInt in_shape_;
+  VecFloat padding_value_;
   std::vector<std::vector<VecInt>> rel_correct_;
   float threshold_;
   std::string in_str_;
-  std::vector<std::string> out_str_;
+  VecString out_str_;
   int in_num_, in_c_, in_h_, in_w_, num_classes_, top_k_num_, action_num_;
   float nms_threshold_;
   bool is_bgr_, keep_ratio_;

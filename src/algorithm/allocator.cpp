@@ -17,9 +17,10 @@ T* align_ptr(T* ptr, int n = sizeof(T)) {
   return reinterpret_cast<T*>(((size_t)ptr + n - 1) & -n);
 }
 
-void* fast_malloc(size_t size, int align) {
-  auto* u_data = new unsigned char[size + sizeof(void*) + align]();
-  unsigned char** a_data = align_ptr((unsigned char**)u_data + 1, align);
+void* fast_malloc(size_t size) {
+  auto* u_data = new unsigned char[size + sizeof(void*) + MemoryAlignment]();
+  unsigned char** a_data =
+      align_ptr((unsigned char**)u_data + 1, MemoryAlignment);
   a_data[-1] = u_data;
   return a_data;
 }
@@ -33,9 +34,9 @@ void fast_free(void* ptr) {
 
 class CPUAllocator : public IAllocator {
  public:
-  void* malloc(size_t size) const override {
-    return fast_malloc(size, MemoryAlignment);
-  }
+  explicit CPUAllocator(const Argument& argument) {}
+
+  void* malloc(size_t size) const override { return fast_malloc(size); }
 
   void read(size_t size, const void* src, void* dst) const override {
     std::memcpy(dst, src, size);
@@ -52,13 +53,20 @@ class CPUAllocator : public IAllocator {
   void free(void* ptr) const override { fast_free(ptr); }
 
   void set_stream(void* stream) override {}
+
+  std::shared_ptr<IMemoryPool> memory_pool() override {
+    static auto memory_pool =
+        std::make_shared<MemoryPool<fast_malloc, fast_free>>();
+    return memory_pool;
+  }
 };
 
 }  // namespace
 
 template <>
-std::shared_ptr<IAllocator> CreateAllocator<DeviceType::kCPU>() {
-  return std::make_shared<CPUAllocator>();
+std::shared_ptr<IAllocator> CreateAllocator<DeviceType::kCPU>(
+    const Argument& argument) {
+  return std::make_shared<CPUAllocator>(argument);
 }
 
 }  // namespace Algorithm

@@ -9,7 +9,7 @@ class CPUContext : public IContext {
   explicit CPUContext(const Argument& argument) {
     device_id_ = argument.GetSingleArgument<int>("device_id", 0);
 
-    allocator_ = CreateAllocator<DeviceType::kCPU>();
+    allocator_ = CreateAllocator<DeviceType::kCPU>(argument);
   }
 
   IAllocator* allocator() const override { return allocator_.get(); }

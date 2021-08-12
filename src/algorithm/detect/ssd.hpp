@@ -28,12 +28,12 @@ class DetectSSD final : public IDetectMethod {
  private:
   void Process(const std::map<std::string, void*>& data_map,
                const std::map<std::string, VecInt>& shape_map,
-               std::vector<VecBoxF>* Gboxes);
+               std::vector<VecBoxF>* Bboxes);
 
   void AmendBoxes(const VecSizeI& im_sizes, std::vector<VecBoxF>* Gboxes) const;
 
   Shadow::Network net_;
-  VecFloat in_data_;
+  std::shared_ptr<void> in_data_ = nullptr;
   VecInt in_shape_;
   std::set<int> selected_labels_;
   std::string in_str_, out_str_;

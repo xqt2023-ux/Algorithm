@@ -1,7 +1,3 @@
-//
-// Created by yankai on 2021/5/11.
-//
-
 #include "qpic.hpp"
 
 namespace Algorithm {
@@ -47,15 +43,12 @@ HOIQPIC::HOIQPIC(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
   pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
-
-  if (argument.GetSingleArgument<bool>("device_input", false)) {
-    device_data_ = AllocateData(max_batch_size_ * in_num_ * sizeof(float));
-  }
 }
 
 void HOIQPIC::Predict(const std::vector<cv::Mat>& im_mats,
                       std::vector<VecRelF>* Grels) {
-  in_data_.resize(im_mats.size() * in_num_);
+  in_data_ = AllocateData<float>(im_mats.size() * in_num_);
+
   for (int n = 0; n < im_mats.size(); ++n) {
     worker_->enqueue(
         [this](const cv::Mat& im_mat, void* data) {
@@ -63,13 +56,13 @@ void HOIQPIC::Predict(const std::vector<cv::Mat>& im_mats,
           ocv_pipeline_->Run({&im_mat}, {&im_dst});
           RunOpenCVConvert({&im_dst}, {data});
         },
-        im_mats[n], in_data_.data() + n * in_num_);
+        im_mats[n], static_cast<float*>(in_data_.get()) + n * in_num_);
   }
 
   int count = 0;
   while (count < im_mats.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
-    Process({{in_str_, in_data_.data() + count * in_num_}},
+    Process({{in_str_, static_cast<float*>(in_data_.get()) + count * in_num_}},
             {{in_str_, in_shape_}}, Grels);
     count += in_shape_[0];
   }
@@ -82,28 +75,30 @@ void HOIQPIC::Predict(const std::vector<cv::Mat>& im_mats,
 void HOIQPIC::Predict(const std::vector<cv::Mat>& im_mats,
                       const std::vector<void*>& im_data,
                       std::vector<VecRelF>* Grels) {
+  in_data_ = AllocateData<float>(max_batch_size_ * in_num_);
+
   const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
   for (auto batch : batch_sizes) {
     for (int b = 0; b < batch; ++b) {
-      CHECK_NOTNULL(device_data_);
       context_->allocator()->copy(
           in_num_ * sizeof(float), im_data[count++],
-          static_cast<float*>(device_data_.get()) + b * in_num_);
+          static_cast<float*>(in_data_.get()) + b * in_num_);
     }
     context_->synchronize();
     in_shape_[0] = batch;
-    Process({{in_str_, device_data_.get()}}, {{in_str_, in_shape_}}, Grels);
+    Process({{in_str_, in_data_.get()}}, {{in_str_, in_shape_}}, Grels);
   }
 
   AmendBoxes(im_mats, Grels);
 }
 
-inline void map_top_k(float* map_data, int data_size,
-                      std::vector<VecFloat>& top_k_v, int top_k, int width,
-                      int height, float threshold) {
+namespace {
+
+void map_top_k(float* map_data, int data_size, std::vector<VecFloat>& top_k_v,
+               int top_k, int width, int height, float threshold) {
   for (int k = 0; k < top_k; k++) {
     float max_obj = -1;
     int index = -1;
@@ -125,9 +120,10 @@ inline void map_top_k(float* map_data, int data_size,
   }
 }
 
-inline void HOIQPIC::DecodeQPIC(std::vector<const float*> out_datas,
-                                const std::vector<VecInt>& out_shapes,
-                                VecRelF& rels) {
+}  // namespace
+
+void HOIQPIC::DecodeQPIC(std::vector<const float*> out_datas,
+                         const std::vector<VecInt>& out_shapes, VecRelF& rels) {
   CHECK_EQ(out_shapes[0][1], out_shapes[1][1]);
   CHECK_EQ(out_shapes[1][1], out_shapes[2][1]);
   CHECK_EQ(out_shapes[2][1], out_shapes[3][1]);
@@ -204,15 +200,15 @@ void HOIQPIC::Process(const std::map<std::string, void*>& data_map,
   profiler_->toc("Forward");
 
   std::vector<const float*> out_data;
-  VecInt out_c;
+  VecInt out_num;
   std::vector<VecInt> out_shapes;
   for (const auto& out_str : out_str_) {
     out_data.push_back(net_.GetBlobDataByName<float>(out_str));
     const auto& shape = net_.GetBlobShapeByName<float>(out_str);
     CHECK_GE(shape.size(), 2);
     CHECK_EQ(shape[0], in_shape_[0]);
-    out_c.push_back(std::accumulate(shape.begin() + 1, shape.end(), 1,
-                                    std::multiplies<int>()));
+    out_num.push_back(std::accumulate(shape.begin() + 1, shape.end(), 1,
+                                      std::multiplies<int>()));
     out_shapes.push_back(shape);
   }
 
@@ -221,7 +217,7 @@ void HOIQPIC::Process(const std::map<std::string, void*>& data_map,
     VecRelF rels;
     for (int n = 0; n < out_str_.size(); ++n) {
       out_datas.push_back(out_data[n]);
-      out_data[n] += out_c[n];
+      out_data[n] += out_num[n];
     }
     DecodeQPIC(out_datas, out_shapes, rels);
     Grels->push_back(std::move(rels));
