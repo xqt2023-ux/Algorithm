@@ -25,8 +25,7 @@ function (detect_cuda_archs cuda_archs)
       "  return 0;\n"
       "}\n")
 
-    execute_process(COMMAND "${CUDA_NVCC_EXECUTABLE}" "-ccbin=${CUDA_HOST_COMPILER}" ${CUDA_NVCC_FLAGS} "--run" "${__cufile}"
-                    WORKING_DIRECTORY "${PROJECT_BINARY_DIR}/CMakeFiles/"
+    execute_process(COMMAND "${CMAKE_CUDA_COMPILER}" "-ccbin=${CMAKE_CXX_COMPILER}" ${CMAKE_CUDA_FLAGS} "--run" "${__cufile}"
                     RESULT_VARIABLE __nvcc_res OUTPUT_VARIABLE __nvcc_out
                     ERROR_QUIET OUTPUT_STRIP_TRAILING_WHITESPACE)
 
@@ -44,15 +43,14 @@ function (detect_cuda_archs cuda_archs)
 endfunction ()
 
 function (select_nvcc_arch_flags out_variable)
-  if (${CUDA_VERSION_MAJOR} EQUAL 11)
-    if (${CUDA_VERSION_MINOR} GREATER 0)
-      set(__known_archs ${known_archs11x})
-    else ()
-      set(__known_archs ${known_archs11})
-    endif ()
-  elseif (${CUDA_VERSION_MAJOR} EQUAL 10)
+  string(REGEX MATCH "^([0-9]+\\.[0-9]+)" __cuda_version "${CMAKE_CUDA_COMPILER_VERSION}")
+  if (${__cuda_version} VERSION_GREATER_EQUAL "11.1")
+    set(__known_archs ${known_archs11x})
+  elseif (${__cuda_version} VERSION_GREATER_EQUAL "11.0")
+    set(__known_archs ${known_archs11})
+  elseif (${__cuda_version} VERSION_GREATER_EQUAL "10.0")
     set(__known_archs ${known_archs10})
-  elseif (${CUDA_VERSION_MAJOR} EQUAL 9)
+  elseif (${__cuda_version} VERSION_GREATER_EQUAL "9.0")
     set(__known_archs ${known_archs9})
   else ()
     set(__known_archs ${known_archs})
@@ -76,8 +74,22 @@ function (select_nvcc_arch_flags out_variable)
     endif ()
   endforeach ()
 
-  set(__nvcc_flags "-gencode arch=compute_${main_arch},code=\\\"compute_${main_arch}${__nvcc_ptx_archs}\\\"")
+  set(__nvcc_flags "--generate-code=arch=compute_${main_arch},code=[compute_${main_arch}${__nvcc_ptx_archs}]")
 
   set(${out_variable}          ${__nvcc_flags}          PARENT_SCOPE)
   set(${out_variable}_readable ${__nvcc_archs_readable} PARENT_SCOPE)
 endfunction ()
+
+if (CUDAToolkit_FOUND)
+  set(CMAKE_CUDA_COMPILER ${CUDAToolkit_NVCC_EXECUTABLE})
+  set(CUDA_TOOLKIT_ROOT_DIR "${CUDAToolkit_TARGET_DIR}")
+else ()
+  set(CMAKE_CUDA_COMPILER ${CUDA_NVCC_EXECUTABLE})
+endif ()
+set(CMAKE_CUDA_HOST_COMPILER ${CMAKE_CXX_COMPILER})
+set(CMAKE_CUDA_STANDARD ${CMAKE_CXX_STANDARD})
+
+enable_language(CUDA)
+
+select_nvcc_arch_flags(NVCC_FLAGS_EXTRA)
+set(CMAKE_CUDA_FLAGS "${CMAKE_CUDA_FLAGS} ${NVCC_FLAGS_EXTRA}")
