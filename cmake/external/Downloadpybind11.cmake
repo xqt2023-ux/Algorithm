@@ -6,7 +6,7 @@ include(ExternalProject)
 
 ExternalProject_Add(pybind11
                     GIT_REPOSITORY "https://github.com/pybind/pybind11.git"
-                    GIT_TAG "v2.6.2"
+                    GIT_TAG "v2.7.1"
                     SOURCE_DIR "${PROJECT_SOURCE_DIR}/third_party/pybind11"
                     BINARY_DIR "${CMAKE_BINARY_DIR}/pybind11-build"
                     CMAKE_ARGS "-DCMAKE_INSTALL_PREFIX=${PROJECT_SOURCE_DIR}/third_party/pybind11/build"
