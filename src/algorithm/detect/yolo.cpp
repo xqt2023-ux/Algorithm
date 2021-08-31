@@ -27,9 +27,9 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param,
   threshold_ = net_.get_repeated_argument<float>("threshold");
   if (threshold_.empty()) {
     threshold_ = VecFloat(num_classes_,
-                          net_.get_single_argument<float>("threshold", 0.3));
+                          net_.get_single_argument<float>("threshold", 0.3f));
   }
-  nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3);
+  nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3f);
   version_ = net_.get_single_argument<int>("version", 5);
   masks_ = net_.get_repeated_argument<int>("masks");
   anchors_ = net_.get_repeated_argument<float>("anchors");
@@ -38,10 +38,10 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param,
   align_center_ = net_.get_single_argument<bool>("align_center", true);
   if (version_ == 5) {
     padding_value_ = net_.get_repeated_argument<float>("padding_value",
-                                                       {114.0, 114.0, 114.0});
+                                                       {114.f, 114.f, 114.f});
   } else {
     padding_value_ = net_.get_repeated_argument<float>(
-        "padding_value", {103.53, 116.28, 123.675});
+        "padding_value", {103.53f, 116.28f, 123.675f});
   }
 
   CHECK_EQ(threshold_.size(), num_classes_);

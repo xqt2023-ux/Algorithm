@@ -27,8 +27,8 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param,
 
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
   keep_ratio_ = net_.get_single_argument<bool>("keep_ratio", true);
-  box_threshold_ = net_.get_single_argument<float>("box_threshold", 0.2);
-  mean_threshold_ = net_.get_single_argument<float>("mean_threshold", 0.1);
+  box_threshold_ = net_.get_single_argument<float>("box_threshold", 0.2f);
+  mean_threshold_ = net_.get_single_argument<float>("mean_threshold", 0.1f);
 
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
@@ -209,7 +209,7 @@ void post_process(const float* data, int out_h, int out_w, float box_threshold,
   }
 
   const auto& polys =
-      lanms::merge_quadrangle_n9(boxes.data(), boxes.size() / 9, 0.2);
+      lanms::merge_quadrangle_n9(boxes.data(), boxes.size() / 9, 0.2f);
 
   polys2floats(polys, boxes);
 

@@ -61,7 +61,7 @@ class ThreadPoolParallel : public IParallel {
       }
     } else {
       const auto& partitions =
-          partitioner(begin, end, step, thread_pool_->size());
+          partitioner(begin, end, step, static_cast<int>(thread_pool_->size()));
 
       std::vector<std::future<void>> futures;
       futures.reserve(partitions.size());

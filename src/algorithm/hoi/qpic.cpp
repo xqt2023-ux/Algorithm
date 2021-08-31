@@ -25,7 +25,7 @@ HOIQPIC::HOIQPIC(const tron::MetaNetParam& meta_net_param,
 
   in_num_ = in_c_ * in_h_ * in_w_;
 
-  threshold_ = net_.get_single_argument<float>("threshold", 0.1);
+  threshold_ = net_.get_single_argument<float>("threshold", 0.1f);
   rel_correct_ = {{{0}, {2}}, {{0}, {1}}, {{0}, {1}}, {{0}, {4}}, {{0}, {3}}};
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
   keep_ratio_ = net_.get_single_argument<bool>("keep_ratio", false);

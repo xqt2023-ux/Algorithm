@@ -27,16 +27,16 @@ DetectFcos::DetectFcos(const tron::MetaNetParam& meta_net_param,
   threshold_ = net_.get_repeated_argument<float>("threshold");
   if (threshold_.empty()) {
     threshold_ = VecFloat(num_classes_,
-                          net_.get_single_argument<float>("threshold", 0.15));
+                          net_.get_single_argument<float>("threshold", 0.15f));
   }
   CHECK_EQ(threshold_.size(), num_classes_);
 
-  nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3);
+  nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3f);
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
   keep_ratio_ = net_.get_single_argument<bool>("keep_ratio", true);
   align_center_ = net_.get_single_argument<bool>("align_center", true);
-  padding_value_ = net_.get_repeated_argument<float>("padding_value",
-                                                     {103.53, 116.28, 123.675});
+  padding_value_ = net_.get_repeated_argument<float>(
+      "padding_value", {103.53f, 116.28f, 123.675f});
 
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);

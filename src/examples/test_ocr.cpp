@@ -25,7 +25,8 @@ int main(int argc, char const* argv[]) {
   argument.AddSingleArgument<int>("device_id", 0);
   argument.AddSingleArgument<int>("max_batch_size", 8);
 
-  OCR ocr(meta_net_data.data(), meta_net_data.size(), argument);
+  OCR ocr(meta_net_data.data(), static_cast<int>(meta_net_data.size()),
+          argument);
 
   const auto& im_mat = cv::imread(im_file);
 
@@ -34,7 +35,8 @@ int main(int argc, char const* argv[]) {
   for (int n = 0; n < loop_count; ++n) {
     VecBoxF boxes;
     for (int b = 0; b < batch_size; ++b) {
-      boxes.emplace_back(0, 0, im_mat.cols, im_mat.rows);
+      boxes.emplace_back(0.f, 0.f, static_cast<float>(im_mat.cols),
+                         static_cast<float>(im_mat.rows));
     }
 
     ocr.Run<const cv::Mat&, const VecBoxF&, VecString&, std::vector<VecFloat>&>(

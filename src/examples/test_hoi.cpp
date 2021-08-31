@@ -1,6 +1,3 @@
-//
-// Created by yankai on 2021/2/1.
-//
 #include "algorithm/algorithm.hpp"
 
 #include "common/log.hpp"
@@ -26,7 +23,8 @@ int main(int argc, char const* argv[]) {
   argument.AddSingleArgument<int>("device_id", 0);
   argument.AddSingleArgument<int>("max_batch_size", 8);
 
-  Hoi hoi(meta_net_data.data(), meta_net_data.size(), argument);
+  Hoi hoi(meta_net_data.data(), static_cast<int>(meta_net_data.size()),
+          argument);
 
   const auto& im_mat = cv::imread(im_file);
 
@@ -50,11 +48,11 @@ int main(int argc, char const* argv[]) {
     int color_g_sub = (color_b_sub + 100) % 255;
     int color_r_sub = (color_g_sub + 100) % 255;
 
-    int obj_x = (rel.box_obj.xmin + rel.box_obj.xmax) / 2;
-    int obj_y = (rel.box_obj.ymin + rel.box_obj.ymax) / 2;
+    int obj_x = static_cast<int>((rel.box_obj.xmin + rel.box_obj.xmax) / 2.f);
+    int obj_y = static_cast<int>((rel.box_obj.ymin + rel.box_obj.ymax) / 2.f);
 
-    int sub_x = (rel.box_sub.xmin + rel.box_sub.xmax) / 2;
-    int sub_y = (rel.box_sub.ymin + rel.box_sub.ymax) / 2;
+    int sub_x = static_cast<int>((rel.box_sub.xmin + rel.box_sub.xmax) / 2.f);
+    int sub_y = static_cast<int>((rel.box_sub.ymin + rel.box_sub.ymax) / 2.f);
 
     int rel_x = (obj_x + sub_x) / 2;
     int rel_y = (obj_y + sub_y) / 2;

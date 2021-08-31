@@ -24,7 +24,7 @@
 #include <chrono>
 #include <climits>
 #elif defined(_WIN32)
-#pragma warning(disable : 4018 4244 4267 4305 4996)
+#pragma warning(disable : 4244 4996)
 #define NOMINMAX
 #include <windows.h>
 #endif
@@ -45,7 +45,7 @@ inline int round(T x) {
 
 inline float rand_uniform(float min, float max) {
   static std::default_random_engine generator(
-      static_cast<uint64_t>(time(nullptr)));
+      static_cast<std::uint_fast32_t>(time(nullptr)));
   std::uniform_real_distribution<float> distribute(min, max);
   return distribute(generator);
 }
@@ -565,7 +565,7 @@ class Timer {
     char s_month[5], month_names[] = "JanFebMarAprMayJunJulAugSepOctNovDec";
     sscanf(__TIME__, "%d:%d:%d", &hour, &min, &sec);
     sscanf(__DATE__, "%s %d %d", s_month, &day, &year);
-    month = (strstr(month_names, s_month) - month_names) / 3;
+    month = static_cast<int>(strstr(month_names, s_month) - month_names) / 3;
     return tm{sec, min, hour, day, month, year - 1900};
   }
 

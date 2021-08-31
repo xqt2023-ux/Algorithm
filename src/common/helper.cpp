@@ -23,7 +23,7 @@ void Normalize(VecFloat& feature) {
   }
   double norm = std::sqrt(sum_f);
   for (auto& f : feature) {
-    f /= norm;
+    f /= static_cast<float>(norm);
   }
 }
 
@@ -52,7 +52,7 @@ float Intersection(const Box<T>& box_a, const Box<T>& box_b) {
   auto width = BorderOverlap(box_a.xmin, box_a.xmax, box_b.xmin, box_b.xmax);
   auto height = BorderOverlap(box_a.ymin, box_a.ymax, box_b.ymin, box_b.ymax);
   if (width < 0 || height < 0) return 0;
-  return width * height;
+  return static_cast<float>(width * height);
 }
 
 template <typename T>

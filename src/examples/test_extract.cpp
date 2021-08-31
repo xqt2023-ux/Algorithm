@@ -25,7 +25,8 @@ int main(int argc, char const* argv[]) {
   argument.AddSingleArgument<int>("max_batch_size", 8);
   argument.AddRepeatedArgument<std::string>("categories", {"feature"});
 
-  Extract extract(meta_net_data.data(), meta_net_data.size(), argument);
+  Extract extract(meta_net_data.data(), static_cast<int>(meta_net_data.size()),
+                  argument);
 
   const auto& im_mat = cv::imread(im_file);
 

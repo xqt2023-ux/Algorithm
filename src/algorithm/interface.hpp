@@ -22,6 +22,8 @@
 
 #include <opencv2/opencv.hpp>
 
+#include <numeric>
+
 namespace Algorithm {
 
 #if defined(USE_SMCV)
