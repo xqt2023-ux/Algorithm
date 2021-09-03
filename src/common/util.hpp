@@ -26,6 +26,7 @@
 #elif defined(_WIN32)
 #pragma warning(disable : 4244 4996)
 #define NOMINMAX
+#define NOGDI
 #include <windows.h>
 #endif
 #include <sys/stat.h>
