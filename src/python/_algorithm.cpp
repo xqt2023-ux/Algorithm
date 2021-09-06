@@ -7,8 +7,8 @@ namespace Algorithm {
 
 namespace py = pybind11;
 
-inline Argument parse_params(const py::kwargs& params,
-                             const std::set<std::string>& ignored_keys = {}) {
+Argument parse_params(const py::kwargs& params,
+                      const std::set<std::string>& ignored_keys = {}) {
   Argument argument;
   for (const auto& param : params) {
     const auto& key = param.first.cast<std::string>();
@@ -64,7 +64,7 @@ inline Argument parse_params(const py::kwargs& params,
 }
 
 template <typename T>
-inline cv::Mat convert_array_to_mat(const py::array_t<T>& im_array) {
+cv::Mat convert_array_to_mat(const py::array_t<T>& im_array) {
   CHECK_EQ(im_array.ndim(), 3);
   auto height = im_array.shape(0), width = im_array.shape(1),
        channel = im_array.shape(2);
@@ -82,17 +82,17 @@ inline cv::Mat convert_array_to_mat(const py::array_t<T>& im_array) {
 }
 
 template <typename T>
-inline std::vector<cv::Mat> convert_array_to_mat(
+std::vector<cv::Mat> convert_array_to_mat(
     const std::vector<py::array_t<T>>& im_arrays) {
   std::vector<cv::Mat> im_mats;
   for (const auto& im_array : im_arrays) {
-    im_mats.push_back(std::move(convert_array_to_mat<T>(im_array)));
+    im_mats.push_back(convert_array_to_mat<T>(im_array));
   }
   return im_mats;
 }
 
 template <typename T>
-inline py::array_t<T> convert_mat_to_array(const cv::Mat& im_mat) {
+py::array_t<T> convert_mat_to_array(const cv::Mat& im_mat) {
   CHECK(im_mat.isContinuous());
   if (std::is_same<T, std::int8_t>::value) {
     CHECK_EQ(im_mat.type(), CV_8SC(im_mat.channels()));
@@ -109,11 +109,11 @@ inline py::array_t<T> convert_mat_to_array(const cv::Mat& im_mat) {
 }
 
 template <typename T>
-inline std::vector<py::array_t<T>> convert_mat_to_array(
+std::vector<py::array_t<T>> convert_mat_to_array(
     const std::vector<cv::Mat>& im_mats) {
   std::vector<py::array_t<T>> im_arrays;
   for (const auto& im_mat : im_mats) {
-    im_arrays.push_back(std::move(convert_mat_to_array<T>(im_mat)));
+    im_arrays.push_back(convert_mat_to_array<T>(im_mat));
   }
   return im_arrays;
 }
@@ -289,16 +289,23 @@ class PyOCRModule : public PyBaseModule<OCR> {
 
     VecString Gcontents;
     std::vector<VecFloat> Gscores;
+    std::vector<std::map<std::string, VecFloat>> Gvalues;
     module_
-        ->Run<const std::vector<cv::Mat>&, VecString&, std::vector<VecFloat>&>(
-            im_mats, Gcontents, Gscores);
+        ->Run<const std::vector<cv::Mat>&, VecString&, std::vector<VecFloat>&,
+              std::vector<std::map<std::string, VecFloat>>&>(im_mats, Gcontents,
+                                                             Gscores, Gvalues);
 
     std::vector<py::tuple> Gresults;
     for (int n = 0; n < Gcontents.size(); ++n) {
       const auto& contents = Gcontents[n];
       const auto& scores = Gscores[n];
-      Gresults.push_back(std::move(py::make_tuple(
-          contents, py::array_t<float>(scores.size(), scores.data()))));
+      std::map<std::string, py::array_t<float>> values;
+      for (const auto& it : Gvalues[n]) {
+        values.insert(
+            {it.first, py::array_t<float>(it.second.size(), it.second.data())});
+      }
+      Gresults.push_back(py::make_tuple(
+          contents, py::array_t<float>(scores.size(), scores.data()), values));
     }
 
     return Gresults;
