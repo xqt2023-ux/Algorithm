@@ -20,7 +20,11 @@ bool ReadProtoFromBinaryFile(const std::string& proto_file, Message* proto) {
   CHECK(ifs.is_open()) << "File not found: " << proto_file;
   auto istream_input = std::make_shared<IstreamInputStream>(&ifs);
   auto coded_input = std::make_shared<CodedInputStream>(istream_input.get());
-  coded_input->SetTotalBytesLimit(INT_MAX, 1073741824);
+#if GOOGLE_PROTOBUF_VERSION >= 3006000
+  coded_input->SetTotalBytesLimit(std::numeric_limits<int>::max());
+#else
+  coded_input->SetTotalBytesLimit(std::numeric_limits<int>::max(), -1);
+#endif
   return proto->ParseFromCodedStream(coded_input.get()) &&
          coded_input->ConsumedEntireMessage();
 }
@@ -28,8 +32,12 @@ bool ReadProtoFromBinaryFile(const std::string& proto_file, Message* proto) {
 bool ReadProtoFromArray(const void* proto_data, int proto_size,
                         Message* proto) {
   auto coded_input = std::make_shared<CodedInputStream>(
-      static_cast<const uint8_t*>(proto_data), proto_size);
-  coded_input->SetTotalBytesLimit(INT_MAX, 1073741824);
+      static_cast<const std::uint8_t*>(proto_data), proto_size);
+#if GOOGLE_PROTOBUF_VERSION >= 3006000
+  coded_input->SetTotalBytesLimit(std::numeric_limits<int>::max());
+#else
+  coded_input->SetTotalBytesLimit(std::numeric_limits<int>::max(), -1);
+#endif
   return proto->ParseFromCodedStream(coded_input.get()) &&
          coded_input->ConsumedEntireMessage();
 }
