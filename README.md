@@ -2,7 +2,7 @@
 
 ## 概述
 
- - 统一算法实现，提供检测，提取(包含分类及特征)，关键点，特征图(密度图)，OCR等算法模块，每个模块具有相对统一的对外接口
+ - 统一算法实现，提供检测，提取(包含分类及特征)，Hoi，关键点，特征图(密度图)，OCR等算法模块，每个模块具有相对统一的对外接口
  - 对模块内部的不同算法进行抽象、封装，方便维护及增加新的算法
  - 支持c++和python两套对外接口，方便调用者使用
 
@@ -13,10 +13,11 @@
 ## 代码结构
 
  - 对外头文件为 `src/algorithm/algorithm.hpp`
- - 公共组件位于 `src/common` 目录下，实现了 `allocator`, `helper`, `io`, `registry`, `thread_pool` 等组件
+ - 公共组件位于 `src/common` 目录下，实现了 `helper`, `io`, `log`, `registry`, `thread_pool`, `util` 等组件
  - python模块位于 `src/python` 目录下，实现了 `pyalgorithm` 绑定
- - 检测模块位于 `src/algorithm/detect` 目录下，实现了 `ssd`, `yolo`, `fcos` 等算法
+ - 检测模块位于 `src/algorithm/detect` 目录下，实现了 `fcos`, `ssd`, `yolo`, `yolov3` 等算法
  - 提取模块位于 `src/algorithm/extract` 目录下，实现了 `feature` 等算法
+ - Hoi模块位于 `src/algorithm/hoi` 目录下，实现了 `ppdm`, `qpic` 等算法
  - 关键点模块位于 `src/algorithm/landmark` 目录下，实现了 `east` 等算法
  - 特征图模块位于 `src/algorithm/map` 目录下，实现了 `density` 等算法
  - OCR模块位于 `src/algorithm/ocr` 目录下，实现了 `crnn` 等算法
@@ -76,6 +77,22 @@ class Box {
   }
 
   T xmin = 0, ymin = 0, xmax = 0, ymax = 0;
+  float score = 0;
+  int label = -1;
+};
+```
+
+### 关系
+
+```c++
+template <typename T>
+class Rel {
+ public:
+  Rel() = default;
+  Rel(Box<T> box_sub_t, Box<T> box_obj_t)
+      : box_sub(box_sub_t), box_obj(box_obj_t) {}
+
+  Box<T> box_sub, box_obj;
   float score = 0;
   int label = -1;
 };
@@ -199,12 +216,14 @@ class ModuleHandle {
 
 class DetectModule;
 class ExtractModule;
+class HoiModule;
 class LandmarkModule;
 class MapModule;
 class OCRModule;
 
 using Detect = ModuleHandle<DetectModule>;
 using Extract = ModuleHandle<ExtractModule>;
+using Hoi = ModuleHandle<HoiModule>;
 using Landmark = ModuleHandle<LandmarkModule>;
 using Map = ModuleHandle<MapModule>;
 using OCR = ModuleHandle<OCRModule>;
@@ -223,35 +242,41 @@ using OCR = ModuleHandle<OCRModule>;
 
  - 使用 `ModuleHandle<DetectModule>` 来实例化
  - `Run` 函数接受如下类型的入参:
-    - `Run<const std::vector<cv::Mat> &, std::vector<VecBoxF> &>`
+    - `Run<const std::vector<cv::Mat>&, std::vector<VecBoxF>&>`
 
 ### 提取模块
 
  - 使用 `ModuleHandle<ExtractModule>` 来实例化
  - `Run` 函数接受如下类型的入参:
-    - `Run<const cv::Mat &, const VecBoxF &, std::vector<std::map<std::string, VecFloat>> &>`
-    - `Run<const std::vector<cv::Mat> &, std::vector<std::map<std::string, VecFloat>> &>`
+    - `Run<const cv::Mat&, const VecBoxF&, std::vector<std::map<std::string, VecFloat>>&>`
+    - `Run<const std::vector<cv::Mat>&, std::vector<std::map<std::string, VecFloat>>&>`
+
+### Hoi模块
+
+ - 使用 `ModuleHandle<HoiModule>` 来实例化
+ - `Run` 函数接受如下类型的入参:
+    - `Run<const std::vector<cv::Mat>&, std::vector<VecRelF>&>`
 
 ### 关键点模块
 
  - 使用 `ModuleHandle<LandmarkModule>` 来实例化
  - `Run` 函数接受如下类型的入参:
-    - `Run<const cv::Mat &, const VecBoxF &, std::vector<VecPolygonF> &>`
-    - `Run<const std::vector<cv::Mat> &, std::vector<VecPolygonF> &>`
+    - `Run<const cv::Mat&, const VecBoxF&, std::vector<VecPolygonF>&>`
+    - `Run<const std::vector<cv::Mat>&, std::vector<VecPolygonF>&>`
 
 ### 特征图模块
 
  - 使用 `ModuleHandle<MapModule>` 来实例化
  - `Run` 函数接受如下类型的入参:
-    - `Run<const cv::Mat &, const VecBoxF &, std::vector<cv::Mat> &>`
-    - `Run<const std::vector<cv::Mat> &, std::vector<cv::Mat> &>`
+    - `Run<const cv::Mat&, const VecBoxF&, std::vector<cv::Mat>&>`
+    - `Run<const std::vector<cv::Mat>&, std::vector<cv::Mat>&>`
 
 ### OCR模块
 
  - 使用 `ModuleHandle<OCRModule>` 来实例化
  - `Run` 函数接受如下类型的入参:
-    - `Run<const cv::Mat &, const VecBoxF &, VecString &, std::vector<VecFloat> &>`
-    - `Run<const std::vector<cv::Mat> &, VecString &, std::vector<VecFloat> &>`
+    - `Run<const cv::Mat&, const VecBoxF&, VecString&, std::vector<VecFloat>&>`
+    - `Run<const std::vector<cv::Mat>&, VecString&, std::vector<VecFloat>&>`
 
 ## 自定义预处理
 
@@ -305,7 +330,7 @@ python setup.py install
 ### 加载模型
 
  - 使用 `pyalgorithm` 初始化一个 `ModuleHandle`，其输入为模型文件路径
- - `ModuleHandle` 支持 `load_detect`, `load_extract`, `load_landmark`, `load_map`, `load_ocr` 等方法加载不同类别的模型
+ - `ModuleHandle` 支持 `load_detect`, `load_extract`, `load_hoi`, `load_landmark`, `load_map`, `load_ocr` 等方法加载不同类别的模型
  - 所有方法均支持如下参数:
    - `enable_profiler`: 打开性能测试
    - `net_id`: 模型id
@@ -353,19 +378,23 @@ module.set_pipeline(pipeline=lambda img: cv2.resize(np.asarray(img, dtype=np.uin
  - 输出结果需要根据模型的对应类别去解析
    - 检测: `list(list(Box))`
    - 提取: `list(map(str, list(float))`
+   - Hoi: `list(list(Rel))`
    - 关键点: `list(list(Polygon))`
    - 特征图: `list(list(float))`
-   - OCR: `list(tuple(str, list(float)))`
+   - OCR: `list(tuple(str, list(float), map(str, list(float)))`
 
 ```python
 result = module.run(data=[cv2.imread('cat.jpg')])
 ```
 
-### 帮助函数
+### 内置属性和帮助函数
 
 ```python
+# 查看版本号
+print(pyalgorithm.__version__)
+
 # 查看所有支持的方法
-print(pyalgorithm.methods())
+print(pyalgorithm.__methods__)
 
 # 获得模型的内置参数
 print(module.get_network_argument())

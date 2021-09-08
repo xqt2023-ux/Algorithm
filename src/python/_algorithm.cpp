@@ -247,6 +247,22 @@ class PyExtractModule : public PyBaseModule<Extract> {
   }
 };
 
+class PyHoiModule : public PyBaseModule<Hoi> {
+ public:
+  using PyBaseModule<Hoi>::PyBaseModule;
+
+  std::vector<VecRelF> run(
+      const std::vector<py::array_t<std::uint8_t>>& im_arrays) {
+    const auto& im_mats = convert_array_to_mat(im_arrays);
+
+    std::vector<VecRelF> Grels;
+    module_->Run<const std::vector<cv::Mat>&, std::vector<VecRelF>&>(im_mats,
+                                                                     Grels);
+
+    return Grels;
+  }
+};
+
 class PyLandmarkModule : public PyBaseModule<Landmark> {
  public:
   using PyBaseModule<Landmark>::PyBaseModule;
@@ -341,6 +357,13 @@ PYBIND11_MODULE(_algorithm, m) {
       .def_readwrite("score", &BoxF::score)
       .def_readwrite("label", &BoxF::label);
 
+  py::class_<RelF>(m, "Rel")
+      .def(py::init<>())
+      .def_readwrite("box_sub", &RelF::box_sub)
+      .def_readwrite("box_obj", &RelF::box_obj)
+      .def_readwrite("score", &RelF::score)
+      .def_readwrite("label", &RelF::label);
+
   py::class_<PolygonF>(m, "Polygon")
       .def(py::init<>())
       .def_readwrite("points", &PolygonF::points)
@@ -351,6 +374,7 @@ PYBIND11_MODULE(_algorithm, m) {
       .def(py::init<const std::string&>(), "model_path"_a)
       .def("load_detect", &PyModuleHandle::load<PyDetectModule>)
       .def("load_extract", &PyModuleHandle::load<PyExtractModule>)
+      .def("load_hoi", &PyModuleHandle::load<PyHoiModule>)
       .def("load_landmark", &PyModuleHandle::load<PyLandmarkModule>)
       .def("load_map", &PyModuleHandle::load<PyMapModule>)
       .def("load_ocr", &PyModuleHandle::load<PyOCRModule>);
@@ -364,6 +388,7 @@ PYBIND11_MODULE(_algorithm, m) {
 
   DEFINE_PY_MODULE(DetectModule);
   DEFINE_PY_MODULE(ExtractModule);
+  DEFINE_PY_MODULE(HoiModule);
   DEFINE_PY_MODULE(LandmarkModule);
   DEFINE_PY_MODULE(MapModule);
   DEFINE_PY_MODULE(OCRModule);
