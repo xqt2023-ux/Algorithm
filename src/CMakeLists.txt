@@ -4,6 +4,7 @@ set(algorithm_examples_src)
 add_subdirectory(algorithm)
 add_subdirectory(common)
 add_subdirectory(examples)
+add_subdirectory(stub)
 
 add_library(algorithm ${algorithm_lib_src})
 target_link_libraries(algorithm PUBLIC ${Algorithm_LINKER_LIBS}

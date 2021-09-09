@@ -1,0 +1,7 @@
+add_library(algorithm_stub SHARED algorithm.cpp)
+target_include_directories(algorithm_stub PRIVATE "..")
+set_target_properties(algorithm_stub PROPERTIES OUTPUT_NAME "algorithm")
+if (APPLE)
+  set_target_properties(algorithm_stub PROPERTIES INSTALL_NAME_DIR "@rpath")
+endif ()
+install(TARGETS algorithm_stub DESTINATION ${Algorithm_INSTALL_LIB_PREFIX}/stub)
