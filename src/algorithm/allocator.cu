@@ -21,7 +21,7 @@ void free_func(void* ptr) {
 void* malloc_host_func(size_t size) {
   void* ptr;
   CUDA_CHECK(cudaMallocHost(&ptr, size));
-  return ptr;
+  return size > 0 ? ptr : nullptr;
 }
 
 void free_host_func(void* ptr) {
