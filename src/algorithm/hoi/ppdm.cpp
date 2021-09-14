@@ -125,15 +125,10 @@ void map_top_k(float* map_data, int data_size, std::vector<VecFloat>& top_k_v,
 void HOIPPDM::DecodePPDM(std::vector<const float*> out_datas,
                          const std::vector<VecInt>& out_shapes, VecRelF& rels) {
   int hm_size = out_shapes[0][1] * out_shapes[0][2] * out_shapes[0][3];
-  VecFloat hm_nms(hm_size, 0);
-  for (int i = 0; i < hm_size; i++) {
-    hm_nms[i] = out_datas[0][i] == out_datas[1][i] ? out_datas[0][i] : 0;
-  }
-  int rel_size = out_shapes[3][1] * out_shapes[3][2] * out_shapes[3][3];
-  VecFloat rel_nms(rel_size, 0);
-  for (int i = 0; i < hm_size; i++) {
-    rel_nms[i] = out_datas[3][i] == out_datas[4][i] ? out_datas[3][i] : 0;
-  }
+  VecFloat hm_nms(out_datas[0], out_datas[0] + hm_size);
+
+  int rel_size = out_shapes[2][1] * out_shapes[2][2] * out_shapes[2][3];
+  VecFloat rel_nms(out_datas[2], out_datas[2] + rel_size);
   int width = out_shapes[0][2];
   int height = out_shapes[0][3];
   int map_size = width * height;
@@ -153,11 +148,11 @@ void HOIPPDM::DecodePPDM(std::vector<const float*> out_datas,
             threshold_update);
   std::vector<VecInt> rel_tri_vec = {};
   for (auto& rel : rel_top_k) {
-    int rel_pt = static_cast<int>(map_size * rel[2] + width * rel[1] + rel[0]);
-    float sub_offset_x = out_datas[5][rel_pt];
-    float sub_offset_y = out_datas[5][rel_pt + map_size];
-    float obj_offset_x = out_datas[6][rel_pt];
-    float obj_offset_y = out_datas[6][rel_pt + map_size];
+    int rel_pt = static_cast<int>(width * rel[1] + rel[0]);
+    float sub_offset_x = out_datas[3][rel_pt];
+    float sub_offset_y = out_datas[3][rel_pt + map_size];
+    float obj_offset_x = out_datas[4][rel_pt];
+    float obj_offset_y = out_datas[4][rel_pt + map_size];
     float max_dis_obj = -1;
     int index_obj = -1;
 
@@ -225,37 +220,37 @@ void HOIPPDM::DecodePPDM(std::vector<const float*> out_datas,
     float obj_x = obj[0];
     float obj_y = obj[1];
 
-    if (out_datas.size() == 8) {
-      sub_x += out_datas[7][static_cast<int>(sub[0] + sub[1] * width)];
+    if (out_datas.size() == 6) {
+      sub_x += out_datas[5][static_cast<int>(sub[0] + sub[1] * width)];
       sub_y +=
-          out_datas[7][static_cast<int>(sub[0] + sub[1] * width) + map_size];
+          out_datas[5][static_cast<int>(sub[0] + sub[1] * width) + map_size];
 
-      obj_x += out_datas[7][static_cast<int>(obj[0] + obj[1] * width)];
+      obj_x += out_datas[5][static_cast<int>(obj[0] + obj[1] * width)];
       obj_y +=
-          out_datas[7][static_cast<int>(obj[0] + obj[1] * width) + map_size];
+          out_datas[5][static_cast<int>(obj[0] + obj[1] * width) + map_size];
     }
 
     float sub_x_min =
-        sub_x - out_datas[2][static_cast<int>(sub[0] + sub[1] * width)] / 2;
+        sub_x - out_datas[1][static_cast<int>(sub[0] + sub[1] * width)] / 2;
     float sub_x_max =
-        sub_x + out_datas[2][static_cast<int>(sub[0] + sub[1] * width)] / 2;
+        sub_x + out_datas[1][static_cast<int>(sub[0] + sub[1] * width)] / 2;
     float sub_y_min =
         sub_y -
-        out_datas[2][static_cast<int>(sub[0] + sub[1] * width) + map_size] / 2;
+        out_datas[1][static_cast<int>(sub[0] + sub[1] * width) + map_size] / 2;
     float sub_y_max =
         sub_y +
-        out_datas[2][static_cast<int>(sub[0] + sub[1] * width) + map_size] / 2;
+        out_datas[1][static_cast<int>(sub[0] + sub[1] * width) + map_size] / 2;
 
     float obj_x_min =
-        obj_x - out_datas[2][static_cast<int>(obj[0] + obj[1] * width)] / 2;
+        obj_x - out_datas[1][static_cast<int>(obj[0] + obj[1] * width)] / 2;
     float obj_x_max =
-        obj_x + out_datas[2][static_cast<int>(obj[0] + obj[1] * width)] / 2;
+        obj_x + out_datas[1][static_cast<int>(obj[0] + obj[1] * width)] / 2;
     float obj_y_min =
         obj_y -
-        out_datas[2][static_cast<int>(obj[0] + obj[1] * width) + map_size] / 2;
+        out_datas[1][static_cast<int>(obj[0] + obj[1] * width) + map_size] / 2;
     float obj_y_max =
         obj_y +
-        out_datas[2][static_cast<int>(obj[0] + obj[1] * width) + map_size] / 2;
+        out_datas[1][static_cast<int>(obj[0] + obj[1] * width) + map_size] / 2;
 
     RelF relf;
 
