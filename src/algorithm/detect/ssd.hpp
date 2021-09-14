@@ -35,11 +35,13 @@ class DetectSSD final : public IDetectMethod {
   Shadow::Network net_;
   std::shared_ptr<void> in_data_ = nullptr;
   VecInt in_shape_;
+  VecFloat threshold_, padding_value_;
   std::set<int> selected_labels_;
   std::string in_str_, out_str_;
   int in_num_, in_c_, in_h_, in_w_, num_classes_, background_label_id_;
-  float threshold_, nms_threshold_;
-  bool output_max_score_, output_normalized_box_, is_bgr_;
+  float nms_threshold_;
+  bool output_max_score_, output_normalized_box_, is_bgr_, keep_ratio_,
+      align_center_;
 };
 
 }  // namespace Algorithm

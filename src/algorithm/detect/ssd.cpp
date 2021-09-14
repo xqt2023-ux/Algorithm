@@ -24,7 +24,12 @@ DetectSSD::DetectSSD(const tron::MetaNetParam& meta_net_param,
   in_num_ = in_c_ * in_h_ * in_w_;
 
   num_classes_ = net_.get_single_argument<int>("num_classes", 80);
-  threshold_ = net_.get_single_argument<float>("threshold", 0.6f);
+  threshold_ = net_.get_repeated_argument<float>("threshold");
+  if (threshold_.empty()) {
+    threshold_ = VecFloat(num_classes_,
+                          net_.get_single_argument<float>("threshold", 0.6f));
+  }
+  CHECK_EQ(threshold_.size(), num_classes_);
   nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3f);
   background_label_id_ =
       net_.get_single_argument<int>("background_label_id", 0);
@@ -35,10 +40,17 @@ DetectSSD::DetectSSD(const tron::MetaNetParam& meta_net_param,
   output_normalized_box_ =
       net_.get_single_argument<bool>("output_normalized_box", true);
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", true);
+  keep_ratio_ = net_.get_single_argument<bool>("keep_ratio", false);
+  align_center_ = net_.get_single_argument<bool>("align_center", true);
+  padding_value_ = net_.get_repeated_argument<float>(
+      "padding_value", {103.53f, 116.28f, 123.675f});
 
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
+  pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
+  pipeline_argument.AddSingleArgument<bool>("align_center", align_center_);
+  pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 #if defined(USE_SMCV)
   SetSMCVPipeLine(CreatePipeLine("SMCVResizePipeLine", pipeline_argument));
@@ -164,7 +176,7 @@ void DetectSSD::Process(const std::map<std::string, void*>& data_map,
         if (!selected_labels_.empty() && !selected_labels_.count(label))
           continue;
         float score = out_data_ptr[1];
-        if (score > threshold_) {
+        if (score > threshold_[label]) {
           BoxF box{};
           box.label = label;
           box.score = score;
@@ -179,7 +191,7 @@ void DetectSSD::Process(const std::map<std::string, void*>& data_map,
           if (c == background_label_id_) continue;
           if (!selected_labels_.empty() && !selected_labels_.count(c)) continue;
           float score = out_data_ptr[4 + c];
-          if (score > threshold_) {
+          if (score > threshold_[c]) {
             BoxF box{};
             box.label = c;
             box.score = score;
@@ -202,16 +214,6 @@ void DetectSSD::AmendBoxes(const VecSizeI& im_sizes,
                            std::vector<VecBoxF>* Gboxes) const {
   CHECK_EQ(im_sizes.size(), Gboxes->size());
 
-  for (int n = 0; n < im_sizes.size(); ++n) {
-    const auto& im_size = im_sizes[n];
-    for (auto& box : Gboxes->at(n)) {
-      box.xmin *= im_size.w;
-      box.xmax *= im_size.w;
-      box.ymin *= im_size.h;
-      box.ymax *= im_size.h;
-    }
-  }
-
   if (!output_normalized_box_) {
     for (int n = 0; n < im_sizes.size(); ++n) {
       for (auto& box : Gboxes->at(n)) {
@@ -222,10 +224,35 @@ void DetectSSD::AmendBoxes(const VecSizeI& im_sizes,
       }
     }
   }
+
+  for (int n = 0; n < im_sizes.size(); ++n) {
+    const auto& im_size = im_sizes[n];
+    for (auto& box : Gboxes->at(n)) {
+      if (keep_ratio_) {
+        float r = std::min(in_h_ / static_cast<float>(im_size.h),
+                           in_w_ / static_cast<float>(im_size.w));
+        int im_r_h = static_cast<int>(im_size.h * r),
+            im_r_w = static_cast<int>(im_size.w * r);
+        int pad_h = in_h_ - im_r_h, pad_w = in_w_ - im_r_w;
+        int top = align_center_ ? (pad_h - pad_h / 2) : 0,
+            left = align_center_ ? (pad_w - pad_w / 2) : 0;
+        box.xmin = (box.xmin * in_w_ - left) / r;
+        box.xmax = (box.xmax * in_w_ - left) / r;
+        box.ymin = (box.ymin * in_h_ - top) / r;
+        box.ymax = (box.ymax * in_h_ - top) / r;
+      } else {
+        box.xmin *= im_size.w;
+        box.xmax *= im_size.w;
+        box.ymin *= im_size.h;
+        box.ymax *= im_size.h;
+      }
+    }
+  }
 }
 
 REGISTER_DETECT_METHOD(ssd, DetectSSD);
 REGISTER_DETECT_METHOD(refinedet, DetectSSD);
 REGISTER_DETECT_METHOD(sparsercnn, DetectSSD);
+REGISTER_DETECT_METHOD(centernet, DetectSSD);
 
 }  // namespace Algorithm
