@@ -18,13 +18,13 @@ struct Polygon {
   int count;
 };
 
-float paths_area(const ClipperLib::Paths& ps) {
+inline float paths_area(const ClipperLib::Paths& ps) {
   float area = 0;
   for (auto&& p : ps) area += cl::Area(p);
   return area;
 }
 
-float poly_iou(const Polygon& a, const Polygon& b) {
+inline float poly_iou(const Polygon& a, const Polygon& b) {
   cl::Clipper clpr;
   clpr.AddPath(a.poly, cl::ptSubject, true);
   clpr.AddPath(b.poly, cl::ptClip, true);
@@ -37,8 +37,23 @@ float poly_iou(const Polygon& a, const Polygon& b) {
   return std::abs(inter_area) / std::max(std::abs(uni_area), 1.0f);
 }
 
-bool should_merge(const Polygon& a, const Polygon& b, float iou_threshold) {
+inline bool should_merge(const Polygon& a, const Polygon& b,
+                         float iou_threshold) {
   return poly_iou(a, b) > iou_threshold;
+}
+
+inline double Length(const cl::Path& poly) {
+  double length = 0;
+  for (int i = 0; i < poly.size(); i++) {
+    if (i < poly.size() - 1) {
+      length += sqrt(pow((poly[i + 1].X - poly[i].X), 2) +
+                     pow((poly[i + 1].Y - poly[i].Y), 2));
+    } else {
+      length += sqrt(pow((poly[0].X - poly[i].X), 2) +
+                     pow((poly[0].Y - poly[i].Y), 2));
+    }
+  }
+  return length;
 }
 
 /**
@@ -161,8 +176,8 @@ class PolyMerger {
 /**
  * The standard NMS algorithm.
  */
-std::vector<Polygon> standard_nms(std::vector<Polygon>& polys,
-                                  float iou_threshold) {
+inline std::vector<Polygon> standard_nms(std::vector<Polygon>& polys,
+                                         float iou_threshold) {
   size_t n = polys.size();
   if (n == 0) return {};
   std::vector<size_t> indices(n);
@@ -190,8 +205,8 @@ std::vector<Polygon> standard_nms(std::vector<Polygon>& polys,
   return ret;
 }
 
-std::vector<Polygon> merge_quadrangle_n9(const float* data, size_t n,
-                                         float iou_threshold) {
+inline std::vector<Polygon> merge_quadrangle_n9(const float* data, size_t n,
+                                                float iou_threshold) {
   using cInt = cl::cInt;
 
   // first pass
