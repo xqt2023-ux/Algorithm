@@ -42,4 +42,4 @@ class LandmarkDBNET final : public ILandmarkMethod {
 
 }  // namespace Algorithm
 
-#endif  // SRC_ALGORITHM_LANDMARK_EAST_HPP_
+#endif  // SRC_ALGORITHM_LANDMARK_DBNET_HPP_
