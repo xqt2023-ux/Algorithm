@@ -32,7 +32,6 @@ class HOIQPIC final : public IHoiMethod {
                   const std::vector<VecInt>& out_shapes, VecRelF& rels);
 
   Shadow::Network net_;
-  std::shared_ptr<void> in_data_ = nullptr;
   VecInt in_shape_;
   VecFloat padding_value_;
   std::vector<std::vector<VecInt>> rel_correct_;

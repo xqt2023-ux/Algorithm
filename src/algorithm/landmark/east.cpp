@@ -44,7 +44,7 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param,
 
 void LandmarkEAST::Predict(const std::vector<cv::Mat>& im_mats,
                            std::vector<VecPolygonF>* Gpolygons) {
-  in_data_ = AllocateData<float>(im_mats.size() * in_num_);
+  auto in_data = AllocateData<float>(im_mats.size() * in_num_);
 
   VecSizeI im_sizes;
   for (int n = 0; n < im_mats.size(); ++n) {
@@ -55,7 +55,7 @@ void LandmarkEAST::Predict(const std::vector<cv::Mat>& im_mats,
           ocv_pipeline_->Run({&im_mat}, {&im_dst});
           RunOpenCVConvert({&im_dst}, {data});
         },
-        im_mat, static_cast<float*>(in_data_.get()) + n * in_num_);
+        im_mat, static_cast<float*>(in_data.get()) + n * in_num_);
     im_sizes.emplace_back(im_mat.cols, im_mat.rows);
   }
 
@@ -63,7 +63,7 @@ void LandmarkEAST::Predict(const std::vector<cv::Mat>& im_mats,
   while (count < im_mats.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     std::vector<VecPolygonF> Bpolygons;
-    Process({{in_str_, static_cast<float*>(in_data_.get()) + count * in_num_}},
+    Process({{in_str_, static_cast<float*>(in_data.get()) + count * in_num_}},
             {{in_str_, in_shape_}}, &Bpolygons);
     Gpolygons->insert(Gpolygons->end(), Bpolygons.begin(), Bpolygons.end());
     count += in_shape_[0];
@@ -77,7 +77,7 @@ void LandmarkEAST::Predict(const std::vector<cv::Mat>& im_mats,
 #if defined(USE_SMCV)
 void LandmarkEAST::Predict(const std::vector<sm_image>& im_srcs,
                            std::vector<VecPolygonF>* Gpolygons) {
-  in_data_ = AllocateData<float>(im_srcs.size() * in_num_);
+  auto in_data = AllocateData<float>(im_srcs.size() * in_num_);
 
   VecSizeI im_sizes;
   for (int n = 0; n < im_srcs.size(); ++n) {
@@ -86,7 +86,7 @@ void LandmarkEAST::Predict(const std::vector<sm_image>& im_srcs,
         [this](const sm_image& im_src, void* data) {
           smcv_pipeline_->Run({&im_src}, {data});
         },
-        im_src, static_cast<float*>(in_data_.get()) + n * in_num_);
+        im_src, static_cast<float*>(in_data.get()) + n * in_num_);
     im_sizes.emplace_back(im_src.width, im_src.height);
   }
 
@@ -94,7 +94,7 @@ void LandmarkEAST::Predict(const std::vector<sm_image>& im_srcs,
   while (count < im_srcs.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     std::vector<VecPolygonF> Bpolygons;
-    Process({{in_str_, static_cast<float*>(in_data_.get()) + count * in_num_}},
+    Process({{in_str_, static_cast<float*>(in_data.get()) + count * in_num_}},
             {{in_str_, in_shape_}}, &Bpolygons);
     Gpolygons->insert(Gpolygons->end(), Bpolygons.begin(), Bpolygons.end());
     count += in_shape_[0];

@@ -28,7 +28,6 @@ class ExtractFeature final : public IExtractMethod {
                std::vector<std::map<std::string, VecFloat>>* Gvalues);
 
   Shadow::Network net_;
-  std::shared_ptr<void> in_data_ = nullptr;
   VecInt in_shape_;
   VecString categories_;
   std::string in_str_;

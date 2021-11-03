@@ -47,7 +47,7 @@ HOIQPIC::HOIQPIC(const tron::MetaNetParam& meta_net_param,
 
 void HOIQPIC::Predict(const std::vector<cv::Mat>& im_mats,
                       std::vector<VecRelF>* Grels) {
-  in_data_ = AllocateData<float>(im_mats.size() * in_num_);
+  auto in_data = AllocateData<float>(im_mats.size() * in_num_);
 
   for (int n = 0; n < im_mats.size(); ++n) {
     worker_->enqueue(
@@ -56,13 +56,13 @@ void HOIQPIC::Predict(const std::vector<cv::Mat>& im_mats,
           ocv_pipeline_->Run({&im_mat}, {&im_dst});
           RunOpenCVConvert({&im_dst}, {data});
         },
-        im_mats[n], static_cast<float*>(in_data_.get()) + n * in_num_);
+        im_mats[n], static_cast<float*>(in_data.get()) + n * in_num_);
   }
 
   int count = 0;
   while (count < im_mats.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
-    Process({{in_str_, static_cast<float*>(in_data_.get()) + count * in_num_}},
+    Process({{in_str_, static_cast<float*>(in_data.get()) + count * in_num_}},
             {{in_str_, in_shape_}}, Grels);
     count += in_shape_[0];
   }
@@ -75,7 +75,7 @@ void HOIQPIC::Predict(const std::vector<cv::Mat>& im_mats,
 void HOIQPIC::Predict(const std::vector<cv::Mat>& im_mats,
                       const std::vector<void*>& im_data,
                       std::vector<VecRelF>* Grels) {
-  in_data_ = AllocateData<float>(max_batch_size_ * in_num_);
+  auto in_data = AllocateData<float>(max_batch_size_ * in_num_);
 
   const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
@@ -85,11 +85,11 @@ void HOIQPIC::Predict(const std::vector<cv::Mat>& im_mats,
     for (int b = 0; b < batch; ++b) {
       context_->allocator()->copy(
           in_num_ * sizeof(float), im_data[count++],
-          static_cast<float*>(in_data_.get()) + b * in_num_);
+          static_cast<float*>(in_data.get()) + b * in_num_);
     }
     context_->synchronize();
     in_shape_[0] = batch;
-    Process({{in_str_, in_data_.get()}}, {{in_str_, in_shape_}}, Grels);
+    Process({{in_str_, in_data.get()}}, {{in_str_, in_shape_}}, Grels);
   }
 
   AmendBoxes(im_mats, Grels);

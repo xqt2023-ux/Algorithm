@@ -33,7 +33,6 @@ class DetectSSD final : public IDetectMethod {
   void AmendBoxes(const VecSizeI& im_sizes, std::vector<VecBoxF>* Gboxes) const;
 
   Shadow::Network net_;
-  std::shared_ptr<void> in_data_ = nullptr;
   VecInt in_shape_;
   VecFloat threshold_, padding_value_;
   std::set<int> selected_labels_;

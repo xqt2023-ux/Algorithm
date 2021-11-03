@@ -37,7 +37,6 @@ class DetectYOLO final : public IDetectMethod {
                          int out_h, int out_w, VecBoxF* boxes);
 
   Shadow::Network net_;
-  std::shared_ptr<void> in_data_ = nullptr;
   VecInt in_shape_;
   std::string in_str_;
   VecString out_str_;
