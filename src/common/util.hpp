@@ -617,7 +617,7 @@ class Profiler {
  public:
   explicit Profiler(bool enable = true) : enable_(enable) {}
 
-  void set_enable(bool enable) { enable_ = enable; }
+  bool is_enable() const { return enable_; }
 
   void tic(const std::string& profile_name) {
     if (!enable_) return;
@@ -640,15 +640,27 @@ class Profiler {
     }
   }
 
-  const std::string get_stats_str() {
+  std::string get_stats_str() const {
     std::stringstream ss;
     for (const auto& state : stats_) {
-      int sum_count = state.second.first;
-      double sum_cost = state.second.second;
+      auto sum_count = state.second.first;
+      auto sum_cost = state.second.second;
       ss << state.first << ": " << sum_cost << " / " << sum_count << " = "
          << sum_cost / sum_count << " ms; ";
     }
     return ss.str();
+  }
+
+  void merge(const Profiler& profiler) {
+    for (const auto& state : profiler.stats_) {
+      if (stats_.count(state.first)) {
+        auto& stat = stats_.at(state.first);
+        stat.first += state.second.first;
+        stat.second += state.second.second;
+      } else {
+        stats_[state.first] = state.second;
+      }
+    }
   }
 
  private:
