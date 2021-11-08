@@ -10,6 +10,8 @@ class DetectFcos final : public IDetectMethod {
   DetectFcos(const tron::MetaNetParam& meta_net_param,
              const Argument& argument);
 
+  VecString GetNetworkInputNames() const override { return {in_str_}; }
+
   std::vector<VecInt> GetNetworkInputShapes() const override {
     return {in_shape_};
   }

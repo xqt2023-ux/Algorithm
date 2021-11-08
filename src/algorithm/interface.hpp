@@ -166,6 +166,8 @@ class IMethod {
 
   Argument& GetNetworkArgument() { return network_argument_; }
 
+  virtual VecString GetNetworkInputNames() const = 0;
+
   virtual std::vector<VecInt> GetNetworkInputShapes() const = 0;
 
  protected:
@@ -258,6 +260,13 @@ class IModule {
   template <>                                                              \
   template <>                                                              \
   void ModuleHandle<M>::Run(const std::string& name,                       \
+                            VecString& network_input_names) {              \
+    CHECK_EQ(name, "GetNetworkInputNames");                                \
+    network_input_names = impl_->GetNetworkInputNames();                   \
+  }                                                                        \
+  template <>                                                              \
+  template <>                                                              \
+  void ModuleHandle<M>::Run(const std::string& name,                       \
                             std::vector<VecInt>& network_input_shapes) {   \
     CHECK_EQ(name, "GetNetworkInputShapes");                               \
     network_input_shapes = impl_->GetNetworkInputShapes();                 \
@@ -285,6 +294,9 @@ class IModule {
   }                                                                    \
   Argument GetNetworkArgument() const {                                \
     return method_->GetNetworkArgument();                              \
+  }                                                                    \
+  VecString GetNetworkInputNames() const {                             \
+    return method_->GetNetworkInputNames();                            \
   }                                                                    \
   std::vector<VecInt> GetNetworkInputShapes() const {                  \
     return method_->GetNetworkInputShapes();                           \
