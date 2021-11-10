@@ -49,14 +49,17 @@ void HOIPPDM::Predict(const std::vector<cv::Mat>& im_mats,
                       std::vector<VecRelF>* Grels) {
   auto in_data = AllocateData<float>(im_mats.size() * in_num_);
 
+  VecSizeI im_sizes;
   for (int n = 0; n < im_mats.size(); ++n) {
+    const auto& im_mat = im_mats[n];
     worker_->enqueue(
         [this](const cv::Mat& im_mat, void* data) {
           cv::Mat im_dst;
           ocv_pipeline_->Run({&im_mat}, {&im_dst});
           RunOpenCVConvert({&im_dst}, {data});
         },
-        im_mats[n], static_cast<float*>(in_data.get()) + n * in_num_);
+        im_mat, static_cast<float*>(in_data.get()) + n * in_num_);
+    im_sizes.emplace_back(im_mat.cols, im_mat.rows);
   }
 
   int count = 0;
@@ -69,7 +72,7 @@ void HOIPPDM::Predict(const std::vector<cv::Mat>& im_mats,
 
   CHECK(worker_->empty());
 
-  AmendBoxes(im_mats, Grels);
+  AmendBoxes(im_sizes, Grels);
 }
 
 void HOIPPDM::Predict(const std::vector<cv::Mat>& im_mats,
@@ -81,8 +84,10 @@ void HOIPPDM::Predict(const std::vector<cv::Mat>& im_mats,
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
 
   int count = 0;
+  VecSizeI im_sizes;
   for (auto batch : batch_sizes) {
     for (int b = 0; b < batch; ++b) {
+      im_sizes.emplace_back(im_mats[count].cols, im_mats[count].rows);
       context_->allocator()->copy(
           in_num_ * sizeof(float), im_data[count++],
           static_cast<float*>(in_data.get()) + b * in_num_);
@@ -92,7 +97,7 @@ void HOIPPDM::Predict(const std::vector<cv::Mat>& im_mats,
     Process({{in_str_, in_data.get()}}, {{in_str_, in_shape_}}, Grels);
   }
 
-  AmendBoxes(im_mats, Grels);
+  AmendBoxes(im_sizes, Grels);
 }
 
 namespace {
@@ -316,19 +321,19 @@ void HOIPPDM::Process(const std::map<std::string, void*>& data_map,
   }
 }
 
-void HOIPPDM::AmendBoxes(const std::vector<cv::Mat>& im_mats,
+void HOIPPDM::AmendBoxes(const VecSizeI& im_sizes,
                          std::vector<VecRelF>* Grels) const {
-  CHECK_EQ(im_mats.size(), Grels->size());
+  CHECK_EQ(im_sizes.size(), Grels->size());
 
-  for (int n = 0; n < im_mats.size(); ++n) {
-    const auto& im_mat = im_mats[n];
+  for (int n = 0; n < im_sizes.size(); ++n) {
+    const auto& im_size = im_sizes[n];
     for (auto& rel : Grels->at(n)) {
       if (keep_ratio_) {
         float left = 0, top = 0, scale_w = 0, scale_h = 0,
               in_w_f = static_cast<float>(in_w_),
               in_h_f = static_cast<float>(in_h_);
-        auto cols = static_cast<float>(im_mat.cols),
-             rows = static_cast<float>(im_mat.rows);
+        auto cols = static_cast<float>(im_size.w),
+             rows = static_cast<float>(im_size.h);
         float w_div_h = cols / rows;
         float resize_scale = in_w_f / in_h_f;
         if (w_div_h <= resize_scale) {
@@ -358,15 +363,15 @@ void HOIPPDM::AmendBoxes(const std::vector<cv::Mat>& im_mats,
         rel.box_sub.ymin -= top;
         rel.box_sub.ymax -= top;
       } else {
-        rel.box_obj.xmin *= im_mat.cols / (in_w_ * 1.0);
-        rel.box_obj.xmax *= im_mat.cols / (in_w_ * 1.0);
-        rel.box_obj.ymin *= im_mat.rows / (in_h_ * 1.0);
-        rel.box_obj.ymax *= im_mat.rows / (in_h_ * 1.0);
+        rel.box_obj.xmin *= im_size.w / (in_w_ * 1.0);
+        rel.box_obj.xmax *= im_size.w / (in_w_ * 1.0);
+        rel.box_obj.ymin *= im_size.h / (in_h_ * 1.0);
+        rel.box_obj.ymax *= im_size.h / (in_h_ * 1.0);
 
-        rel.box_sub.xmin *= im_mat.cols / (in_w_ * 1.0);
-        rel.box_sub.xmax *= im_mat.cols / (in_w_ * 1.0);
-        rel.box_sub.ymin *= im_mat.rows / (in_h_ * 1.0);
-        rel.box_sub.ymax *= im_mat.rows / (in_h_ * 1.0);
+        rel.box_sub.xmin *= im_size.w / (in_w_ * 1.0);
+        rel.box_sub.xmax *= im_size.w / (in_w_ * 1.0);
+        rel.box_sub.ymin *= im_size.h / (in_h_ * 1.0);
+        rel.box_sub.ymax *= im_size.h / (in_h_ * 1.0);
       }
     }
   }

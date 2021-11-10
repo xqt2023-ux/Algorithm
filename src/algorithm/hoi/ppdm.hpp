@@ -27,8 +27,7 @@ class HOIPPDM final : public IHoiMethod {
                const std::map<std::string, VecInt>& shape_map,
                std::vector<VecRelF>* Grels);
 
-  void AmendBoxes(const std::vector<cv::Mat>& im_mats,
-                  std::vector<VecRelF>* Grels) const;
+  void AmendBoxes(const VecSizeI& im_sizes, std::vector<VecRelF>* Grels) const;
 
   void DecodePPDM(std::vector<const float*> out_datas,
                   const std::vector<VecInt>& out_shapes, VecRelF& rels);
@@ -40,8 +39,7 @@ class HOIPPDM final : public IHoiMethod {
   float threshold_;
   std::string in_str_;
   VecString out_str_;
-  int in_num_, in_c_, in_h_, in_w_, num_classes_, top_k_num_, action_num_;
-  float nms_threshold_;
+  int in_num_, in_c_, in_h_, in_w_, top_k_num_, action_num_;
   bool is_bgr_, keep_ratio_;
 };
 
