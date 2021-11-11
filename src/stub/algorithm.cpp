@@ -107,6 +107,11 @@ namespace Algorithm {
   }                                                                     \
   template <>                                                           \
   template <>                                                           \
+  void ModuleHandle<M>::Run(const std::string&, VecString&) {           \
+    ALGORITHM_STUB_IMPL;                                                \
+  }                                                                     \
+  template <>                                                           \
+  template <>                                                           \
   void ModuleHandle<M>::Run(const std::string&, std::vector<VecInt>&) { \
     ALGORITHM_STUB_IMPL;                                                \
   }                                                                     \
@@ -128,18 +133,22 @@ INSTANTIATE_MODULE_RUN(DetectModule, const std::vector<cv::Mat>&,
                        std::vector<VecBoxF>&);
 INSTANTIATE_MODULE_RUN(DetectModule, const std::vector<cv::Mat>&,
                        const std::vector<void*>&, std::vector<VecBoxF>&);
+#if defined(USE_SMCV)
 INSTANTIATE_MODULE_RUN(DetectModule, const std::vector<sm_image>&,
                        std::vector<VecBoxF>&);
+#endif
 
 INSTANTIATE_MODULE(ExtractModule);
 INSTANTIATE_MODULE_RUN(ExtractModule, const cv::Mat&, const VecBoxF&,
                        std::vector<std::map<std::string, VecFloat>>&);
 INSTANTIATE_MODULE_RUN(ExtractModule, const std::vector<cv::Mat>&,
                        std::vector<std::map<std::string, VecFloat>>&);
+#if defined(USE_SMCV)
 INSTANTIATE_MODULE_RUN(ExtractModule, const sm_image&, const VecBoxF&,
                        std::vector<std::map<std::string, VecFloat>>&);
 INSTANTIATE_MODULE_RUN(ExtractModule, const std::vector<sm_image>&,
                        std::vector<std::map<std::string, VecFloat>>&);
+#endif
 
 INSTANTIATE_MODULE(HoiModule);
 INSTANTIATE_MODULE_RUN(HoiModule, const std::vector<cv::Mat>&,
@@ -152,10 +161,12 @@ INSTANTIATE_MODULE_RUN(LandmarkModule, const cv::Mat&, const VecBoxF&,
                        std::vector<VecPolygonF>&);
 INSTANTIATE_MODULE_RUN(LandmarkModule, const std::vector<cv::Mat>&,
                        std::vector<VecPolygonF>&);
+#if defined(USE_SMCV)
 INSTANTIATE_MODULE_RUN(LandmarkModule, const sm_image&, const VecBoxF&,
                        std::vector<VecPolygonF>&);
 INSTANTIATE_MODULE_RUN(LandmarkModule, const std::vector<sm_image>&,
                        std::vector<VecPolygonF>&);
+#endif
 
 INSTANTIATE_MODULE(MapModule);
 INSTANTIATE_MODULE_RUN(MapModule, const cv::Mat&, const VecBoxF&,
@@ -174,11 +185,13 @@ INSTANTIATE_MODULE_RUN(OCRModule, const cv::Mat&, const VecBoxF&, VecString&,
 INSTANTIATE_MODULE_RUN(OCRModule, const std::vector<cv::Mat>&, VecString&,
                        std::vector<VecFloat>&,
                        std::vector<std::map<std::string, VecFloat>>&);
+#if defined(USE_SMCV)
 INSTANTIATE_MODULE_RUN(OCRModule, const sm_image&, const VecBoxF&, VecString&,
                        std::vector<VecFloat>&,
                        std::vector<std::map<std::string, VecFloat>>&);
 INSTANTIATE_MODULE_RUN(OCRModule, const std::vector<sm_image>&, VecString&,
                        std::vector<VecFloat>&,
                        std::vector<std::map<std::string, VecFloat>>&);
+#endif
 
 }  // namespace Algorithm
