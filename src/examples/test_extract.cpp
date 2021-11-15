@@ -3,15 +3,17 @@
 #include "common/log.hpp"
 #include "common/util.hpp"
 
-#include <opencv2/opencv.hpp>
+#include "misc.hpp"
 
 using namespace Algorithm;
 
 int main(int argc, char const* argv[]) {
-  std::string model_file("models/classify/squeezenet_v1.1_merged.tronmodel");
-  std::string im_file("data/static/cat.jpg");
+  const auto& options = parse_options(argc, argv);
 
-  int loop_count = 1, batch_size = 1;
+  const auto& model_file = options["model_file"].as<std::string>();
+  const auto& im_file = options["im_file"].as<std::string>();
+  const auto& loop_count = options["loop_count"].as<int>();
+  const auto& batch_size = options["batch_size"].as<int>();
 
   std::vector<char> meta_net_data;
   if (!ReadBinaryFile(model_file, &meta_net_data)) {
@@ -28,17 +30,16 @@ int main(int argc, char const* argv[]) {
   Extract extract(meta_net_data.data(), static_cast<int>(meta_net_data.size()),
                   argument);
 
-  const auto& im_mat = cv::imread(im_file);
+  const auto& im_mat = std::make_shared<cv::Mat>(cv::imread(im_file));
 
   std::vector<std::map<std::string, VecFloat>> Gvalues;
   for (int n = 0; n < loop_count; ++n) {
     VecBoxF boxes;
     for (int b = 0; b < batch_size; ++b) {
-      boxes.emplace_back(0, 0, im_mat.cols, im_mat.rows);
+      boxes.emplace_back(0, 0, im_mat->cols, im_mat->rows);
     }
-
     extract.Run<const cv::Mat&, const VecBoxF&,
-                std::vector<std::map<std::string, VecFloat>>&>(im_mat, boxes,
+                std::vector<std::map<std::string, VecFloat>>&>(*im_mat, boxes,
                                                                Gvalues);
   }
 

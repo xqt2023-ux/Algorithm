@@ -2,16 +2,17 @@
 
 #include "common/log.hpp"
 
-#include <opencv2/opencv.hpp>
+#include "misc.hpp"
 
 using namespace Algorithm;
 
 int main(int argc, char const* argv[]) {
-  std::string model_file(
-      "models/ssd/refinedet_mobilenetv2_face_merged.tronmodel");
-  std::string im_file("data/static/demo.png");
+  const auto& options = parse_options(argc, argv);
 
-  int loop_count = 1;
+  const auto& model_file = options["model_file"].as<std::string>();
+  const auto& im_file = options["im_file"].as<std::string>();
+  const auto& loop_count = options["loop_count"].as<int>();
+  const auto& batch_size = options["batch_size"].as<int>();
 
   std::vector<char> meta_net_data;
   if (!ReadBinaryFile(model_file, &meta_net_data)) {
@@ -27,11 +28,15 @@ int main(int argc, char const* argv[]) {
   Detect detect(meta_net_data.data(), static_cast<int>(meta_net_data.size()),
                 argument);
 
-  const auto& im_mat = cv::imread(im_file);
+  const auto& im_mat = std::make_shared<cv::Mat>(cv::imread(im_file));
 
   std::vector<VecBoxF> Gboxes;
   for (int n = 0; n < loop_count; ++n) {
-    detect.Run<const std::vector<cv::Mat>&, std::vector<VecBoxF>&>({im_mat},
+    std::vector<cv::Mat> im_mats;
+    for (int b = 0; b < batch_size; ++b) {
+      im_mats.push_back(*im_mat);
+    }
+    detect.Run<const std::vector<cv::Mat>&, std::vector<VecBoxF>&>(im_mats,
                                                                    Gboxes);
   }
 
@@ -39,7 +44,7 @@ int main(int argc, char const* argv[]) {
   detect.Run<const std::string&, std::string&>("GetStats", stats);
   LOG(INFO) << stats;
 
-  auto im_mat_show = im_mat.clone();
+  auto im_mat_show = im_mat->clone();
   for (const auto& box : Gboxes[0]) {
     int color_b = (box.label * 100) % 255;
     int color_g = (color_b + 100) % 255;

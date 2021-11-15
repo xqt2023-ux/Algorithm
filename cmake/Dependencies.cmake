@@ -91,6 +91,16 @@ if (${USE_OpenCV})
   add_definitions(-DUSE_OpenCV)
 endif ()
 
+if (${BUILD_EXAMPLES})
+  find_package(cxxopts)
+  if (NOT cxxopts_FOUND)
+    message(STATUS "Could not find cxxopts library, build it from source")
+    download_external("${PROJECT_SOURCE_DIR}/cmake/external/Downloadcxxopts.cmake"
+                      "${CMAKE_BINARY_DIR}/cxxopts-download")
+    find_package(cxxopts REQUIRED)
+  endif ()
+endif ()
+
 if (${BUILD_PYTHON})
   find_package(pybind11 QUIET)
   if (NOT pybind11_FOUND)

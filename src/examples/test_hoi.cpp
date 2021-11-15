@@ -2,21 +2,23 @@
 
 #include "common/log.hpp"
 
-#include <opencv2/opencv.hpp>
+#include "misc.hpp"
 
 using namespace Algorithm;
 
 int main(int argc, char const* argv[]) {
-  std::string model_file("data/hoi/1748/hourglass_101-v0.5.tronmodel");
-  std::string im_file("data/static/cat.jpg");
+  const auto& options = parse_options(argc, argv);
 
-  int loop_count = 1;
+  const auto& model_file = options["model_file"].as<std::string>();
+  const auto& im_file = options["im_file"].as<std::string>();
+  const auto& loop_count = options["loop_count"].as<int>();
+  const auto& batch_size = options["batch_size"].as<int>();
 
   std::vector<char> meta_net_data;
   if (!ReadBinaryFile(model_file, &meta_net_data)) {
     LOG(FATAL) << "Load model " << model_file << " error";
   }
-  VecString hoi_name = {"smoke", "call", "phone", "read", "computer"};
+
   Argument argument;
   argument.AddSingleArgument<bool>("enable_profiler", true);
   argument.AddSingleArgument<std::string>("backend_type", "Native");
@@ -26,19 +28,22 @@ int main(int argc, char const* argv[]) {
   Hoi hoi(meta_net_data.data(), static_cast<int>(meta_net_data.size()),
           argument);
 
-  const auto& im_mat = cv::imread(im_file);
+  const auto& im_mat = std::make_shared<cv::Mat>(cv::imread(im_file));
 
   std::vector<VecRelF> Grels;
   for (int n = 0; n < loop_count; ++n) {
-    hoi.Run<const std::vector<cv::Mat>&, std::vector<VecRelF>&>({im_mat},
-                                                                Grels);
+    std::vector<cv::Mat> im_mats;
+    for (int b = 0; b < batch_size; ++b) {
+      im_mats.push_back(*im_mat);
+    }
+    hoi.Run<const std::vector<cv::Mat>&, std::vector<VecRelF>&>(im_mats, Grels);
   }
 
   std::string stats;
   hoi.Run<const std::string&, std::string&>("GetStats", stats);
   LOG(INFO) << stats;
 
-  auto im_mat_show = im_mat.clone();
+  auto im_mat_show = im_mat->clone();
   for (const auto& rel : Grels[0]) {
     int color_b_obj = (rel.box_obj.label * 100) % 255;
     int color_g_obj = (color_b_obj + 100) % 255;
@@ -56,6 +61,8 @@ int main(int argc, char const* argv[]) {
 
     int rel_x = (obj_x + sub_x) / 2;
     int rel_y = (obj_y + sub_y) / 2;
+
+    VecString hoi_name = {"smoke", "call", "phone", "read", "computer"};
 
     cv::putText(im_mat_show, hoi_name[rel.label], cv::Point2i(rel_x, rel_y), 1,
                 1, cv::Scalar(0, 255, 0));
