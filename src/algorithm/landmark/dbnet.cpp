@@ -161,9 +161,9 @@ void post_process(const float* data, int out_h, int out_w, float box_threshold,
     auto minRect = cv::minAreaRect(contour);
     std::vector<cv::Point2f> boxPts(4);
     minRect.points(boxPts.data());
-    CHECK_EQ(boxPts.size(), 4);
+    if (boxPts.size() != 4) continue;
     std::sort(boxPts.begin(), boxPts.end(),
-              [](cv::Point2f a, cv::Point2f b) { return a.y < b.y; });
+              [](cv::Point2f& a, cv::Point2f& b) { return a.y < b.y; });
 
     if (boxPts[0].x > boxPts[1].x) {
       std::swap(boxPts[0], boxPts[1]);
@@ -185,7 +185,7 @@ void post_process(const float* data, int out_h, int out_w, float box_threshold,
     offset.AddPath(poly, lanms::cl::jtRound, lanms::cl::etClosedPolygon);
     offset.Execute(expand_poly, distance);
     std::vector<cv::Point2i> expand_box_point;
-    CHECK_GE(expand_poly.size(), 1);
+    if (expand_poly.empty()) continue;
     for (auto& e_poly_point : expand_poly[0]) {
       expand_box_point.emplace_back(e_poly_point.X, e_poly_point.Y);
     }
@@ -193,9 +193,9 @@ void post_process(const float* data, int out_h, int out_w, float box_threshold,
     auto minRect_expand = cv::minAreaRect(expand_box_point);
     std::vector<cv::Point2f> boxExpandPts(4);
     minRect_expand.points(boxExpandPts.data());
-    CHECK_EQ(boxExpandPts.size(), 4);
+    if (boxExpandPts.size() != 4) continue;
     std::sort(boxExpandPts.begin(), boxExpandPts.end(),
-              [](cv::Point2f a, cv::Point2f b) { return a.y < b.y; });
+              [](cv::Point2f& a, cv::Point2f& b) { return a.y < b.y; });
 
     if (boxExpandPts[0].x > boxExpandPts[1].x) {
       std::swap(boxExpandPts[0], boxExpandPts[1]);
