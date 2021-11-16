@@ -161,6 +161,9 @@ void post_process(const float* data, int out_h, int out_w, float box_threshold,
     auto minRect = cv::minAreaRect(contour);
     std::vector<cv::Point2f> boxPts(4);
     minRect.points(boxPts.data());
+    int sside = minRect.size.width < minRect.size.height ? minRect.size.width
+                                                         : minRect.size.height;
+    if (sside < min_size) continue;
     if (boxPts.size() != 4) continue;
     std::sort(boxPts.begin(), boxPts.end(),
               [](cv::Point2f& a, cv::Point2f& b) { return a.y < b.y; });
@@ -180,7 +183,7 @@ void post_process(const float* data, int out_h, int out_w, float box_threshold,
     lanms::cl::Paths expand_poly;
     double area = lanms::cl::Area(poly);
     double length = lanms::Length(poly);
-    double distance = area * unclip_ratio / length;
+    double distance = area * unclip_ratio / (length + 1e-10);
     lanms::cl::ClipperOffset offset;
     offset.AddPath(poly, lanms::cl::jtRound, lanms::cl::etClosedPolygon);
     offset.Execute(expand_poly, distance);
@@ -203,10 +206,10 @@ void post_process(const float* data, int out_h, int out_w, float box_threshold,
     if (boxExpandPts[2].x < boxExpandPts[3].x) {
       std::swap(boxExpandPts[2], boxExpandPts[3]);
     }
-    int sside = minRect_expand.size.width < minRect_expand.size.height
-                    ? minRect_expand.size.width
-                    : minRect_expand.size.height;
-    if (sside < min_size) continue;
+    int sside_expand = minRect_expand.size.width < minRect_expand.size.height
+                           ? minRect_expand.size.width
+                           : minRect_expand.size.height;
+    if (sside_expand < min_size + 2) continue;
     Polygon<float> polygon;
     polygon.score = score_mean;
     polygon.label = 1;
