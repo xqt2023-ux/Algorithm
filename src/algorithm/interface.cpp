@@ -23,9 +23,8 @@ std::shared_ptr<IMethod> CreateMethod(const std::string& module_name,
                                       const tron::MetaNetParam& meta_net_param,
                                       const Argument& argument) {
   tron::MetaNetParam _meta_net_param;
-  if (argument.HasArgument("net_id")) {
-    int net_id = argument.GetSingleArgument<int>("net_id", 0);
-    CHECK_GE(net_id, 0);
+  int net_id = argument.GetSingleArgument<int>("net_id", -1);
+  if (net_id >= 0) {
     CHECK_LT(net_id, meta_net_param.network_size());
     const auto& method = argument.GetSingleArgument<std::string>("method", "");
     CHECK(!method.empty());

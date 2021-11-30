@@ -11,6 +11,8 @@ int main(int argc, char const* argv[]) {
 
   const auto& model_file = options["model_file"].as<std::string>();
   const auto& im_file = options["im_file"].as<std::string>();
+  const auto& net_id = options["net_id"].as<int>();
+  const auto& method = options["method"].as<std::string>();
   const auto& loop_count = options["loop_count"].as<int>();
   const auto& batch_size = options["batch_size"].as<int>();
 
@@ -21,6 +23,8 @@ int main(int argc, char const* argv[]) {
 
   Argument argument;
   argument.AddSingleArgument<bool>("enable_profiler", true);
+  argument.AddSingleArgument<int>("net_id", net_id);
+  argument.AddSingleArgument<std::string>("method", method);
   argument.AddSingleArgument<std::string>("backend_type", "Native");
   argument.AddSingleArgument<int>("device_id", 0);
   argument.AddSingleArgument<int>("max_batch_size", 8);
