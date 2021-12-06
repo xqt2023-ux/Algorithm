@@ -24,6 +24,9 @@ class MapDensity final : public IMapMethod {
                const std::map<std::string, VecInt>& shape_map,
                std::vector<cv::Mat>* maps);
 
+  iexchange_sp ForwardProcess(const iexchange_sp& input) override;
+  iexchange_sp PostProcess(const iexchange_sp& input) override;
+
   Shadow::Network net_;
   VecInt in_shape_;
   std::string in_str_, out_str_;

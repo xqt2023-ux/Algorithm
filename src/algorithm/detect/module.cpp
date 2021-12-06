@@ -37,6 +37,25 @@ DEFINE_DETECT_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
   }
 }
 
+DEFINE_DETECT_MODULE_RUN_FUNCTION(
+    const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
+    const CallbackFunc& callback_func) {
+  method_->PredictAsync(im_mats, callback_func);
+}
+
+DEFINE_DETECT_MODULE_RUN_FUNCTION(
+    const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
+    const std::vector<std::shared_ptr<void>>& im_data,
+    const CallbackFunc& callback_func) {
+  CHECK_EQ(im_mats.size(), im_data.size());
+  std::vector<std::pair<std::shared_ptr<cv::Mat>, std::shared_ptr<void>>>
+      inputs;
+  for (int n = 0; n < im_mats.size(); ++n) {
+    inputs.emplace_back(im_mats[n], im_data[n]);
+  }
+  method_->PredictAsync(inputs, callback_func);
+}
+
 #if defined(USE_SMCV)
 DEFINE_DETECT_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
                                   std::vector<VecBoxF>& Gboxes) {
@@ -51,6 +70,12 @@ DEFINE_DETECT_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
       Helper::Clip(object, &object, 0.f, 0.f, im_w - 1.f, im_h - 1.f);
     }
   }
+}
+
+DEFINE_DETECT_MODULE_RUN_FUNCTION(
+    const std::vector<std::shared_ptr<sm_image>>& im_srcs,
+    const CallbackFunc& callback_func) {
+  method_->PredictAsync(im_srcs, callback_func);
 }
 #endif
 

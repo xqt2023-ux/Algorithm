@@ -129,6 +129,59 @@ void ExtractFeature::Process(
   }
 }
 
+iexchange_sp ExtractFeature::ForwardProcess(const iexchange_sp& exchange) {
+  CHECK_NOTNULL(exchange);
+
+  net_.Forward(exchange->in_data_map, exchange->in_shape_map);
+
+  for (const auto& out_str : out_str_) {
+    const auto& shape = net_.GetBlobShapeByName<float>(out_str);
+    auto count =
+        std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int>());
+    auto data = net_.GetBlobDataByName<float>(out_str);
+    exchange->out_data_map.insert({out_str, VecFloat(data, data + count)});
+    exchange->out_shape_map.insert({out_str, shape});
+  }
+
+  return exchange;
+}
+
+iexchange_sp ExtractFeature::PostProcess(const iexchange_sp& exchange) {
+  CHECK_NOTNULL(exchange);
+
+  std::vector<const float*> out_data;
+  VecInt out_num;
+  for (const auto& out_str : out_str_) {
+    out_data.push_back(exchange->out_data_map[out_str].data());
+    const auto& shape = exchange->out_shape_map[out_str];
+    CHECK_GE(shape.size(), 2);
+    CHECK_EQ(shape[0], exchange->batch_size);
+    out_num.push_back(std::accumulate(shape.begin() + 1, shape.end(), 1,
+                                      std::multiplies<int>()));
+  }
+
+  auto callback_exchange =
+      std::dynamic_pointer_cast<CallbackExchange>(exchange);
+  CHECK_NOTNULL(callback_exchange);
+
+  auto extract_exchange = std::make_shared<ExtractExchange>(callback_exchange);
+
+  for (int b = 0; b < extract_exchange->batch_size; ++b) {
+    std::map<std::string, VecFloat> fea_map;
+    for (int n = 0; n < out_str_.size(); ++n) {
+      VecFloat feature(out_data[n], out_data[n] + out_num[n]);
+      if (do_normalize_) {
+        Helper::Normalize(feature);
+      }
+      fea_map.insert({categories_[n], feature});
+      out_data[n] += out_num[n];
+    }
+    extract_exchange->results.push_back(std::move(fea_map));
+  }
+
+  return extract_exchange;
+}
+
 REGISTER_EXTRACT_METHOD(feature, ExtractFeature);
 REGISTER_EXTRACT_METHOD(classify, ExtractFeature);
 REGISTER_EXTRACT_METHOD(classification, ExtractFeature);

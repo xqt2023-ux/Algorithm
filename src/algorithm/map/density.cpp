@@ -88,6 +88,57 @@ void MapDensity::Process(const std::map<std::string, void*>& data_map,
   }
 }
 
+iexchange_sp MapDensity::ForwardProcess(const iexchange_sp& exchange) {
+  CHECK_NOTNULL(exchange);
+
+  net_.Forward(exchange->in_data_map, exchange->in_shape_map);
+
+  const auto& shape = net_.GetBlobShapeByName<float>(out_str_);
+  auto count =
+      std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int>());
+  auto data = net_.GetBlobDataByName<float>(out_str_);
+  exchange->out_data_map.insert({out_str_, VecFloat(data, data + count)});
+  exchange->out_shape_map.insert({out_str_, shape});
+
+  return exchange;
+}
+
+iexchange_sp MapDensity::PostProcess(const iexchange_sp& exchange) {
+  CHECK_NOTNULL(exchange);
+
+  const auto* out_data = exchange->out_data_map[out_str_].data();
+  const auto& out_shape = exchange->out_shape_map[out_str_];
+
+  CHECK_EQ(out_shape[0], exchange->batch_size);
+
+  VecInt out_shape_squeeze(1, out_shape[0]);
+  for (int n = 1; n < out_shape.size(); ++n) {
+    if (out_shape[n] > 1) {
+      out_shape_squeeze.push_back(out_shape[n]);
+    }
+  }
+
+  CHECK_EQ(out_shape_squeeze.size(), 3);
+
+  int map_h = out_shape_squeeze[1], map_w = out_shape_squeeze[2];
+
+  auto callback_exchange =
+      std::dynamic_pointer_cast<CallbackExchange>(exchange);
+  CHECK_NOTNULL(callback_exchange);
+
+  auto map_exchange = std::make_shared<MapExchange>(callback_exchange);
+
+  for (int b = 0; b < map_exchange->batch_size;
+       ++b, out_data += map_h * map_w) {
+    map_exchange->results.push_back(
+        cv::Mat(map_h, map_w, CV_32FC1,
+                const_cast<void*>(static_cast<const void*>(out_data)))
+            .clone());
+  }
+
+  return map_exchange;
+}
+
 REGISTER_MAP_METHOD(density, MapDensity);
 
 }  // namespace Algorithm

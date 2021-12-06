@@ -318,6 +318,64 @@ void DetectYOLO::ConvertDetections(float* data, const float* biases, int num_km,
                out_h, out_w, threshold_, boxes);
 }
 
+iexchange_sp DetectYOLO::ForwardProcess(const iexchange_sp& exchange) {
+  CHECK_NOTNULL(exchange);
+
+  net_.Forward(exchange->in_data_map, exchange->in_shape_map);
+
+  for (const auto& out_str : out_str_) {
+    const auto& shape = net_.GetBlobShapeByName<float>(out_str);
+    auto count =
+        std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int>());
+    auto data = net_.GetBlobDataByName<float>(out_str);
+    exchange->out_data_map.insert({out_str, VecFloat(data, data + count)});
+    exchange->out_shape_map.insert({out_str, shape});
+  }
+
+  return exchange;
+}
+
+iexchange_sp DetectYOLO::PostProcess(const iexchange_sp& exchange) {
+  CHECK_NOTNULL(exchange);
+
+  std::vector<const float*> out_data;
+  std::vector<VecInt> out_shape;
+  for (const auto& out_str : out_str_) {
+    out_data.push_back(exchange->out_data_map[out_str].data());
+    out_shape.push_back(exchange->out_shape_map[out_str]);
+  }
+
+  auto callback_exchange =
+      std::dynamic_pointer_cast<CallbackExchange>(exchange);
+  CHECK_NOTNULL(callback_exchange);
+
+  auto detect_exchange = std::make_shared<DetectExchange>(callback_exchange);
+
+  detect_exchange->results.resize(detect_exchange->batch_size);
+
+  auto func = [&](int b) {
+    VecBoxF boxes;
+    const auto* anchors_ptr = anchors_.data();
+    for (int n = 0; n < out_data.size(); ++n) {
+      const auto& shape = out_shape[n];
+      CHECK_EQ(shape.size(), 4);
+      CHECK_EQ(shape[0], in_shape_[0]);
+      int out_num = std::accumulate(shape.begin() + 1, shape.end(), 1,
+                                    std::multiplies<int>());
+      ConvertDetections(const_cast<float*>(out_data[n]) + b * out_num,
+                        anchors_ptr, masks_[n], shape[1], shape[2], &boxes);
+      anchors_ptr += 2 * masks_[n];
+    }
+    detect_exchange->results[b] = Helper::NMS(boxes, nms_threshold_);
+  };
+
+  parallel_->Run(0, detect_exchange->batch_size, 1, func);
+
+  AmendBoxes(detect_exchange->im_sizes, &detect_exchange->results);
+
+  return detect_exchange;
+}
+
 REGISTER_DETECT_METHOD(yolo_pelee, DetectYOLO);
 REGISTER_DETECT_METHOD(yolov5, DetectYOLO);
 

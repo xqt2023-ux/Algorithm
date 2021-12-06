@@ -5,6 +5,12 @@
 
 namespace Algorithm {
 
+using CallbackFunc =
+    std::function<void(const std::vector<std::map<std::string, VecFloat>>&)>;
+using CallbackExchange = ICallbackExchange<CallbackFunc>;
+using ExtractExchange =
+    IMethodExchange<CallbackFunc, std::map<std::string, VecFloat>>;
+
 class IExtractMethod : public IMethod {
  public:
   explicit IExtractMethod(const Argument& argument) : IMethod(argument) {}
@@ -18,6 +24,26 @@ class IExtractMethod : public IMethod {
       const std::vector<sm_image>& im_srcs,
       std::vector<std::map<std::string, VecFloat>>* Gvalues) = 0;
 #endif
+
+ private:
+  iexchange_sp CallbackProcess(const iexchange_sp& exchange) override {
+    auto extract_exchange =
+        std::dynamic_pointer_cast<ExtractExchange>(exchange);
+    CHECK_NOTNULL(extract_exchange);
+
+    values_.insert(values_.end(), extract_exchange->results.begin(),
+                   extract_exchange->results.end());
+
+    if (extract_exchange->callback_func) {
+      CHECK_EQ(values_.size(), extract_exchange->num_input);
+      extract_exchange->callback_func(values_);
+      values_.clear();
+    }
+
+    return exchange;
+  }
+
+  std::vector<std::map<std::string, VecFloat>> values_;
 };
 
 #define REGISTER_EXTRACT_METHOD(name, ...) \
@@ -35,6 +61,10 @@ class ExtractModule : public IModule {
       const std::vector<cv::Mat>& im_mats,
       std::vector<std::map<std::string, VecFloat>>& Gvalues);
 
+  DECLARE_MODULE_RUN_FUNCTION(
+      const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
+      const CallbackFunc& callback_func);
+
 #if defined(USE_SMCV)
   DECLARE_MODULE_RUN_FUNCTION(
       const sm_image& im_src, const VecBoxF& boxes,
@@ -43,6 +73,10 @@ class ExtractModule : public IModule {
   DECLARE_MODULE_RUN_FUNCTION(
       const std::vector<sm_image>& im_srcs,
       std::vector<std::map<std::string, VecFloat>>& Gvalues);
+
+  DECLARE_MODULE_RUN_FUNCTION(
+      const std::vector<std::shared_ptr<sm_image>>& im_srcs,
+      const CallbackFunc& callback_func);
 #endif
 
  private:

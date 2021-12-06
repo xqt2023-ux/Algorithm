@@ -3,7 +3,9 @@
 
 #include "algorithm.hpp"
 #include "context.hpp"
+#include "exchange.hpp"
 #include "parallel.hpp"
+#include "runner.hpp"
 #include "version.hpp"
 #include "worker.hpp"
 
@@ -15,12 +17,6 @@
 #include "common/util.hpp"
 
 #include "core/network.hpp"
-
-#if defined(USE_SMCV)
-#include "smcv/smcv.hpp"
-#endif
-
-#include <opencv2/opencv.hpp>
 
 #include <numeric>
 
@@ -141,6 +137,9 @@ class IMethod {
 #else
     context_ = CreateContext<DeviceType::kCPU>(argument);
 #endif
+    if (argument.GetSingleArgument<bool>("enable_async", false)) {
+      runner_ = std::make_shared<Runner<iexchange_sp>>(argument);
+    }
   }
   virtual ~IMethod() = default;
 
@@ -170,7 +169,109 @@ class IMethod {
 
   virtual std::vector<VecInt> GetNetworkInputShapes() const = 0;
 
+  void StartRunner() {
+    if (runner_ != nullptr) {
+      runner_
+          ->Chain([this](const iexchange_sp& input) {
+            INJECT_PROFILER("PreProcess", input->profiler);
+            return PreProcess(input);
+          })
+          ->Chain([this](const iexchange_sp& input) {
+            INJECT_PROFILER("ForwardProcess", input->profiler);
+            return ForwardProcess(input);
+          })
+          ->Chain([this](const iexchange_sp& input) {
+            INJECT_PROFILER("PostProcess", input->profiler);
+            return PostProcess(input);
+          })
+          ->Chain([this](const iexchange_sp& input) {
+            INJECT_PROFILER("CallbackProcess", input->profiler);
+            return CallbackProcess(input);
+          })
+          ->Done([this](const iexchange_sp& input) {
+            profiler_->merge(*input->profiler);
+          });
+    }
+  }
+
+  void StopRunner() { runner_.reset(); }
+
+  template <typename T, typename F>
+  void PredictAsync(const std::vector<T>& inputs, const F& callback_func) {
+    CHECK_NOTNULL(runner_) << "async mode is not enabled";
+    CHECK_NOTNULL(callback_func);
+    int count = 0, num_input = static_cast<int>(inputs.size());
+    for (auto batch : Helper::SplitBatch(num_input, max_batch_size_)) {
+      auto exchange = std::make_shared<ICallbackExchange<F>>();
+      for (int b = 0; b < batch; ++b) {
+        exchange->AddInput(inputs[count++]);
+      }
+      exchange->batch_size = batch;
+      exchange->num_input = num_input;
+      exchange->callback_func = count == num_input ? callback_func : nullptr;
+      exchange->profiler = std::make_shared<Profiler>(profiler_->is_enable());
+      runner_->FeedInput(exchange);
+    }
+  }
+
  protected:
+  virtual iexchange_sp PreProcess(const iexchange_sp& exchange) {
+    CHECK_NOTNULL(exchange);
+
+    auto in_str = GetNetworkInputNames()[0];
+    auto in_shape = GetNetworkInputShapes()[0];
+
+    auto in_num = std::accumulate(in_shape.begin() + 1, in_shape.end(), 1,
+                                  std::multiplies<int>());
+
+    auto in_data = AllocateData<float>(exchange->batch_size * in_num);
+
+    if (exchange->im_data.empty()) {
+      for (int n = 0; n < exchange->im_mats.size(); ++n) {
+        worker_->enqueue(
+            [this](const cv::Mat& im_mat, void* data) {
+              cv::Mat im_dst;
+              ocv_pipeline_->Run({&im_mat}, {&im_dst});
+              RunOpenCVConvert({&im_dst}, {data});
+            },
+            *exchange->im_mats[n],
+            static_cast<float*>(in_data.get()) + n * in_num);
+      }
+
+#if defined(USE_SMCV)
+      for (int n = 0; n < exchange->im_srcs.size(); ++n) {
+        worker_->enqueue(
+            [this](const sm_image& im_src, void* data) {
+              smcv_pipeline_->Run({&im_src}, {data});
+            },
+            *exchange->im_srcs[n],
+            static_cast<float*>(in_data.get()) + n * in_num);
+      }
+#endif
+
+      CHECK_EQ(exchange->batch_size, worker_->sync(max_batch_size_));
+      CHECK(worker_->empty());
+    } else {
+      for (int n = 0; n < exchange->im_data.size(); ++n) {
+        context_->allocator()->copy(
+            in_num * sizeof(float), exchange->im_data[n].get(),
+            static_cast<float*>(in_data.get()) + n * in_num);
+      }
+      context_->synchronize();
+    }
+
+    in_shape[0] = exchange->batch_size;
+
+    exchange->in_data_map = {{in_str, in_data}};
+    exchange->in_shape_map = {{in_str, in_shape}};
+
+    return exchange;
+  }
+
+  virtual iexchange_sp ForwardProcess(const iexchange_sp& exchange) = 0;
+  virtual iexchange_sp PostProcess(const iexchange_sp& exchange) = 0;
+  virtual iexchange_sp CallbackProcess(const iexchange_sp& exchange) = 0;
+
   static void RunOpenCVConvert(const std::vector<const void*> inputs,
                                std::vector<void*> outputs) {
     static auto convert = CreatePipeLine("OpenCVConvertPipeLine");
@@ -197,6 +298,7 @@ class IMethod {
   std::shared_ptr<IPipeLine> ocv_pipeline_ = nullptr, smcv_pipeline_ = nullptr;
   std::shared_ptr<IParallel> parallel_ = nullptr;
   std::shared_ptr<IContext> context_ = nullptr;
+  std::shared_ptr<Runner<iexchange_sp>> runner_ = nullptr;
 };
 
 std::shared_ptr<IMethod> CreateMethod(const std::string& module_name,
@@ -286,7 +388,9 @@ class IModule {
         CreateMethod(#Type, meta_net_param, argument));                \
     CHECK_NOTNULL(method_);                                            \
     method_->SetProfiler(GetProfiler());                               \
+    method_->StartRunner();                                            \
   }                                                                    \
+  ~Type##Module() { method_->StopRunner(); }                           \
   void SetOpenCVPipeLine(const std::shared_ptr<IPipeLine>& pipeline) { \
     CHECK(method_->SupportExternalPipeLine())                          \
         << "External pipeline is not supported";                       \

@@ -35,6 +35,9 @@ class DetectFcos final : public IDetectMethod {
 
   void AmendBoxes(const VecSizeI& im_sizes, std::vector<VecBoxF>* Gboxes) const;
 
+  iexchange_sp ForwardProcess(const iexchange_sp& input) override;
+  iexchange_sp PostProcess(const iexchange_sp& input) override;
+
   Shadow::Network net_;
   VecInt in_shape_;
   VecFloat threshold_, padding_value_;

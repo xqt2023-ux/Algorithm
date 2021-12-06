@@ -295,6 +295,53 @@ void LandmarkDBNET::AmendPolygons(const VecSizeI& im_sizes,
   }
 }
 
+iexchange_sp LandmarkDBNET::ForwardProcess(const iexchange_sp& exchange) {
+  CHECK_NOTNULL(exchange);
+
+  net_.Forward(exchange->in_data_map, exchange->in_shape_map);
+
+  const auto& shape = net_.GetBlobShapeByName<float>(out_str_);
+  auto count =
+      std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int>());
+  auto data = net_.GetBlobDataByName<float>(out_str_);
+  exchange->out_data_map.insert({out_str_, VecFloat(data, data + count)});
+  exchange->out_shape_map.insert({out_str_, shape});
+
+  return exchange;
+}
+
+iexchange_sp LandmarkDBNET::PostProcess(const iexchange_sp& exchange) {
+  CHECK_NOTNULL(exchange);
+
+  const auto* out_data = exchange->out_data_map[out_str_].data();
+  const auto& out_shape = exchange->out_shape_map[out_str_];
+
+  CHECK_EQ(out_shape[0], exchange->batch_size);
+
+  int out_offset = out_shape[1] * out_shape[2];
+
+  auto callback_exchange =
+      std::dynamic_pointer_cast<CallbackExchange>(exchange);
+  CHECK_NOTNULL(callback_exchange);
+
+  auto landmark_exchange =
+      std::make_shared<LandmarkExchange>(callback_exchange);
+
+  landmark_exchange->results.resize(landmark_exchange->batch_size);
+
+  auto func = [&](int b) {
+    post_process(out_data + b * out_offset, out_shape[1], out_shape[2],
+                 box_threshold_, pixel_threshold_, unclip_ratio_, min_size_,
+                 &landmark_exchange->results[b]);
+  };
+
+  parallel_->Run(0, landmark_exchange->batch_size, 1, func);
+
+  AmendPolygons(landmark_exchange->im_sizes, &landmark_exchange->results);
+
+  return landmark_exchange;
+}
+
 REGISTER_LANDMARK_METHOD(dbnet, LandmarkDBNET);
 
 }  // namespace Algorithm

@@ -32,6 +32,9 @@ class LandmarkDBNET final : public ILandmarkMethod {
   void AmendPolygons(const VecSizeI& im_sizes,
                      std::vector<VecPolygonF>* Gpolygons) const;
 
+  iexchange_sp ForwardProcess(const iexchange_sp& input) override;
+  iexchange_sp PostProcess(const iexchange_sp& input) override;
+
   Shadow::Network net_;
   VecInt in_shape_;
   VecFloat padding_value_;

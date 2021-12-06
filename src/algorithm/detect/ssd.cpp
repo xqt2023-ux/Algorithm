@@ -250,6 +250,88 @@ void DetectSSD::AmendBoxes(const VecSizeI& im_sizes,
   }
 }
 
+iexchange_sp DetectSSD::ForwardProcess(const iexchange_sp& exchange) {
+  CHECK_NOTNULL(exchange);
+
+  net_.Forward(exchange->in_data_map, exchange->in_shape_map);
+
+  const auto& shape = net_.GetBlobShapeByName<float>(out_str_);
+  auto count =
+      std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int>());
+  auto data = net_.GetBlobDataByName<float>(out_str_);
+  exchange->out_data_map.insert({out_str_, VecFloat(data, data + count)});
+  exchange->out_shape_map.insert({out_str_, shape});
+
+  return exchange;
+}
+
+iexchange_sp DetectSSD::PostProcess(const iexchange_sp& exchange) {
+  CHECK_NOTNULL(exchange);
+
+  const auto* out_data = exchange->out_data_map[out_str_].data();
+  const auto& out_shape = exchange->out_shape_map[out_str_];
+
+  int num_priors = out_shape[1], num_data = out_shape[2];
+
+  CHECK_EQ(out_shape[0], exchange->batch_size);
+  CHECK_EQ(num_data, output_max_score_ ? 6 : (4 + num_classes_));
+
+  auto callback_exchange =
+      std::dynamic_pointer_cast<CallbackExchange>(exchange);
+  CHECK_NOTNULL(callback_exchange);
+
+  auto detect_exchange = std::make_shared<DetectExchange>(callback_exchange);
+
+  detect_exchange->results.resize(detect_exchange->batch_size);
+
+  auto func = [&](int b) {
+    VecBoxF boxes;
+    const auto* out_data_ptr = out_data + b * num_priors * num_data;
+    for (int n = 0; n < num_priors; ++n, out_data_ptr += num_data) {
+      if (output_max_score_) {
+        int label = static_cast<int>(out_data_ptr[0]);
+        if (label == background_label_id_) continue;
+        if (!selected_labels_.empty() && !selected_labels_.count(label))
+          continue;
+        float score = out_data_ptr[1];
+        if (score > threshold_[label]) {
+          BoxF box{};
+          box.label = label;
+          box.score = score;
+          box.xmin = out_data_ptr[2];
+          box.ymin = out_data_ptr[3];
+          box.xmax = out_data_ptr[4];
+          box.ymax = out_data_ptr[5];
+          boxes.push_back(box);
+        }
+      } else {
+        for (int c = 0; c < num_classes_; ++c) {
+          if (c == background_label_id_) continue;
+          if (!selected_labels_.empty() && !selected_labels_.count(c)) continue;
+          float score = out_data_ptr[4 + c];
+          if (score > threshold_[c]) {
+            BoxF box{};
+            box.label = c;
+            box.score = score;
+            box.xmin = out_data_ptr[0];
+            box.ymin = out_data_ptr[1];
+            box.xmax = out_data_ptr[2];
+            box.ymax = out_data_ptr[3];
+            boxes.push_back(box);
+          }
+        }
+      }
+    }
+    detect_exchange->results[b] = Helper::NMS(boxes, nms_threshold_);
+  };
+
+  parallel_->Run(0, detect_exchange->batch_size, 1, func);
+
+  AmendBoxes(detect_exchange->im_sizes, &detect_exchange->results);
+
+  return detect_exchange;
+}
+
 REGISTER_DETECT_METHOD(ssd, DetectSSD);
 REGISTER_DETECT_METHOD(refinedet, DetectSSD);
 REGISTER_DETECT_METHOD(sparsercnn, DetectSSD);
