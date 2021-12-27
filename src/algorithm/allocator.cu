@@ -33,8 +33,12 @@ void free_host_func(void* ptr) {
 class GPUAllocator : public IAllocator {
  public:
   explicit GPUAllocator(const Argument& argument) {
-    device_input_ =
-        argument.GetSingleArgument<bool>("device_input", device_input_);
+    if (argument.GetSingleArgument<bool>("device_input", false)) {
+      memory_pool_ = std::make_shared<MemoryPool<malloc_func, free_func>>();
+    } else {
+      memory_pool_ =
+          std::make_shared<MemoryPool<malloc_host_func, free_host_func>>();
+    }
   }
 
   void* malloc(size_t size) const override {
@@ -76,20 +80,10 @@ class GPUAllocator : public IAllocator {
     cuda_stream_ = cudaStream_t(stream);
   }
 
-  std::shared_ptr<IMemoryPool> memory_pool() override {
-    if (device_input_) {
-      static auto memory_pool =
-          std::make_shared<MemoryPool<malloc_func, free_func>>();
-      return memory_pool;
-    } else {
-      static auto memory_pool =
-          std::make_shared<MemoryPool<malloc_host_func, free_host_func>>();
-      return memory_pool;
-    }
-  }
+  std::shared_ptr<IMemoryPool> memory_pool() override { return memory_pool_; }
 
  private:
-  bool device_input_ = false;
+  std::shared_ptr<IMemoryPool> memory_pool_ = nullptr;
 
   cudaStream_t cuda_stream_ = nullptr;
 };

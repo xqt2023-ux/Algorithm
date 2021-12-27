@@ -34,7 +34,9 @@ void fast_free(void* ptr) {
 
 class CPUAllocator : public IAllocator {
  public:
-  explicit CPUAllocator(const Argument& argument) {}
+  explicit CPUAllocator(const Argument& argument) {
+    memory_pool_ = std::make_shared<MemoryPool<fast_malloc, fast_free>>();
+  }
 
   void* malloc(size_t size) const override { return fast_malloc(size); }
 
@@ -54,11 +56,10 @@ class CPUAllocator : public IAllocator {
 
   void set_stream(void* stream) override {}
 
-  std::shared_ptr<IMemoryPool> memory_pool() override {
-    static auto memory_pool =
-        std::make_shared<MemoryPool<fast_malloc, fast_free>>();
-    return memory_pool;
-  }
+  std::shared_ptr<IMemoryPool> memory_pool() override { return memory_pool_; }
+
+ private:
+  std::shared_ptr<IMemoryPool> memory_pool_ = nullptr;
 };
 
 }  // namespace
