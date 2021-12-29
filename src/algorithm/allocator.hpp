@@ -12,7 +12,7 @@
 
 namespace Algorithm {
 
-enum class DeviceType { kCPU, kGPU };
+enum class DataLocation { kHost, kDevice };
 
 class IMemoryPool {
  public:
@@ -123,6 +123,8 @@ class IAllocator {
  public:
   virtual ~IAllocator() = default;
 
+  virtual DataLocation data_location() const = 0;
+
   virtual void* malloc(size_t size) const = 0;
 
   virtual void read(size_t size, const void* src, void* dst) const = 0;
@@ -137,6 +139,8 @@ class IAllocator {
 
   virtual std::shared_ptr<IMemoryPool> memory_pool() = 0;
 };
+
+enum class DeviceType;
 
 template <DeviceType D>
 std::shared_ptr<IAllocator> CreateAllocator(const Argument& argument);

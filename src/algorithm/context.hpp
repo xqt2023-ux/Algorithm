@@ -7,6 +7,8 @@
 
 namespace Algorithm {
 
+enum class DeviceType { kCPU, kGPU };
+
 class IContext {
  public:
   virtual ~IContext() = default;

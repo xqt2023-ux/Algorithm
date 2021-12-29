@@ -1,5 +1,7 @@
 #include "allocator.hpp"
 
+#include "context.hpp"
+
 #include <cstring>
 
 namespace Algorithm {
@@ -37,6 +39,8 @@ class CPUAllocator : public IAllocator {
   explicit CPUAllocator(const Argument& argument) {
     memory_pool_ = std::make_shared<MemoryPool<fast_malloc, fast_free>>();
   }
+
+  DataLocation data_location() const override { return DataLocation::kHost; }
 
   void* malloc(size_t size) const override { return fast_malloc(size); }
 

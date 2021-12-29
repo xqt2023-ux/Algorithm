@@ -1,30 +1,35 @@
 #include "allocator.hpp"
 
+#include "context.hpp"
 #include "external.hpp"
 
 namespace Algorithm {
 
 namespace {
 
-void* malloc_func(size_t size) {
-  void* ptr;
-  CUDA_CHECK(cudaMalloc(&ptr, size));
+void* cuda_malloc_func(size_t size) {
+  void* ptr = nullptr;
+  if (size > 0) {
+    CUDA_CHECK(cudaMalloc(&ptr, size));
+  }
   return ptr;
 }
 
-void free_func(void* ptr) {
+void cuda_free_func(void* ptr) {
   if (ptr != nullptr) {
     CUDA_CHECK(cudaFree(ptr));
   }
 }
 
-void* malloc_host_func(size_t size) {
-  void* ptr;
-  CUDA_CHECK(cudaMallocHost(&ptr, size));
-  return size > 0 ? ptr : nullptr;
+void* cuda_malloc_host_func(size_t size) {
+  void* ptr = nullptr;
+  if (size > 0) {
+    CUDA_CHECK(cudaMallocHost(&ptr, size));
+  }
+  return ptr;
 }
 
-void free_host_func(void* ptr) {
+void cuda_free_host_func(void* ptr) {
   if (ptr != nullptr) {
     CUDA_CHECK(cudaFreeHost(ptr));
   }
@@ -34,16 +39,21 @@ class GPUAllocator : public IAllocator {
  public:
   explicit GPUAllocator(const Argument& argument) {
     if (argument.GetSingleArgument<bool>("device_input", false)) {
-      memory_pool_ = std::make_shared<MemoryPool<malloc_func, free_func>>();
-    } else {
       memory_pool_ =
-          std::make_shared<MemoryPool<malloc_host_func, free_host_func>>();
+          std::make_shared<MemoryPool<cuda_malloc_func, cuda_free_func>>();
+    } else {
+      memory_pool_ = std::make_shared<
+          MemoryPool<cuda_malloc_host_func, cuda_free_host_func>>();
     }
   }
 
+  DataLocation data_location() const override { return DataLocation::kDevice; }
+
   void* malloc(size_t size) const override {
-    void* ptr;
-    CUDA_CHECK(cudaMalloc(&ptr, size));
+    void* ptr = nullptr;
+    if (size > 0) {
+      CUDA_CHECK(cudaMalloc(&ptr, size));
+    }
     return ptr;
   }
 
@@ -74,7 +84,11 @@ class GPUAllocator : public IAllocator {
     }
   }
 
-  void free(void* ptr) const override { CUDA_CHECK(cudaFree(ptr)); }
+  void free(void* ptr) const override {
+    if (ptr != nullptr) {
+      CUDA_CHECK(cudaFree(ptr));
+    }
+  }
 
   void set_stream(void* stream) override {
     cuda_stream_ = cudaStream_t(stream);
