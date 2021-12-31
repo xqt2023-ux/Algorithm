@@ -1,0 +1,47 @@
+#ifndef SRC_ALGORITHM_OCR_SATRN_HPP_
+#define SRC_ALGORITHM_OCR_SATRN_HPP_
+
+#include "module.hpp"
+
+namespace Algorithm {
+
+class OCRSATRN final : public IOCRMethod {
+ public:
+  OCRSATRN(const tron::MetaNetParam& meta_net_param, const Argument& argument);
+
+  VecString GetNetworkInputNames() const override { return {in_str_}; }
+
+  std::vector<VecInt> GetNetworkInputShapes() const override {
+    return {in_shape_};
+  }
+
+  void Predict(const std::vector<cv::Mat>& im_mats,
+               std::vector<OCRObject>* Gobjects) override;
+
+#if defined(USE_SMCV)
+  void Predict(const std::vector<sm_image>& im_srcs,
+               std::vector<OCRObject>* Gobjects) override;
+#endif
+
+ private:
+  void Process(const std::map<std::string, void*>& data_map,
+               const std::map<std::string, VecInt>& shape_map,
+               std::vector<OCRObject>* Bobjects);
+
+  iexchange_sp PreProcess(const iexchange_sp& input) override;
+  iexchange_sp ForwardProcess(const iexchange_sp& input) override;
+  iexchange_sp PostProcess(const iexchange_sp& input) override;
+
+  Shadow::Network net_;
+  VecInt in_shape_;
+  VecString categories_;
+  std::string in_str_;
+  VecString out_str_;
+  std::vector<std::string> keys_;
+  int in_num_, in_c_, in_h_, in_w_;
+  bool do_equalize_hist_, padding_;
+};
+
+}  // namespace Algorithm
+
+#endif  // SRC_ALGORITHM_OCR_SATRN_HPP_
