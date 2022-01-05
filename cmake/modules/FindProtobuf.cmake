@@ -49,11 +49,11 @@ if (Protoc_EXECUTABLE)
   endif ()
 endif ()
 
-if (NOT ("${Protoc_VERSION}" VERSION_EQUAL "${Protobuf_VERSION}"))
-  message(FATAL_ERROR "Protobuf compiler version ${Protoc_VERSION} doesn't match library version ${Protobuf_VERSION}")
-endif ()
-
 include(FindPackageHandleStandardArgs)
 find_package_handle_standard_args(Protobuf
                                   REQUIRED_VARS ${__looked_for}
                                   VERSION_VAR Protobuf_VERSION)
+
+if (NOT ("${Protoc_VERSION}" VERSION_EQUAL "${Protobuf_VERSION}"))
+  message(FATAL_ERROR "Protobuf compiler version ${Protoc_VERSION} doesn't match library version ${Protobuf_VERSION}")
+endif ()
