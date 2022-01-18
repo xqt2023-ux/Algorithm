@@ -61,7 +61,8 @@ int main(int argc, char const* argv[]) {
     } else {
       VecBoxF boxes;
       for (int b = 0; b < batch_size; ++b) {
-        boxes.emplace_back(0, 0, im_mat->cols, im_mat->rows);
+        boxes.emplace_back(0.f, 0.f, static_cast<float>(im_mat->cols),
+                           static_cast<float>(im_mat->rows));
       }
       ocr.Run<const cv::Mat&, const VecBoxF&, VecString&,
               std::vector<VecFloat>&,
