@@ -12,9 +12,8 @@ before_script:
 
 clang-format:
   stage: lint
-  retry: 2
   script:
-    - apt install -y -qq --no-install-recommends clang-format-10
+    - apt install -y -qq --no-install-recommends ca-certificates clang-format-10
     - ./scripts/lint_shell.sh
 
 build:
