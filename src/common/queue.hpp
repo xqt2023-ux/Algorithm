@@ -22,6 +22,9 @@ class Queue {
     std::unique_lock<std::mutex> lock{lock_};
     cond_full_.wait(lock,
                     [&]() { return queue_.size() < max_size_ || interrupt_; });
+    if (interrupt_) {
+      return;
+    }
     queue_.push(std::move(item));
     lock.unlock();
     cond_.notify_one();
@@ -84,6 +87,11 @@ class Queue {
   bool empty() {
     std::unique_lock<std::mutex> lock{lock_};
     return queue_.empty();
+  }
+
+  bool valid() {
+    std::unique_lock<std::mutex> lock{lock_};
+    return !interrupt_;
   }
 
  private:

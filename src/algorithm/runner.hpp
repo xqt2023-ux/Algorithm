@@ -18,8 +18,13 @@ class Runner {
     queues_ = {
         std::make_shared<Queue<T>>(queue_sizes_.empty() ? 0 : queue_sizes_[0])};
   }
+
   ~Runner() {
     stop_.store(true);
+
+    for (auto& queue : queues_) {
+      queue->cancel_pops();
+    }
 
     for (const auto& task : futures_) {
       if (task.valid()) {
@@ -40,8 +45,9 @@ class Runner {
          output = std::make_shared<Queue<T>>(queue_size);
     futures_.push_back(std::async([this, func, input, output]() {
       while (!stop_.load()) {
-        while (!input->empty()) {
-          output->push(func(input->pop()));
+        const auto& value = input->pop();
+        if (input->valid()) {
+          output->push(func(value));
         }
       }
     }));
@@ -54,8 +60,9 @@ class Runner {
     auto input = queues_.back();
     futures_.push_back(std::async([this, func, input]() {
       while (!stop_.load()) {
-        while (!input->empty()) {
-          func(input->pop());
+        const auto& value = input->pop();
+        if (input->valid()) {
+          func(value);
         }
       }
     }));
