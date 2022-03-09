@@ -137,9 +137,7 @@ class IMethod {
 #else
     context_ = CreateContext<DeviceType::kCPU>(argument);
 #endif
-    if (argument.GetSingleArgument<bool>("enable_async", false)) {
-      runner_ = std::make_shared<Runner<iexchange_sp>>(argument);
-    }
+    runner_ = std::make_shared<Runner<iexchange_sp>>(argument);
   }
   virtual ~IMethod() = default;
 
@@ -170,7 +168,7 @@ class IMethod {
   virtual std::vector<VecInt> GetNetworkInputShapes() const = 0;
 
   void StartRunner() {
-    if (runner_ != nullptr) {
+    if (!runner_->IsReady()) {
       runner_
           ->Chain([this](const iexchange_sp& input) {
             INJECT_PROFILER("PreProcess", input->profiler);
@@ -198,7 +196,8 @@ class IMethod {
 
   template <typename T, typename F>
   void PredictAsync(const std::vector<T>& inputs, const F& callback_func) {
-    CHECK_NOTNULL(runner_) << "async mode is not enabled";
+    StartRunner();
+
     CHECK_NOTNULL(callback_func);
     int count = 0, num_input = static_cast<int>(inputs.size());
     for (auto batch : Helper::SplitBatch(num_input, max_batch_size_)) {
@@ -388,7 +387,6 @@ class IModule {
         CreateMethod(#Type, meta_net_param, argument));                \
     CHECK_NOTNULL(method_);                                            \
     method_->SetProfiler(GetProfiler());                               \
-    method_->StartRunner();                                            \
   }                                                                    \
   ~Type##Module() { method_->StopRunner(); }                           \
   void SetOpenCVPipeLine(const std::shared_ptr<IPipeLine>& pipeline) { \

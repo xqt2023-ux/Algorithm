@@ -15,7 +15,7 @@ int main(int argc, char const* argv[]) {
   const auto& method = options["method"].as<std::string>();
   const auto& loop_count = options["loop_count"].as<int>();
   const auto& batch_size = options["batch_size"].as<int>();
-  const auto& enable_async = options["enable_async"].as<bool>();
+  const auto& run_async = options["run_async"].as<bool>();
 
   std::vector<char> meta_net_data;
   if (!ReadBinaryFile(model_file, &meta_net_data)) {
@@ -24,7 +24,6 @@ int main(int argc, char const* argv[]) {
 
   Argument argument;
   argument.AddSingleArgument<bool>("enable_profiler", true);
-  argument.AddSingleArgument<bool>("enable_async", enable_async);
   argument.AddSingleArgument<int>("net_id", net_id);
   argument.AddSingleArgument<std::string>("method", method);
   argument.AddSingleArgument<std::string>("backend_type", "Native");
@@ -39,7 +38,7 @@ int main(int argc, char const* argv[]) {
 
   std::vector<VecBoxF> Gboxes;
   for (int n = 0; n < loop_count; ++n) {
-    if (enable_async) {
+    if (run_async) {
       std::vector<std::shared_ptr<cv::Mat>> im_mats;
       for (int b = 0; b < batch_size; ++b) {
         im_mats.push_back(im_mat);

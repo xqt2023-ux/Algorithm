@@ -19,7 +19,7 @@ inline cxxopts::ParseResult parse_options(int argc, char const* argv[]) {
       "method", "", cxxopts::value<std::string>()->default_value(""))(
       "loop_count", "", cxxopts::value<int>()->default_value("1"))(
       "batch_size", "", cxxopts::value<int>()->default_value("1"))(
-      "enable_async", "", cxxopts::value<bool>()->default_value("false"));
+      "run_async", "", cxxopts::value<bool>()->default_value("false"));
 
   return options.parse(argc, argv);
 }

@@ -37,6 +37,7 @@ class Runner {
 
   template <typename F>
   Runner* Chain(F&& func) {
+    CHECK(!is_ready_);
     static_assert(std::is_same<typename std::result_of<F(T)>::type, T>::value,
                   "func must have same input output type");
     auto queue_size =
@@ -66,9 +67,13 @@ class Runner {
         }
       }
     }));
+    is_ready_ = true;
   }
 
+  bool IsReady() const { return is_ready_; }
+
  private:
+  bool is_ready_ = false;
   std::atomic<bool> stop_{false};
   VecInt queue_sizes_;
   std::list<std::shared_ptr<Queue<T>>> queues_;
