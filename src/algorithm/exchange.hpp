@@ -6,7 +6,7 @@
 #include "common/util.hpp"
 
 #if defined(USE_SMCV)
-#include "smcv/smcv.hpp"
+#include "smcv/smcv.h"
 #endif
 
 #include <opencv2/opencv.hpp>
