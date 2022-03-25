@@ -34,6 +34,9 @@ if (${USE_SMCV})
   add_definitions(-DUSE_SMCV)
   install(DIRECTORY ${SMCV_INCLUDE_DIRS}/smcv
           DESTINATION ${Algorithm_INSTALL_INCLUDE_PREFIX})
+  if (NOT "${SMCV_USE_LIBS_TYPE}" STREQUAL "static")
+    install(FILES ${SMCV_SHARED_LIBRARY} DESTINATION ${Algorithm_INSTALL_LIB_PREFIX})
+  endif ()
 endif ()
 
 if (${USE_OpenMP})

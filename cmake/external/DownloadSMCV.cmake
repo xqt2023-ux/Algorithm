@@ -10,6 +10,7 @@ ExternalProject_Add(smcv
                     SOURCE_DIR "${PROJECT_SOURCE_DIR}/third_party/smcv"
                     BINARY_DIR "${CMAKE_BINARY_DIR}/smcv-build"
                     CMAKE_ARGS "-DCMAKE_INSTALL_PREFIX=${PROJECT_SOURCE_DIR}/third_party/smcv"
+                               "-DUSE_CUDA=${SMCV_USE_CUDA}"
                                "-DSMCV_VERSION=${SMCV_VERSION}"
                     BUILD_COMMAND ""
                     INSTALL_COMMAND ""
