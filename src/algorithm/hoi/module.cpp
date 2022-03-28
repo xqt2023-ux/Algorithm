@@ -49,17 +49,4 @@ DEFINE_HOI_MODULE_RUN_FUNCTION(
   method_->PredictAsync(im_mats, callback_func);
 }
 
-DEFINE_HOI_MODULE_RUN_FUNCTION(
-    const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
-    const std::vector<std::shared_ptr<void>>& im_data,
-    const CallbackFunc& callback_func) {
-  CHECK_EQ(im_mats.size(), im_data.size());
-  std::vector<std::pair<std::shared_ptr<cv::Mat>, std::shared_ptr<void>>>
-      inputs;
-  for (int n = 0; n < im_mats.size(); ++n) {
-    inputs.emplace_back(im_mats[n], im_data[n]);
-  }
-  method_->PredictAsync(inputs, callback_func);
-}
-
 }  // namespace Algorithm

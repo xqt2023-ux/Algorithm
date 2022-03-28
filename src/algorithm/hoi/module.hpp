@@ -66,11 +66,6 @@ class HoiModule : public IModule {
       const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
       const CallbackFunc& callback_func);
 
-  DECLARE_MODULE_RUN_FUNCTION(
-      const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
-      const std::vector<std::shared_ptr<void>>& im_data,
-      const CallbackFunc& callback_func);
-
  private:
   std::shared_ptr<IHoiMethod> method_ = nullptr;
 };

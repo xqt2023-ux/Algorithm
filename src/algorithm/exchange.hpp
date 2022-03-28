@@ -22,7 +22,6 @@ struct IExchange {
   int batch_size = 0, num_input = 0;
   VecSizeI im_sizes;
   std::vector<std::shared_ptr<cv::Mat>> im_mats;
-  std::vector<std::shared_ptr<void>> im_data;
 #if defined(USE_SMCV)
   std::vector<std::shared_ptr<sm_image>> im_srcs;
 #endif

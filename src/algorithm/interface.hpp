@@ -225,39 +225,30 @@ class IMethod {
 
     auto in_data = AllocateData<float>(exchange->batch_size * in_num);
 
-    if (exchange->im_data.empty()) {
-      for (int n = 0; n < exchange->im_mats.size(); ++n) {
-        worker_->enqueue(
-            [this](const cv::Mat& im_mat, void* data) {
-              cv::Mat im_dst;
-              ocv_pipeline_->Run({&im_mat}, {&im_dst});
-              RunOpenCVConvert({&im_dst}, {data});
-            },
-            *exchange->im_mats[n],
-            static_cast<float*>(in_data.get()) + n * in_num);
-      }
+    for (int n = 0; n < exchange->im_mats.size(); ++n) {
+      worker_->enqueue(
+          [this](const cv::Mat& im_mat, void* data) {
+            cv::Mat im_dst;
+            ocv_pipeline_->Run({&im_mat}, {&im_dst});
+            RunOpenCVConvert({&im_dst}, {data});
+          },
+          *exchange->im_mats[n],
+          static_cast<float*>(in_data.get()) + n * in_num);
+    }
 
 #if defined(USE_SMCV)
-      for (int n = 0; n < exchange->im_srcs.size(); ++n) {
-        worker_->enqueue(
-            [this](const sm_image& im_src, void* data) {
-              smcv_pipeline_->Run({&im_src}, {data});
-            },
-            *exchange->im_srcs[n],
-            static_cast<float*>(in_data.get()) + n * in_num);
-      }
+    for (int n = 0; n < exchange->im_srcs.size(); ++n) {
+      worker_->enqueue(
+          [this](const sm_image& im_src, void* data) {
+            smcv_pipeline_->Run({&im_src}, {data});
+          },
+          *exchange->im_srcs[n],
+          static_cast<float*>(in_data.get()) + n * in_num);
+    }
 #endif
 
-      CHECK_EQ(exchange->batch_size, worker_->sync(max_batch_size_));
-      CHECK(worker_->empty());
-    } else {
-      for (int n = 0; n < exchange->im_data.size(); ++n) {
-        context_->allocator()->copy(
-            in_num * sizeof(float), exchange->im_data[n].get(),
-            static_cast<float*>(in_data.get()) + n * in_num);
-      }
-      context_->synchronize();
-    }
+    CHECK_EQ(exchange->batch_size, worker_->sync(max_batch_size_));
+    CHECK(worker_->empty());
 
     in_shape[0] = exchange->batch_size;
 
