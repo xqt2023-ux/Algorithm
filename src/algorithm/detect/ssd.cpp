@@ -53,7 +53,7 @@ DetectSSD::DetectSSD(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 #if defined(USE_SMCV)
-  SetSMCVPipeLine(CreatePipeLine("SMCVResizePipeLine", pipeline_argument));
+  SetSMCVPipeLine(CreatePipeLine(pipeline_type_, pipeline_argument));
 #endif
 }
 
@@ -126,7 +126,7 @@ void DetectSSD::Predict(const std::vector<sm_image>& im_srcs,
     const auto& im_src = im_srcs[n];
     worker_->enqueue(
         [this](const sm_image& im_src, void* data) {
-          smcv_pipeline_->Run({&im_src}, {data});
+          smcv_pipeline_->Run({&im_src, context_.get()}, {data});
         },
         im_src, static_cast<float*>(in_data.get()) + n * in_num_);
     im_sizes.emplace_back(im_src.width, im_src.height);

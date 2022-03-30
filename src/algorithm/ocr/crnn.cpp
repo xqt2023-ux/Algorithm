@@ -37,7 +37,7 @@ OCRCRNN::OCRCRNN(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 #if defined(USE_SMCV)
-  SetSMCVPipeLine(CreatePipeLine("SMCVResizePipeLine", pipeline_argument));
+  SetSMCVPipeLine(CreatePipeLine(pipeline_type_, pipeline_argument));
 #endif
 }
 
@@ -85,8 +85,7 @@ void OCRCRNN::Predict(const std::vector<sm_image>& im_srcs,
   for (int n = 0; n < im_srcs.size(); ++n) {
     worker_->enqueue(
         [this](const sm_image& im_src, void* data) {
-          CHECK_NOTNULL(smcv_pipeline_);
-          smcv_pipeline_->Run({&im_src}, {data});
+          smcv_pipeline_->Run({&im_src, context_.get()}, {data});
         },
         im_srcs[n], static_cast<float*>(in_data.get()) + n * in_num_);
   }
@@ -188,7 +187,7 @@ iexchange_sp OCRCRNN::PreProcess(const iexchange_sp& exchange) {
   for (int n = 0; n < exchange->im_srcs.size(); ++n) {
     worker_->enqueue(
         [this](const sm_image& im_src, void* data) {
-          smcv_pipeline_->Run({&im_src}, {data});
+          smcv_pipeline_->Run({&im_src, context_.get()}, {data});
         },
         *exchange->im_srcs[n],
         static_cast<float*>(in_data.get()) + n * in_num_);

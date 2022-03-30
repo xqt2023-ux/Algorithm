@@ -127,6 +127,8 @@ class IMethod {
   explicit IMethod(const Argument& argument) {
     max_batch_size_ =
         argument.GetSingleArgument<int>("max_batch_size", max_batch_size_);
+    pipeline_type_ = argument.GetSingleArgument<std::string>(
+        "pipeline_type", "SMCVResizeCPUPipeLine");
     worker_ = std::make_shared<Worker>(
         argument.GetSingleArgument<int>("max_pipeline_thread", 1));
     parallel_ = CreateParallel(
@@ -240,7 +242,7 @@ class IMethod {
     for (int n = 0; n < exchange->im_srcs.size(); ++n) {
       worker_->enqueue(
           [this](const sm_image& im_src, void* data) {
-            smcv_pipeline_->Run({&im_src}, {data});
+            smcv_pipeline_->Run({&im_src, context_.get()}, {data});
           },
           *exchange->im_srcs[n],
           static_cast<float*>(in_data.get()) + n * in_num);
@@ -282,6 +284,8 @@ class IMethod {
   int max_batch_size_ = 8;
 
   Argument network_argument_;
+
+  std::string pipeline_type_;
 
   std::shared_ptr<Profiler> profiler_ = nullptr;
   std::shared_ptr<Worker> worker_ = nullptr;
