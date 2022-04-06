@@ -32,8 +32,8 @@ class HOIPPDM final : public IHoiMethod {
   void DecodePPDM(std::vector<const float*> out_datas,
                   const std::vector<VecInt>& out_shapes, VecRelF& rels);
 
-  iexchange_sp ForwardProcess(const iexchange_sp& input) override;
-  iexchange_sp PostProcess(const iexchange_sp& input) override;
+  iexchange_sp ForwardProcess(const iexchange_sp& exchange) override;
+  iexchange_sp PostProcess(const iexchange_sp& exchange) override;
 
   Shadow::Network net_;
   VecInt in_shape_;

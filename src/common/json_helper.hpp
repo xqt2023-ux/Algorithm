@@ -184,8 +184,8 @@ class JsonForwarder {
   template <typename>
   static std::false_type p_check_json_state(...);
 
-  typedef decltype(check_json_state<T>(0)) has_json_state;
-  typedef decltype(p_check_json_state<T>(0)) p_has_json_state;
+  using has_json_state = decltype(check_json_state<T>(0));
+  using p_has_json_state = decltype(p_check_json_state<T>(0));
 
   static void encode_inner(std::stringstream& out, const T& t, std::true_type,
                            std::false_type) {
