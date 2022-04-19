@@ -44,7 +44,7 @@ class Runner {
         queue_sizes_.size() > queues_.size() ? queue_sizes_[queues_.size()] : 2;
     auto input = queues_.back(),
          output = std::make_shared<Queue<T>>(queue_size);
-    futures_.push_back(std::async([this, func, input, output]() {
+    futures_.push_back(std::async([this, func, input, output]() noexcept {
       while (!stop_.load()) {
         const auto& value = input->pop();
         if (input->valid()) {
@@ -58,8 +58,9 @@ class Runner {
 
   template <typename F>
   void Done(F&& func) {
+    CHECK(!is_ready_);
     auto input = queues_.back();
-    futures_.push_back(std::async([this, func, input]() {
+    futures_.push_back(std::async([this, func, input]() noexcept {
       while (!stop_.load()) {
         const auto& value = input->pop();
         if (input->valid()) {
