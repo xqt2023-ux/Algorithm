@@ -27,21 +27,28 @@ namespace Algorithm {
 class AutoSMCV {
  public:
   explicit AutoSMCV(const std::string& config_str) {
-    CHECK_EQ(sm_create_handle(&sm_handle_, config_str.c_str()), sm_result_ok);
+    auto res = sm_create_handle(&sm_handle_, config_str.c_str());
+    CHECK_EQ(res, sm_result_ok);
   }
-  ~AutoSMCV() { CHECK_EQ(sm_destroy_handle(&sm_handle_), sm_result_ok); }
+  ~AutoSMCV() {
+    auto res = sm_destroy_handle(&sm_handle_);
+    CHECK_EQ(res, sm_result_ok);
+  }
 
   template <typename F, typename... Args>
   void Run(F func, Args&&... args) {
-    CHECK_EQ(func(sm_handle_, args...), sm_result_ok);
+    auto res = func(sm_handle_, args...);
+    CHECK_EQ(res, sm_result_ok);
   }
 
-  std::shared_ptr<sm_image> make_sm_image(int height, int width,
-                                          sm_image_format image_format) const {
+  std::shared_ptr<sm_image> MakeSMImage(int height, int width,
+                                        sm_image_format image_format) const {
     auto* image = new sm_image();
-    sm_create_image(sm_handle_, height, width, image_format, image);
+    auto res = sm_create_image(sm_handle_, height, width, image_format, image);
+    CHECK_EQ(res, sm_result_ok);
     return std::shared_ptr<sm_image>(image, [this](sm_image* image) {
-      sm_destroy_image(sm_handle_, image);
+      auto res = sm_destroy_image(sm_handle_, image);
+      CHECK_EQ(res, sm_result_ok);
       delete image;
     });
   }

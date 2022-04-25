@@ -83,14 +83,14 @@ class ISMCVResizePipeLine : public IPipeLine {
         }
       }
 
-      im_dst = crop_resize_pad_->make_sm_image(height_, width_, im_src.format);
+      im_dst = crop_resize_pad_->MakeSMImage(height_, width_, im_src.format);
 
       crop_resize_pad_->Run(sm_vision_crop_resize_pad, &im_src, im_dst.get(),
                             sm_rect_i{0, 0, im_src.width, im_src.height},
                             sm_inter_type_bilinear, top, bottom, left, right,
                             sm_border_type_constant, pad_val);
     } else {
-      im_dst = resize_->make_sm_image(height_, width_, im_src.format);
+      im_dst = resize_->MakeSMImage(height_, width_, im_src.format);
 
       resize_->Run(sm_vision_resize, &im_src, im_dst.get(),
                    sm_inter_type_bilinear);
