@@ -6,6 +6,9 @@
 #if defined(USE_CUDA)
 #include "cuda_runtime.h"
 #include "device_launch_parameters.h"
+#if defined(__NVCC__)
+#pragma diag_suppress declared_but_not_referenced
+#endif
 #endif
 
 namespace Algorithm {
