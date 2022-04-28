@@ -175,11 +175,11 @@ void DetectFcos::Process(const std::map<std::string, void*>& data_map,
           box.ymin = y - h / 2;
           box.xmax = x + w / 2;
           box.ymax = y + h / 2;
-          boxes.push_back(box);
+          boxes.push_back(std::move(box));
         }
       }
     }
-    Bboxes->at(b) = Helper::NMS(boxes, nms_threshold_);
+    Bboxes->at(b) = std::move(Helper::NMS(boxes, nms_threshold_));
   };
 
   parallel_->Run(0, batch, 1, func);
@@ -283,11 +283,11 @@ iexchange_sp DetectFcos::PostProcess(const iexchange_sp& exchange) {
           box.ymin = y - h / 2;
           box.xmax = x + w / 2;
           box.ymax = y + h / 2;
-          boxes.push_back(box);
+          boxes.push_back(std::move(box));
         }
       }
     }
-    detect_exchange->results[b] = Helper::NMS(boxes, nms_threshold_);
+    detect_exchange->results[b] = std::move(Helper::NMS(boxes, nms_threshold_));
   };
 
   parallel_->Run(0, detect_exchange->batch_size, 1, func);

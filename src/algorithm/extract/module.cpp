@@ -7,7 +7,7 @@ INSTANTIATE_MODULE(ExtractModule);
 DEFINE_EXTRACT_MODULE_RUN_FUNCTION(
     const cv::Mat& im_mat, const VecBoxF& boxes,
     std::vector<std::map<std::string, VecFloat>>& Gvalues) {
-  Gvalues.clear();
+  Gvalues.clear(), Gvalues.reserve(boxes.size());
 
   std::vector<cv::Mat> im_mats;
   for (const auto& box : boxes) {
@@ -21,7 +21,7 @@ DEFINE_EXTRACT_MODULE_RUN_FUNCTION(
 DEFINE_EXTRACT_MODULE_RUN_FUNCTION(
     const std::vector<cv::Mat>& im_mats,
     std::vector<std::map<std::string, VecFloat>>& Gvalues) {
-  Gvalues.clear();
+  Gvalues.clear(), Gvalues.reserve(im_mats.size());
 
   method_->Predict(im_mats, &Gvalues);
 }
@@ -36,7 +36,7 @@ DEFINE_EXTRACT_MODULE_RUN_FUNCTION(
 DEFINE_EXTRACT_MODULE_RUN_FUNCTION(
     const sm_image& im_src, const VecBoxF& boxes,
     std::vector<std::map<std::string, VecFloat>>& Gvalues) {
-  Gvalues.clear();
+  Gvalues.clear(), Gvalues.reserve(boxes.size());
 
   std::vector<sm_image> im_srcs;
   for (const auto& box : boxes) {
@@ -49,7 +49,7 @@ DEFINE_EXTRACT_MODULE_RUN_FUNCTION(
 DEFINE_EXTRACT_MODULE_RUN_FUNCTION(
     const std::vector<sm_image>& im_srcs,
     std::vector<std::map<std::string, VecFloat>>& Gvalues) {
-  Gvalues.clear();
+  Gvalues.clear(), Gvalues.reserve(im_srcs.size());
 
   method_->Predict(im_srcs, &Gvalues);
 }

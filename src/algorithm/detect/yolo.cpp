@@ -183,7 +183,7 @@ void DetectYOLO::Process(const std::map<std::string, void*>& data_map,
                         anchors_ptr, masks_[n], shape[1], shape[2], &boxes);
       anchors_ptr += 2 * masks_[n];
     }
-    Bboxes->at(b) = Helper::NMS(boxes, nms_threshold_);
+    Bboxes->at(b) = std::move(Helper::NMS(boxes, nms_threshold_));
   };
 
   parallel_->Run(0, in_shape_[0], 1, func);
@@ -304,7 +304,7 @@ void ConvertBoxes(int version, const float* data, const float* biases,
       box.ymax = Util::constrain(0.f, 1.f, y + h / 2);
       box.score = max_score;
       box.label = max_index;
-      boxes->push_back(box);
+      boxes->push_back(std::move(box));
     }
   }
 }
@@ -366,7 +366,7 @@ iexchange_sp DetectYOLO::PostProcess(const iexchange_sp& exchange) {
                         anchors_ptr, masks_[n], shape[1], shape[2], &boxes);
       anchors_ptr += 2 * masks_[n];
     }
-    detect_exchange->results[b] = Helper::NMS(boxes, nms_threshold_);
+    detect_exchange->results[b] = std::move(Helper::NMS(boxes, nms_threshold_));
   };
 
   parallel_->Run(0, detect_exchange->batch_size, 1, func);

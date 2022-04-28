@@ -172,7 +172,7 @@ iexchange_sp ExtractFeature::PostProcess(const iexchange_sp& exchange) {
       if (do_normalize_) {
         Helper::Normalize(feature);
       }
-      fea_map.insert({categories_[n], feature});
+      fea_map.insert({categories_[n], std::move(feature)});
       out_data[n] += out_num[n];
     }
     extract_exchange->results.push_back(std::move(fea_map));

@@ -6,7 +6,7 @@ INSTANTIATE_MODULE(DetectModule);
 
 DEFINE_DETECT_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
                                   std::vector<VecBoxF>& Gboxes) {
-  Gboxes.clear();
+  Gboxes.clear(), Gboxes.reserve(im_mats.size());
 
   method_->Predict(im_mats, &Gboxes);
 
@@ -22,7 +22,7 @@ DEFINE_DETECT_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
 DEFINE_DETECT_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
                                   const std::vector<void*>& im_data,
                                   std::vector<VecBoxF>& Gboxes) {
-  Gboxes.clear();
+  Gboxes.clear(), Gboxes.reserve(im_mats.size());
 
   CHECK_EQ(im_mats.size(), im_data.size());
 
@@ -46,7 +46,7 @@ DEFINE_DETECT_MODULE_RUN_FUNCTION(
 #if defined(USE_SMCV)
 DEFINE_DETECT_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
                                   std::vector<VecBoxF>& Gboxes) {
-  Gboxes.clear();
+  Gboxes.clear(), Gboxes.reserve(im_srcs.size());
 
   method_->Predict(im_srcs, &Gboxes);
 

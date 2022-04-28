@@ -184,7 +184,7 @@ void DetectSSD::Process(const std::map<std::string, void*>& data_map,
           box.ymin = out_data_ptr[3];
           box.xmax = out_data_ptr[4];
           box.ymax = out_data_ptr[5];
-          boxes.push_back(box);
+          boxes.push_back(std::move(box));
         }
       } else {
         for (int c = 0; c < num_classes_; ++c) {
@@ -199,12 +199,12 @@ void DetectSSD::Process(const std::map<std::string, void*>& data_map,
             box.ymin = out_data_ptr[1];
             box.xmax = out_data_ptr[2];
             box.ymax = out_data_ptr[3];
-            boxes.push_back(box);
+            boxes.push_back(std::move(box));
           }
         }
       }
     }
-    Bboxes->at(b) = Helper::NMS(boxes, nms_threshold_);
+    Bboxes->at(b) = std::move(Helper::NMS(boxes, nms_threshold_));
   };
 
   parallel_->Run(0, batch, 1, func);
@@ -302,7 +302,7 @@ iexchange_sp DetectSSD::PostProcess(const iexchange_sp& exchange) {
           box.ymin = out_data_ptr[3];
           box.xmax = out_data_ptr[4];
           box.ymax = out_data_ptr[5];
-          boxes.push_back(box);
+          boxes.push_back(std::move(box));
         }
       } else {
         for (int c = 0; c < num_classes_; ++c) {
@@ -317,12 +317,12 @@ iexchange_sp DetectSSD::PostProcess(const iexchange_sp& exchange) {
             box.ymin = out_data_ptr[1];
             box.xmax = out_data_ptr[2];
             box.ymax = out_data_ptr[3];
-            boxes.push_back(box);
+            boxes.push_back(std::move(box));
           }
         }
       }
     }
-    detect_exchange->results[b] = Helper::NMS(boxes, nms_threshold_);
+    detect_exchange->results[b] = std::move(Helper::NMS(boxes, nms_threshold_));
   };
 
   parallel_->Run(0, detect_exchange->batch_size, 1, func);
