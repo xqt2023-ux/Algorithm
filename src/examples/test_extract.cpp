@@ -39,6 +39,7 @@ int main(int argc, char const* argv[]) {
   const auto& im_mat = std::make_shared<cv::Mat>(cv::imread(im_file));
 
   std::vector<std::map<std::string, VecFloat>> Gvalues;
+  std::vector<std::map<std::string, VecInt>> Gshapes;
   for (int n = 0; n < loop_count; ++n) {
     if (run_async) {
       std::vector<std::shared_ptr<cv::Mat>> im_mats;
@@ -47,12 +48,15 @@ int main(int argc, char const* argv[]) {
       }
       extract.Run<const std::vector<std::shared_ptr<cv::Mat>>&,
                   const std::function<void(
-                      const std::vector<std::map<std::string, VecFloat>>&)>&>(
+                      const std::vector<std::map<std::string, VecFloat>>&,
+                      const std::vector<std::map<std::string, VecInt>>&)>&>(
           im_mats,
-          [&Gvalues, n, loop_count](
-              const std::vector<std::map<std::string, VecFloat>>& values) {
+          [&Gvalues, &Gshapes, n, loop_count](
+              const std::vector<std::map<std::string, VecFloat>>& values,
+              const std::vector<std::map<std::string, VecInt>>& shapes) {
             if (n == loop_count - 1) {
               Gvalues = values;
+              Gshapes = shapes;
             }
           });
     } else {
@@ -62,8 +66,9 @@ int main(int argc, char const* argv[]) {
                            static_cast<float>(im_mat->rows));
       }
       extract.Run<const cv::Mat&, const VecBoxF&,
-                  std::vector<std::map<std::string, VecFloat>>&>(*im_mat, boxes,
-                                                                 Gvalues);
+                  std::vector<std::map<std::string, VecFloat>>&,
+                  std::vector<std::map<std::string, VecInt>>&>(
+          *im_mat, boxes, Gvalues, Gshapes);
     }
   }
 

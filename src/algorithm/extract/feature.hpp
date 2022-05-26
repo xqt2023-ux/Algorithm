@@ -17,17 +17,20 @@ class ExtractFeature final : public IExtractMethod {
   }
 
   void Predict(const std::vector<cv::Mat>& im_mats,
-               std::vector<std::map<std::string, VecFloat>>* Gvalues) override;
+               std::vector<std::map<std::string, VecFloat>>* Gvalues,
+               std::vector<std::map<std::string, VecInt>>* Gshapes) override;
 
 #if defined(USE_SMCV)
   void Predict(const std::vector<sm_image>& im_src,
-               std::vector<std::map<std::string, VecFloat>>* Gvalues) override;
+               std::vector<std::map<std::string, VecFloat>>* Gvalues,
+               std::vector<std::map<std::string, VecInt>>* Gshapes) override;
 #endif
 
  private:
   void Process(const std::map<std::string, void*>& data_map,
                const std::map<std::string, VecInt>& shape_map,
-               std::vector<std::map<std::string, VecFloat>>* Gvalues);
+               std::vector<std::map<std::string, VecFloat>>* Gvalues,
+               std::vector<std::map<std::string, VecInt>>* Gshapes);
 
   iexchange_sp ForwardProcess(const iexchange_sp& exchange) override;
   iexchange_sp PostProcess(const iexchange_sp& exchange) override;

@@ -137,10 +137,6 @@ INSTANTIATE_MODULE_RUN(DetectModule, const std::vector<cv::Mat>&,
 INSTANTIATE_MODULE_RUN(DetectModule,
                        const std::vector<std::shared_ptr<cv::Mat>>&,
                        const std::function<void(const std::vector<VecBoxF>&)>&);
-INSTANTIATE_MODULE_RUN(DetectModule,
-                       const std::vector<std::shared_ptr<cv::Mat>>&,
-                       const std::vector<std::shared_ptr<void>>&,
-                       const std::function<void(const std::vector<VecBoxF>&)>&);
 #if defined(USE_SMCV)
 INSTANTIATE_MODULE_RUN(DetectModule, const std::vector<sm_image>&,
                        std::vector<VecBoxF>&);
@@ -154,19 +150,29 @@ INSTANTIATE_MODULE_RUN(ExtractModule, const cv::Mat&, const VecBoxF&,
                        std::vector<std::map<std::string, VecFloat>>&);
 INSTANTIATE_MODULE_RUN(ExtractModule, const std::vector<cv::Mat>&,
                        std::vector<std::map<std::string, VecFloat>>&);
+INSTANTIATE_MODULE_RUN(ExtractModule, const cv::Mat&, const VecBoxF&,
+                       std::vector<std::map<std::string, VecFloat>>&,
+                       std::vector<std::map<std::string, VecInt>>&);
+INSTANTIATE_MODULE_RUN(ExtractModule, const std::vector<cv::Mat>&,
+                       std::vector<std::map<std::string, VecFloat>>&,
+                       std::vector<std::map<std::string, VecInt>>&);
 INSTANTIATE_MODULE_RUN(
     ExtractModule, const std::vector<std::shared_ptr<cv::Mat>>&,
     const std::function<
-        void(const std::vector<std::map<std::string, VecFloat>>&)>&);
+        void(const std::vector<std::map<std::string, VecFloat>>&,
+             const std::vector<std::map<std::string, VecInt>>&)>&);
 #if defined(USE_SMCV)
 INSTANTIATE_MODULE_RUN(ExtractModule, const sm_image&, const VecBoxF&,
-                       std::vector<std::map<std::string, VecFloat>>&);
+                       std::vector<std::map<std::string, VecFloat>>&,
+                       std::vector<std::map<std::string, VecInt>>&);
 INSTANTIATE_MODULE_RUN(ExtractModule, const std::vector<sm_image>&,
-                       std::vector<std::map<std::string, VecFloat>>&);
+                       std::vector<std::map<std::string, VecFloat>>&,
+                       std::vector<std::map<std::string, VecInt>>&);
 INSTANTIATE_MODULE_RUN(
     ExtractModule, const std::vector<std::shared_ptr<sm_image>>&,
     const std::function<
-        void(const std::vector<std::map<std::string, VecFloat>>&)>&);
+        void(const std::vector<std::map<std::string, VecFloat>>&,
+             const std::vector<std::map<std::string, VecInt>>&)>&);
 #endif
 
 INSTANTIATE_MODULE(HoiModule);
@@ -175,9 +181,6 @@ INSTANTIATE_MODULE_RUN(HoiModule, const std::vector<cv::Mat>&,
 INSTANTIATE_MODULE_RUN(HoiModule, const std::vector<cv::Mat>&,
                        const std::vector<void*>&, std::vector<VecRelF>&);
 INSTANTIATE_MODULE_RUN(HoiModule, const std::vector<std::shared_ptr<cv::Mat>>&,
-                       const std::function<void(const std::vector<VecRelF>&)>&);
-INSTANTIATE_MODULE_RUN(HoiModule, const std::vector<std::shared_ptr<cv::Mat>>&,
-                       const std::vector<std::shared_ptr<void>>&,
                        const std::function<void(const std::vector<VecRelF>&)>&);
 
 INSTANTIATE_MODULE(LandmarkModule);
