@@ -81,6 +81,11 @@ INSTANTIATE_GET_ADD_ARGUMENT(bool);
 INSTANTIATE_GET_ADD_ARGUMENT(std::string);
 #undef INSTANTIATE_GET_ADD_ARGUMENT
 
+void* Argument::operator()() const {
+  ALGORITHM_STUB_IMPL;
+  return nullptr;
+}
+
 std::ostream& operator<<(std::ostream& os, const Argument&) {
   ALGORITHM_STUB_IMPL;
   return os;

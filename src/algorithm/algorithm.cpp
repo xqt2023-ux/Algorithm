@@ -86,13 +86,15 @@ INSTANTIATE_GET_ADD_ARGUMENT(bool);
 INSTANTIATE_GET_ADD_ARGUMENT(std::string);
 #undef INSTANTIATE_GET_ADD_ARGUMENT
 
+void* Argument::operator()() const { return impl_.get(); }
+
 std::ostream& operator<<(std::ostream& os, const Argument& argument) {
   os << argument.impl_->json_state();
   return os;
 }
 
 const Shadow::ArgumentHelper& GetArgumentHelper(const Argument& argument) {
-  return *argument.impl_;
+  return *static_cast<Shadow::ArgumentHelper*>(argument());
 }
 
 }  // namespace Algorithm

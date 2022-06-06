@@ -165,8 +165,11 @@ class Argument {
   void AddRepeatedArgument(const std::string& name,
                            const std::vector<T>& value);
 
+  void* operator()() const;
+
   friend std::ostream& operator<<(std::ostream& os, const Argument& argument);
 
+ private:
   struct Impl;
   std::shared_ptr<Impl> impl_ = nullptr;
 };
