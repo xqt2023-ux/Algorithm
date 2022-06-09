@@ -28,7 +28,6 @@ class OCRCRNN final : public IOCRMethod {
                const std::map<std::string, VecInt>& shape_map,
                std::vector<OCRObject>* Bobjects);
 
-  iexchange_sp PreProcess(const iexchange_sp& exchange) override;
   iexchange_sp ForwardProcess(const iexchange_sp& exchange) override;
   iexchange_sp PostProcess(const iexchange_sp& exchange) override;
 
@@ -39,7 +38,6 @@ class OCRCRNN final : public IOCRMethod {
   VecString out_str_;
   std::vector<std::string> keys_;
   int in_num_, in_c_, in_h_, in_w_;
-  bool do_equalize_hist_;
 };
 
 }  // namespace Algorithm

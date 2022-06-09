@@ -26,11 +26,10 @@ OCRSATRN::OCRSATRN(const tron::MetaNetParam& meta_net_param,
   in_w_ = in_shape_[3];
   in_num_ = in_c_ * in_h_ * in_w_;
 
-  do_equalize_hist_ = net_.get_single_argument<bool>("do_equalize_hist", false);
-  padding_ = net_.get_single_argument<bool>("padding", false);
   categories_ = argument.GetRepeatedArgument<std::string>("categories");
   CHECK_EQ(out_str_.size(), categories_.size() + 1);
 
+  padding_ = net_.get_single_argument<bool>("padding", false);
   keys_ = net_.get_repeated_argument<std::string>("keys");
 
   Argument pipeline_argument;
@@ -49,16 +48,7 @@ void OCRSATRN::Predict(const std::vector<cv::Mat>& im_mats,
     worker_->enqueue(
         [this](const cv::Mat& im_mat, void* data) {
           cv::Mat im_dst;
-          if (in_c_ == 1) {
-            cv::Mat im_gray;
-            cv::cvtColor(im_mat, im_gray, cv::COLOR_BGR2GRAY);
-            if (do_equalize_hist_) {
-              cv::equalizeHist(im_gray, im_gray);
-            }
-            ocv_pipeline_->Run({&im_gray}, {&im_dst});
-          } else {
-            ocv_pipeline_->Run({&im_mat}, {&im_dst});
-          }
+          ocv_pipeline_->Run({&im_mat}, {&im_dst});
           RunOpenCVConvert({&im_dst}, {data});
         },
         im_mats[n], static_cast<float*>(in_data.get()) + n * in_num_);
@@ -159,53 +149,6 @@ void OCRSATRN::Process(const std::map<std::string, void*>& data_map,
   };
 
   parallel_->Run(0, in_shape_[0], 1, func);
-}
-
-iexchange_sp OCRSATRN::PreProcess(const iexchange_sp& exchange) {
-  CHECK_NOTNULL(exchange);
-
-  auto in_data = AllocateData<float>(exchange->batch_size * in_num_);
-
-  for (int n = 0; n < exchange->im_mats.size(); ++n) {
-    worker_->enqueue(
-        [this](const cv::Mat& im_mat, void* data) {
-          cv::Mat im_dst;
-          if (in_c_ == 1) {
-            cv::Mat im_gray;
-            cv::cvtColor(im_mat, im_gray, cv::COLOR_BGR2GRAY);
-            if (do_equalize_hist_) {
-              cv::equalizeHist(im_gray, im_gray);
-            }
-            ocv_pipeline_->Run({&im_gray}, {&im_dst});
-          } else {
-            ocv_pipeline_->Run({&im_mat}, {&im_dst});
-          }
-          RunOpenCVConvert({&im_dst}, {data});
-        },
-        *exchange->im_mats[n],
-        static_cast<float*>(in_data.get()) + n * in_num_);
-  }
-
-#if defined(USE_SMCV)
-  for (int n = 0; n < exchange->im_srcs.size(); ++n) {
-    worker_->enqueue(
-        [this](const sm_image& im_src, void* data) {
-          smcv_pipeline_->Run({&im_src}, {data});
-        },
-        *exchange->im_srcs[n],
-        static_cast<float*>(in_data.get()) + n * in_num_);
-  }
-#endif
-
-  CHECK_EQ(exchange->batch_size, worker_->sync(max_batch_size_));
-  CHECK(worker_->empty());
-
-  in_shape_[0] = exchange->batch_size;
-
-  exchange->in_data_map = {{in_str_, in_data}};
-  exchange->in_shape_map = {{in_str_, in_shape_}};
-
-  return exchange;
 }
 
 iexchange_sp OCRSATRN::ForwardProcess(const iexchange_sp& exchange) {
