@@ -6,8 +6,12 @@
 #if defined(USE_CUDA)
 #include "cuda_runtime.h"
 #include "device_launch_parameters.h"
-#if defined(__NVCC__)
+#if defined(__CUDACC__)
+#if (__CUDACC_VER_MAJOR__ * 1000 + __CUDACC_VER_MINOR__ * 10) >= 11050
+#pragma nv_diag_suppress declared_but_not_referenced
+#else
 #pragma diag_suppress declared_but_not_referenced
+#endif
 #endif
 #endif
 
