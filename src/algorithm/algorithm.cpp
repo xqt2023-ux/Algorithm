@@ -1,5 +1,6 @@
 #include "algorithm.hpp"
 
+#include "common/common.hpp"
 #include "common/io.hpp"
 #include "common/json_helper.hpp"
 #include "common/log.hpp"
@@ -29,7 +30,7 @@ bool ReadBinaryFile(const std::string& binary_file,
 
 namespace Algorithm {
 
-struct Argument::Impl : public Shadow::ArgumentHelper {
+using ArgumentImpl = struct Argument::Impl : public Shadow::ArgumentHelper {
   using ArgumentHelper::ArgumentHelper;
 
   DEFINE_JSON_SERIALIZATION(arguments_);
@@ -86,15 +87,15 @@ INSTANTIATE_GET_ADD_ARGUMENT(bool);
 INSTANTIATE_GET_ADD_ARGUMENT(std::string);
 #undef INSTANTIATE_GET_ADD_ARGUMENT
 
-void* Argument::operator()() const { return impl_.get(); }
-
 std::ostream& operator<<(std::ostream& os, const Argument& argument) {
   os << argument.impl_->json_state();
   return os;
 }
 
+INSTANTIATE_GET_MEMBER(std::shared_ptr<ArgumentImpl>, Argument, impl_);
+
 const Shadow::ArgumentHelper& GetArgumentHelper(const Argument& argument) {
-  return *static_cast<Shadow::ArgumentHelper*>(argument());
+  return *GetMember(const_cast<Argument&>(argument));
 }
 
 }  // namespace Algorithm

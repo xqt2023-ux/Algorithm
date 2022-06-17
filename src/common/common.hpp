@@ -15,6 +15,15 @@
 
 namespace Algorithm {
 
+template <typename T, typename U, T U::*M>
+struct Tunnel {
+  friend T& GetMember(U& u) { return u.*M; }
+};
+
+#define INSTANTIATE_GET_MEMBER(T, U, M) \
+  T& GetMember(U&);                     \
+  template struct Tunnel<T, U, &U::M>;
+
 #define DISABLE_COPY_AND_ASSIGN(classname) \
  private:                                  \
   classname(const classname&) = delete;    \
