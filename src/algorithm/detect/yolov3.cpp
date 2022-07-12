@@ -23,18 +23,17 @@ DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam& meta_net_param,
   in_num_ = in_c_ * in_h_ * in_w_;
 
   num_classes_ = net_.get_single_argument<int>("num_classes", 80);
-
   threshold_ = net_.get_repeated_argument<float>("threshold");
   if (threshold_.empty()) {
     threshold_ = VecFloat(num_classes_,
                           net_.get_single_argument<float>("threshold", 0.9f));
   }
   CHECK_EQ(threshold_.size(), num_classes_);
-
   nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3f);
   output_max_score_ = net_.get_single_argument<bool>("output_max_score", true);
   is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
   keep_ratio_ = net_.get_single_argument<bool>("keep_ratio", true);
+  align_center_ = net_.get_single_argument<bool>("align_center", true);
   padding_value_ = net_.get_repeated_argument<float>(
       "padding_value", {103.53f, 116.28f, 123.675f});
 
@@ -42,6 +41,7 @@ DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
   pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
+  pipeline_argument.AddSingleArgument<bool>("align_center", align_center_);
   pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 #if defined(USE_SMCV)
@@ -209,30 +209,17 @@ void DetectYOLOV3::AmendBoxes(const VecSizeI& im_sizes,
     const auto& im_size = im_sizes[n];
     for (auto& box : Gboxes->at(n)) {
       if (keep_ratio_) {
-        float left = 0, top = 0, scale_w = 0, scale_h = 0,
-              in_w_f = static_cast<float>(in_w_),
-              in_h_f = static_cast<float>(in_h_);
-        auto cols = static_cast<float>(im_size.w),
-             rows = static_cast<float>(im_size.h);
-        float w_div_h = cols / rows;
-        float resize_scale = in_w_f / in_h_f;
-        if (w_div_h <= resize_scale) {
-          left = std::round((rows * in_w_f - cols * in_h_f) / (2 * in_h_f));
-          scale_w = cols + 2 * left;
-          scale_h = rows;
-        } else {
-          top = std::round((cols * in_h_f - rows * in_w_f) / (2 * in_w_f));
-          scale_w = cols;
-          scale_h = rows + 2 * top;
-        }
-        box.xmin *= scale_w;
-        box.xmax *= scale_w;
-        box.ymin *= scale_h;
-        box.ymax *= scale_h;
-        box.xmin -= left;
-        box.xmax -= left;
-        box.ymin -= top;
-        box.ymax -= top;
+        float r = std::min(in_h_ / static_cast<float>(im_size.h),
+                           in_w_ / static_cast<float>(im_size.w));
+        int im_r_h = static_cast<int>(im_size.h * r),
+            im_r_w = static_cast<int>(im_size.w * r);
+        int pad_h = in_h_ - im_r_h, pad_w = in_w_ - im_r_w;
+        int top = align_center_ ? (pad_h - pad_h / 2) : 0,
+            left = align_center_ ? (pad_w - pad_w / 2) : 0;
+        box.xmin = (box.xmin * in_w_ - left) / r;
+        box.xmax = (box.xmax * in_w_ - left) / r;
+        box.ymin = (box.ymin * in_h_ - top) / r;
+        box.ymax = (box.ymax * in_h_ - top) / r;
       } else {
         box.xmin *= im_size.w;
         box.xmax *= im_size.w;

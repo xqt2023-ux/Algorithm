@@ -44,7 +44,7 @@ class DetectYOLOV3 final : public IDetectMethod {
   std::string in_str_, out_str_;
   int in_num_, in_c_, in_h_, in_w_, num_classes_;
   float nms_threshold_;
-  bool output_max_score_, is_bgr_, keep_ratio_;
+  bool output_max_score_, is_bgr_, keep_ratio_, align_center_;
 };
 
 }  // namespace Algorithm
