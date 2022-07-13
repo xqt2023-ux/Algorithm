@@ -69,6 +69,11 @@ class ISMCVResizePipeLine : public IPipeLine {
       int right = align_center_ ? pad_w / 2 : pad_w;
       int top = pad_h - bottom, left = pad_w - right;
 
+      if (im_src.format == sm_image_format_nv12) {
+        top -= top % 2, bottom -= bottom % 2;
+        left -= left % 2, right -= right % 2;
+      }
+
       std::uint8_t pad_val[SMCV_MAX_CHANNEL_NUM] = {0};
       if (im_src.format == sm_image_format_nv12) {
         CHECK_EQ(padding_value_.size(), 3);
