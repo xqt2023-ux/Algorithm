@@ -45,6 +45,13 @@ class MemoryPool : public IMemoryPool {
   void* malloc(size_t size) override {
     std::unique_lock<std::mutex> lock{lock_};
 
+    for (const auto& item : free_map_) {
+      if (item.first >= size && !item.second.empty()) {
+        size = item.first;
+        break;
+      }
+    }
+
     if (free_map_.count(size)) {
       auto& free_list = free_map_[size];
       if (free_list.empty()) {
