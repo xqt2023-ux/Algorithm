@@ -130,10 +130,13 @@ class SMCVResizeCPUPipeLine : public ISMCVResizePipeLine {
   explicit SMCVResizeCPUPipeLine(const Argument& argument)
       : ISMCVResizePipeLine(argument) {
     if (keep_ratio_) {
-      crop_resize_pad_ =
-          std::make_shared<AutoSMCV>(R"({"module_name": "CropResizePad"})");
+      crop_resize_pad_ = std::make_shared<AutoSMCV>(
+          R"({"module_name": "CropResizePad", "use_memory_pool": true})",
+          pipeline_info_);
     } else {
-      resize_ = std::make_shared<AutoSMCV>(R"({"module_name": "Resize"})");
+      resize_ = std::make_shared<AutoSMCV>(
+          R"({"module_name": "Resize", "use_memory_pool": true})",
+          pipeline_info_);
     }
   }
 

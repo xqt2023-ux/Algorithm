@@ -57,6 +57,8 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 #if defined(USE_SMCV)
+  pipeline_argument.AddSingleArgument<std::string>("pipeline_info",
+                                                   pipeline_info_);
   SetSMCVPipeLine(CreatePipeLine(pipeline_type_, pipeline_argument));
 #endif
 }

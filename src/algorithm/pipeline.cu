@@ -43,10 +43,12 @@ class SMCVResizeGPUPipeLine : public ISMCVResizePipeLine {
       : ISMCVResizePipeLine(argument) {
     if (keep_ratio_) {
       crop_resize_pad_ = std::make_shared<AutoSMCV>(
-          R"({"module_name": "CropResizePad", "device_type": "GPU", "acc_type": "Npp", "use_memory_pool": true})");
+          R"({"module_name": "CropResizePad", "device_type": "GPU", "acc_type": "Npp", "use_memory_pool": true})",
+          pipeline_info_);
     } else {
       resize_ = std::make_shared<AutoSMCV>(
-          R"({"module_name": "Resize", "device_type": "GPU", "acc_type": "Npp", "use_memory_pool": true})");
+          R"({"module_name": "Resize", "device_type": "GPU", "acc_type": "Npp", "use_memory_pool": true})",
+          pipeline_info_);
     }
   }
 

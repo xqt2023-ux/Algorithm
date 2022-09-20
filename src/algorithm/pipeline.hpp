@@ -37,6 +37,8 @@ class ISMCVResizePipeLine : public IPipeLine {
     to_float_ = argument.GetSingleArgument<bool>("to_float", true);
     padding_value_ =
         argument.GetRepeatedArgument<float>("padding_value", {0, 0, 0});
+    pipeline_info_ =
+        argument.GetSingleArgument<std::string>("pipeline_info", "");
   }
 
   int NumInput() const override { return 2; }
@@ -111,6 +113,7 @@ class ISMCVResizePipeLine : public IPipeLine {
   int height_, width_;
   bool keep_ratio_, align_center_, is_bgr_, to_float_;
   VecFloat padding_value_;
+  std::string pipeline_info_;
 
   std::shared_ptr<AutoSMCV> crop_resize_pad_ = nullptr, resize_ = nullptr;
 };

@@ -26,8 +26,14 @@ namespace Algorithm {
 
 class AutoSMCV {
  public:
-  explicit AutoSMCV(const std::string& config_str) {
-    auto res = sm_create_handle(&sm_handle_, config_str.c_str());
+  explicit AutoSMCV(const std::string& config_str,
+                    const std::string& config_extra_str = "") {
+    auto _config_str = config_str;
+    if (!config_extra_str.empty()) {
+      auto pos = _config_str.find_last_of("}");
+      _config_str.insert(pos, ", " + config_extra_str);
+    }
+    auto res = sm_create_handle(&sm_handle_, _config_str.c_str());
     CHECK_EQ(res, sm_result_ok);
   }
   ~AutoSMCV() {
@@ -136,6 +142,8 @@ class IMethod {
         argument.GetSingleArgument<int>("max_batch_size", max_batch_size_);
     pipeline_type_ = argument.GetSingleArgument<std::string>(
         "pipeline_type", "SMCVResizeCPUPipeLine");
+    pipeline_info_ =
+        argument.GetSingleArgument<std::string>("pipeline_info", "");
     worker_ = std::make_shared<Worker>(
         argument.GetSingleArgument<int>("max_pipeline_thread", 1));
     parallel_ = CreateParallel(
@@ -292,7 +300,7 @@ class IMethod {
 
   Argument network_argument_;
 
-  std::string pipeline_type_;
+  std::string pipeline_type_, pipeline_info_;
 
   std::shared_ptr<Profiler> profiler_ = nullptr;
   std::shared_ptr<Worker> worker_ = nullptr;
