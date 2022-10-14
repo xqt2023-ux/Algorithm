@@ -135,6 +135,17 @@ ALGORITHM_DECLARE_REGISTRY(PipeLineRegistry, IPipeLine, const Argument&);
 
 namespace Algorithm {
 
+template <typename T>
+struct RunCallback;
+
+template <typename R, typename... Args>
+struct RunCallback<std::function<R(Args...)>> {
+  template <typename F>
+  static R Run(const F& callback_func) {
+    return callback_func(Args{}...);
+  }
+};
+
 class IMethod {
  public:
   explicit IMethod(const Argument& argument) {
@@ -189,22 +200,30 @@ class IMethod {
       runner_
           ->Chain([this](const iexchange_sp& input) {
             INJECT_PROFILER("PreProcess", input->profiler);
-            return PreProcess(input);
+            return input->num_input > 0 ? PreProcess(input) : input;
           })
           ->Chain([this](const iexchange_sp& input) {
             INJECT_PROFILER("ForwardProcess", input->profiler);
-            return ForwardProcess(input);
+            return input->num_input > 0 ? ForwardProcess(input) : input;
           })
           ->Chain([this](const iexchange_sp& input) {
             INJECT_PROFILER("PostProcess", input->profiler);
-            return PostProcess(input);
+            return input->num_input > 0 ? PostProcess(input) : input;
           })
           ->Chain([this](const iexchange_sp& input) {
             INJECT_PROFILER("CallbackProcess", input->profiler);
+            if (input->num_input == 0) {
+              std::dynamic_pointer_cast<
+                  ICallbackExchange<std::function<void()>>>(input)
+                  ->callback_func();
+              return input;
+            }
             return CallbackProcess(input);
           })
           ->Done([this](const iexchange_sp& input) {
-            profiler_->merge(*input->profiler);
+            if (input->profiler != nullptr) {
+              profiler_->merge(*input->profiler);
+            }
           });
     }
   }
@@ -226,6 +245,15 @@ class IMethod {
       exchange->num_input = num_input;
       exchange->callback_func = count == num_input ? callback_func : nullptr;
       exchange->profiler = std::make_shared<Profiler>(profiler_->is_enable());
+      runner_->FeedInput(exchange);
+    }
+
+    if (inputs.empty()) {
+      auto exchange =
+          std::make_shared<ICallbackExchange<std::function<void()>>>();
+      exchange->callback_func = [callback_func]() {
+        RunCallback<F>::Run(callback_func);
+      };
       runner_->FeedInput(exchange);
     }
   }
