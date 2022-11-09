@@ -6,7 +6,7 @@ include(ExternalProject)
 
 ExternalProject_Add(tbb
                     GIT_REPOSITORY "https://github.com/oneapi-src/oneTBB.git"
-                    GIT_TAG "v2021.5.0"
+                    GIT_TAG "v2021.7.0"
                     SOURCE_DIR "${PROJECT_SOURCE_DIR}/third_party/tbb"
                     BINARY_DIR "${CMAKE_BINARY_DIR}/tbb-build"
                     CMAKE_ARGS "-DCMAKE_INSTALL_PREFIX=${PROJECT_SOURCE_DIR}/third_party/tbb/build"
