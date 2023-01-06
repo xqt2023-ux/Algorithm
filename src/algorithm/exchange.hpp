@@ -28,7 +28,7 @@ struct IExchange {
   std::map<std::string, std::shared_ptr<void>> in_data_map;
   std::map<std::string, VecFloat> out_data_map;
   std::map<std::string, VecInt> in_shape_map, out_shape_map;
-  std::shared_ptr<Profiler> profiler = nullptr;
+  std::shared_ptr<IProfiler> profiler = nullptr;
 };
 
 using iexchange_sp = std::shared_ptr<IExchange>;

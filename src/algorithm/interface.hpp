@@ -18,6 +18,8 @@
 
 #include "core/network.hpp"
 
+#include "profiler.hpp"
+
 #include <numeric>
 
 namespace Algorithm {
@@ -96,7 +98,7 @@ inline sm_image shallow_crop_sm_image(const sm_image& src, const RectI& roi) {
 
 class AutoProfiler {
  public:
-  AutoProfiler(std::string name, std::shared_ptr<Profiler> profiler)
+  AutoProfiler(std::string name, std::shared_ptr<IProfiler> profiler)
       : name_(std::move(name)), profiler_(std::move(profiler)) {
     if (profiler_ != nullptr) {
       profiler_->tic(name_);
@@ -110,7 +112,7 @@ class AutoProfiler {
 
  private:
   std::string name_;
-  std::shared_ptr<Profiler> profiler_;
+  std::shared_ptr<IProfiler> profiler_;
 };
 
 #define INJECT_PROFILER(Name, Profiler) \
@@ -185,8 +187,8 @@ class IMethod {
     smcv_pipeline_ = pipeline;
   }
 
-  void SetProfiler(const std::shared_ptr<Profiler>& profiler) {
-    profiler_ = profiler;
+  void SetProfiler(std::shared_ptr<IProfiler> profiler) {
+    profiler_ = std::move(profiler);
   }
 
   Argument& GetNetworkArgument() { return network_argument_; }
@@ -221,8 +223,10 @@ class IMethod {
             return CallbackProcess(input);
           })
           ->Done([this](const iexchange_sp& input) {
-            if (input->profiler != nullptr) {
-              profiler_->merge(*input->profiler);
+            auto in_profiler = dynamic_cast<Profiler*>(input->profiler.get());
+            auto profiler = dynamic_cast<Profiler*>(profiler_.get());
+            if (in_profiler != nullptr && profiler != nullptr) {
+              profiler->merge(*in_profiler);
             }
           });
     }
@@ -244,7 +248,15 @@ class IMethod {
       exchange->batch_size = batch;
       exchange->num_input = num_input;
       exchange->callback_func = count == num_input ? callback_func : nullptr;
-      exchange->profiler = std::make_shared<Profiler>(profiler_->is_enable());
+      auto profiler = dynamic_cast<Profiler*>(profiler_.get());
+      if (profiler == nullptr && profiler_ != nullptr) {
+        // 外部的 profiler
+        exchange->profiler = profiler_;
+      } else {
+        // 内部默认的 profiler
+        exchange->profiler = std::make_shared<Profiler>(profiler != nullptr &&
+                                                        profiler->is_enable());
+      }
       runner_->FeedInput(exchange);
     }
 
@@ -330,7 +342,7 @@ class IMethod {
 
   std::string pipeline_type_, pipeline_info_;
 
-  std::shared_ptr<Profiler> profiler_ = nullptr;
+  std::shared_ptr<IProfiler> profiler_ = nullptr;
   std::shared_ptr<Worker> worker_ = nullptr;
   std::shared_ptr<IPipeLine> ocv_pipeline_ = nullptr, smcv_pipeline_ = nullptr;
   std::shared_ptr<IParallel> parallel_ = nullptr;
@@ -360,10 +372,10 @@ class IModule {
   }
   virtual ~IModule() = default;
 
-  std::shared_ptr<Profiler> GetProfiler() const { return profiler_; }
+  std::shared_ptr<IProfiler> GetProfiler() const { return profiler_; }
 
- private:
-  std::shared_ptr<Profiler> profiler_ = nullptr;
+ protected:
+  std::shared_ptr<IProfiler> profiler_ = nullptr;
 };
 
 #define INSTANTIATE_MODULE(M)                                              \
@@ -392,6 +404,13 @@ class IModule {
   template <>                                                              \
   template <>                                                              \
   void ModuleHandle<M>::Run(const std::string& name,                       \
+                            std::shared_ptr<IProfiler> const& profiler) {  \
+    CHECK_EQ(name, "SetProfiler");                                         \
+    impl_->SetProfiler(profiler);                                          \
+  }                                                                        \
+  template <>                                                              \
+  template <>                                                              \
+  void ModuleHandle<M>::Run(const std::string& name,                       \
                             Argument& network_argument) {                  \
     CHECK_EQ(name, "GetNetworkArgument");                                  \
     network_argument = impl_->GetNetworkArgument();                        \
@@ -414,7 +433,10 @@ class IModule {
   template <>                                                              \
   void ModuleHandle<M>::Run(const std::string& name, std::string& stats) { \
     CHECK_EQ(name, "GetStats");                                            \
-    stats = impl_->GetProfiler()->get_stats_str();                         \
+    auto profiler = dynamic_cast<Profiler*>(impl_->GetProfiler().get());   \
+    if (profiler != nullptr) {                                             \
+      stats = profiler->get_stats_str();                                   \
+    }                                                                      \
   }
 
 #define DEFINE_MODULE_COMMON_FIELD(Type)                               \
@@ -431,6 +453,10 @@ class IModule {
     CHECK(method_->SupportExternalPipeLine())                          \
         << "External pipeline is not supported";                       \
     method_->SetOpenCVPipeLine(pipeline);                              \
+  }                                                                    \
+  void SetProfiler(std::shared_ptr<IProfiler> profiler) noexcept {     \
+    profiler_ = profiler;                                              \
+    method_->SetProfiler(std::move(profiler));                         \
   }                                                                    \
   Argument GetNetworkArgument() const {                                \
     return method_->GetNetworkArgument();                              \

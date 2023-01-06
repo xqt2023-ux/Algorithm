@@ -187,6 +187,15 @@ class IPipeLine {
   virtual bool CanRunAsync() const { return true; }
 };
 
+class IProfiler {
+ public:
+  virtual void tic(std::string const& profile_name) = 0;
+  virtual void toc(std::string const& profile_name) = 0;
+
+ public:
+  virtual ~IProfiler() = default;
+};
+
 template <typename Impl>
 class ModuleHandle {
  public:
