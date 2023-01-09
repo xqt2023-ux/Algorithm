@@ -116,109 +116,111 @@ namespace {
 
 #define MUTILFACTOR 10000.0f
 
-void post_process(const float* data, int out_h, int out_w, float box_threshold,
-                  float pixel_threshold, float unclip_ratio, int min_size,
-                  VecPolygonF* polygons) {
+void post_process(const float* data, int out_h, int out_w, int categories_num,
+                  float box_threshold, float pixel_threshold,
+                  float unclip_ratio, int min_size, VecPolygonF* polygons) {
   polygons->clear();
-  std::vector<float> boxes;
+  for (int cate_id = 1; cate_id <= categories_num; cate_id++) {
+    cv::Mat pred_map(out_h, out_w, CV_32FC1,
+                     const_cast<void*>(static_cast<const void*>(
+                         data + (cate_id - 1) * out_h * out_w)));
+    cv::Mat bit_map;
+    cv::threshold(pred_map, bit_map, pixel_threshold, 1, cv::THRESH_BINARY);
+    bit_map.convertTo(bit_map, CV_8UC1, 255);
+    std::vector<std::vector<cv::Point>> contours;
+    cv::findContours(bit_map, contours, cv::RETR_LIST, cv::CHAIN_APPROX_SIMPLE);
 
-  cv::Mat pred_map(out_h, out_w, CV_32FC1,
-                   const_cast<void*>(static_cast<const void*>(data)));
-  cv::Mat bit_map;
-  cv::threshold(pred_map, bit_map, pixel_threshold, 1, cv::THRESH_BINARY);
-  bit_map.convertTo(bit_map, CV_8UC1, 255);
-  std::vector<std::vector<cv::Point>> contours;
-  cv::findContours(bit_map, contours, cv::RETR_LIST, cv::CHAIN_APPROX_SIMPLE);
+    int count = 0;
+    for (auto& contour : contours) {
+      if (count++ > 100) break;
 
-  int count = 0;
-  for (auto& contour : contours) {
-    if (count++ > 100) break;
+      int x_min = INT_MAX, x_max = -INT_MAX, y_min = INT_MAX, y_max = -INT_MAX;
 
-    int x_min = INT_MAX, x_max = -INT_MAX, y_min = INT_MAX, y_max = -INT_MAX;
+      for (auto& point : contour) {
+        point.x = Util::constrain<int>(0, out_w - 1, point.x);
+        point.y = Util::constrain<int>(0, out_h - 1, point.y);
+        x_min = point.x < x_min ? point.x : x_min;
+        x_max = point.x > x_max ? point.x : x_max;
+        y_min = point.y < y_min ? point.y : y_min;
+        y_max = point.y > y_max ? point.y : y_max;
+      }
 
-    for (auto& point : contour) {
-      point.x = Util::constrain<int>(0, out_w - 1, point.x);
-      point.y = Util::constrain<int>(0, out_h - 1, point.y);
-      x_min = point.x < x_min ? point.x : x_min;
-      x_max = point.x > x_max ? point.x : x_max;
-      y_min = point.y < y_min ? point.y : y_min;
-      y_max = point.y > y_max ? point.y : y_max;
+      std::vector<std::vector<cv::Point>> points_tmp(1);
+      for (auto& point : contour) {
+        points_tmp[0].emplace_back(point.x - x_min, point.y - y_min);
+      }
+
+      int rect_w = x_max - x_min + 1;
+      int rect_h = y_max - y_min + 1;
+      cv::Mat mask(rect_h, rect_w, CV_8U, cv::Scalar(0));
+
+      cv::fillPoly(mask, points_tmp, cv::Scalar(1));
+      const auto& score_mean_v =
+          cv::mean(pred_map(cv::Rect(x_min, y_min, rect_w, rect_h)), mask);
+      float score_mean = score_mean_v[0];
+      if (score_mean < box_threshold) continue;
+
+      auto minRect = cv::minAreaRect(contour);
+      std::vector<cv::Point2f> boxPts(4);
+      minRect.points(boxPts.data());
+      int sside = minRect.size.width < minRect.size.height
+                      ? minRect.size.width
+                      : minRect.size.height;
+      if (sside < min_size) continue;
+      if (boxPts.size() != 4) continue;
+      std::sort(boxPts.begin(), boxPts.end(),
+                [](cv::Point2f& a, cv::Point2f& b) { return a.y < b.y; });
+
+      if (boxPts[0].x > boxPts[1].x) {
+        std::swap(boxPts[0], boxPts[1]);
+      }
+      if (boxPts[2].x < boxPts[3].x) {
+        std::swap(boxPts[2], boxPts[3]);
+      }
+
+      lanms::cl::Clipper clip;
+      lanms::cl::Path poly;
+      for (auto& boxPt : boxPts) {
+        poly.emplace_back(boxPt.x, boxPt.y);
+      }
+      lanms::cl::Paths expand_poly;
+      double area = lanms::cl::Area(poly);
+      double length = lanms::Length(poly);
+      double distance = area * unclip_ratio / (length + 1e-10);
+      lanms::cl::ClipperOffset offset;
+      offset.AddPath(poly, lanms::cl::jtRound, lanms::cl::etClosedPolygon);
+      offset.Execute(expand_poly, distance);
+      std::vector<cv::Point2i> expand_box_point;
+      if (expand_poly.empty()) continue;
+      for (auto& e_poly_point : expand_poly[0]) {
+        expand_box_point.emplace_back(e_poly_point.X, e_poly_point.Y);
+      }
+
+      auto minRect_expand = cv::minAreaRect(expand_box_point);
+      std::vector<cv::Point2f> boxExpandPts(4);
+      minRect_expand.points(boxExpandPts.data());
+      if (boxExpandPts.size() != 4) continue;
+      std::sort(boxExpandPts.begin(), boxExpandPts.end(),
+                [](cv::Point2f& a, cv::Point2f& b) { return a.y < b.y; });
+
+      if (boxExpandPts[0].x > boxExpandPts[1].x) {
+        std::swap(boxExpandPts[0], boxExpandPts[1]);
+      }
+      if (boxExpandPts[2].x < boxExpandPts[3].x) {
+        std::swap(boxExpandPts[2], boxExpandPts[3]);
+      }
+      int sside_expand = minRect_expand.size.width < minRect_expand.size.height
+                             ? minRect_expand.size.width
+                             : minRect_expand.size.height;
+      if (sside_expand < min_size + 2) continue;
+      Polygon<float> polygon;
+      polygon.score = score_mean;
+      polygon.label = cate_id;
+      for (auto& box_point : boxExpandPts) {
+        polygon.points.emplace_back(box_point.x, box_point.y);
+      }
+      polygons->push_back(std::move(polygon));
     }
-
-    std::vector<std::vector<cv::Point>> points_tmp(1);
-    for (auto& point : contour) {
-      points_tmp[0].emplace_back(point.x - x_min, point.y - y_min);
-    }
-
-    int rect_w = x_max - x_min + 1;
-    int rect_h = y_max - y_min + 1;
-    cv::Mat mask(rect_h, rect_w, CV_8U, cv::Scalar(0));
-
-    cv::fillPoly(mask, points_tmp, cv::Scalar(1));
-    const auto& score_mean_v =
-        cv::mean(pred_map(cv::Rect(x_min, y_min, rect_w, rect_h)), mask);
-    float score_mean = score_mean_v[0];
-    if (score_mean < box_threshold) continue;
-
-    auto minRect = cv::minAreaRect(contour);
-    std::vector<cv::Point2f> boxPts(4);
-    minRect.points(boxPts.data());
-    int sside = minRect.size.width < minRect.size.height ? minRect.size.width
-                                                         : minRect.size.height;
-    if (sside < min_size) continue;
-    if (boxPts.size() != 4) continue;
-    std::sort(boxPts.begin(), boxPts.end(),
-              [](cv::Point2f& a, cv::Point2f& b) { return a.y < b.y; });
-
-    if (boxPts[0].x > boxPts[1].x) {
-      std::swap(boxPts[0], boxPts[1]);
-    }
-    if (boxPts[2].x < boxPts[3].x) {
-      std::swap(boxPts[2], boxPts[3]);
-    }
-
-    lanms::cl::Clipper clip;
-    lanms::cl::Path poly;
-    for (auto& boxPt : boxPts) {
-      poly.emplace_back(boxPt.x, boxPt.y);
-    }
-    lanms::cl::Paths expand_poly;
-    double area = lanms::cl::Area(poly);
-    double length = lanms::Length(poly);
-    double distance = area * unclip_ratio / (length + 1e-10);
-    lanms::cl::ClipperOffset offset;
-    offset.AddPath(poly, lanms::cl::jtRound, lanms::cl::etClosedPolygon);
-    offset.Execute(expand_poly, distance);
-    std::vector<cv::Point2i> expand_box_point;
-    if (expand_poly.empty()) continue;
-    for (auto& e_poly_point : expand_poly[0]) {
-      expand_box_point.emplace_back(e_poly_point.X, e_poly_point.Y);
-    }
-
-    auto minRect_expand = cv::minAreaRect(expand_box_point);
-    std::vector<cv::Point2f> boxExpandPts(4);
-    minRect_expand.points(boxExpandPts.data());
-    if (boxExpandPts.size() != 4) continue;
-    std::sort(boxExpandPts.begin(), boxExpandPts.end(),
-              [](cv::Point2f& a, cv::Point2f& b) { return a.y < b.y; });
-
-    if (boxExpandPts[0].x > boxExpandPts[1].x) {
-      std::swap(boxExpandPts[0], boxExpandPts[1]);
-    }
-    if (boxExpandPts[2].x < boxExpandPts[3].x) {
-      std::swap(boxExpandPts[2], boxExpandPts[3]);
-    }
-    int sside_expand = minRect_expand.size.width < minRect_expand.size.height
-                           ? minRect_expand.size.width
-                           : minRect_expand.size.height;
-    if (sside_expand < min_size + 2) continue;
-    Polygon<float> polygon;
-    polygon.score = score_mean;
-    polygon.label = 1;
-    for (auto& box_point : boxExpandPts) {
-      polygon.points.emplace_back(box_point.x, box_point.y);
-    }
-    polygons->push_back(std::move(polygon));
   }
 }
 
@@ -236,12 +238,19 @@ void LandmarkDBNET::Process(const std::map<std::string, void*>& data_map,
   const auto* out_data = net_.GetBlobDataByName<float>(out_str_);
   const auto& out_shape = net_.GetBlobShapeByName<float>(out_str_);
 
-  int batch = out_shape[0], out_offset = out_shape[1] * out_shape[2];
+  int batch = out_shape[0];
+  int out_offset, categories_num, mask_h, mask_w;
+  int out_dim_size = out_shape.size();
+  CHECK(out_dim_size == 3 || out_dim_size == 4);
+  categories_num = out_dim_size == 3 ? 1 : out_shape[1];
+  mask_h = out_shape[out_dim_size - 2];
+  mask_w = out_shape[out_dim_size - 1];
+  out_offset = categories_num * mask_h * mask_w;
 
   Bpolygons->resize(batch);
 
   auto func = [&](int b) {
-    post_process(out_data + b * out_offset, out_shape[1], out_shape[2],
+    post_process(out_data + b * out_offset, mask_h, mask_w, categories_num,
                  box_threshold_, pixel_threshold_, unclip_ratio_, min_size_,
                  &Bpolygons->at(b));
   };
@@ -320,7 +329,13 @@ iexchange_sp LandmarkDBNET::PostProcess(const iexchange_sp& exchange) {
 
   CHECK_EQ(out_shape[0], exchange->batch_size);
 
-  int out_offset = out_shape[1] * out_shape[2];
+  int out_offset, categories_num, mask_h, mask_w;
+  int out_dim_size = out_shape.size();
+  CHECK(out_dim_size == 3 || out_dim_size == 4);
+  categories_num = out_dim_size == 3 ? 1 : out_shape[1];
+  mask_h = out_shape[out_dim_size - 2];
+  mask_w = out_shape[out_dim_size - 1];
+  out_offset = categories_num * mask_h * mask_w;
 
   auto callback_exchange =
       std::dynamic_pointer_cast<CallbackExchange>(exchange);
@@ -332,7 +347,7 @@ iexchange_sp LandmarkDBNET::PostProcess(const iexchange_sp& exchange) {
   landmark_exchange->results.resize(landmark_exchange->batch_size);
 
   auto func = [&](int b) {
-    post_process(out_data + b * out_offset, out_shape[1], out_shape[2],
+    post_process(out_data + b * out_offset, mask_h, mask_w, categories_num,
                  box_threshold_, pixel_threshold_, unclip_ratio_, min_size_,
                  &landmark_exchange->results[b]);
   };
