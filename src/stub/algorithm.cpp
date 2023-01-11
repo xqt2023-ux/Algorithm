@@ -103,6 +103,12 @@ namespace Algorithm {
   }                                                                     \
   template <>                                                           \
   template <>                                                           \
+  void ModuleHandle<M>::Run(const std::string&,                         \
+                            const std::shared_ptr<IProfiler>&) {        \
+    ALGORITHM_STUB_IMPL;                                                \
+  }                                                                     \
+  template <>                                                           \
+  template <>                                                           \
   void ModuleHandle<M>::Run(const std::string&, Argument&) {            \
     ALGORITHM_STUB_IMPL;                                                \
   }                                                                     \
