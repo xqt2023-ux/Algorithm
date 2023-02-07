@@ -5,8 +5,8 @@ from skbuild import setup
 
 
 with open('{}/CMakeLists.txt'.format(os.path.dirname(os.path.abspath(__file__))), 'r') as f:
-    match = re.search(r'VERSION (\d+\.\d+\.\d+)', f.read())
-    version = match.group(1) if match else '0.0.0'
+    match = re.search(r'VERSION (\d+\.\d+)', f.read())
+    version = match.group(1) if match else '0.0'
 
 setup(
     name='pyalgorithm',
