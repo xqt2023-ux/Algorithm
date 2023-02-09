@@ -147,7 +147,7 @@ void DetectFcos::Process(const std::map<std::string, void*>& data_map,
   INJECT_PROFILER("Process", profiler_);
 
   profiler_->tic("Forward");
-  net_.Forward(data_map, shape_map);
+  net_.Forward(ConvertDataMap(data_map), shape_map);
   profiler_->toc("Forward");
 
   const auto* out_data = net_.GetBlobDataByName<float>(out_str_);

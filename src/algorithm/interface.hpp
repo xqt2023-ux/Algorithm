@@ -336,6 +336,16 @@ class IMethod {
         });
   }
 
+  static std::map<std::string, std::shared_ptr<void>> ConvertDataMap(
+      const std::map<std::string, void*>& data_map) {
+    std::map<std::string, std::shared_ptr<void>> _data_map;
+    for (const auto& data_blob : data_map) {
+      _data_map.insert({data_blob.first,
+                        std::shared_ptr<void>(data_blob.second, [](void*) {})});
+    }
+    return _data_map;
+  }
+
   int max_batch_size_ = 8;
 
   Argument network_argument_;
