@@ -12,8 +12,8 @@
 
 namespace tron {
 
+class MetaNetParam;
 class NetParam;
-class OpParam;
 
 }  // namespace tron
 
@@ -32,6 +32,14 @@ bool ReadBinaryFile(const std::string&, std::vector<char>*) {
   return false;
 }
 
+template <typename T>
+std::vector<char> ParamToBuffer(const T&) {
+  ALGORITHM_STUB_IMPL;
+  return {};
+}
+
+template std::vector<char> ParamToBuffer(const tron::NetParam&);
+
 }  // namespace Algorithm
 
 namespace Algorithm {
@@ -43,10 +51,8 @@ Argument::Argument(const T&) {
   ALGORITHM_STUB_IMPL;
 }
 
+template Argument::Argument(const tron::MetaNetParam&);
 template Argument::Argument(const tron::NetParam&);
-template Argument::Argument(const tron::OpParam&);
-
-Argument::Argument(const void*, int) { ALGORITHM_STUB_IMPL; }
 
 bool Argument::HasArgument(const std::string&) const {
   ALGORITHM_STUB_IMPL;

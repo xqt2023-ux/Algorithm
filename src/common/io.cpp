@@ -42,6 +42,15 @@ bool ReadProtoFromArray(const void* proto_data, int proto_size,
          coded_input->ConsumedEntireMessage();
 }
 
+bool WriteProtoToArray(const Message& proto, void* proto_data) {
+#if GOOGLE_PROTOBUF_VERSION >= 3001000
+  return proto.SerializeToArray(proto_data,
+                                static_cast<int>(proto.ByteSizeLong()));
+#else
+  return proto.SerializeToArray(proto_data, proto.ByteSize());
+#endif
+}
+
 }  // namespace IO
 
 }  // namespace Algorithm

@@ -24,4 +24,4 @@ build:
   image: nvidia/cuda:11.0.3-cudnn8-devel-ubuntu18.04
   script:
     - apt install -y -qq --no-install-recommends ca-certificates cmake protobuf-compiler libprotobuf-dev libopencv-dev
-    - ./scripts/build_shell.sh -DUSE_TensorRT=OFF
+    - ./scripts/build_shell.sh

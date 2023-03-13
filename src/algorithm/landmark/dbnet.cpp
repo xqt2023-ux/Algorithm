@@ -7,7 +7,8 @@ namespace Algorithm {
 LandmarkDBNET::LandmarkDBNET(const tron::MetaNetParam& meta_net_param,
                              const Argument& argument)
     : ILandmarkMethod(argument) {
-  net_.LoadXModel(meta_net_param.network(0), GetArgumentHelper(argument));
+  net_.LoadXModel(ParamToBuffer(meta_net_param.network(0)),
+                  GetArgument(argument));
 
   const auto& in_blob = net_.in_blob();
   CHECK_EQ(in_blob.size(), 1);

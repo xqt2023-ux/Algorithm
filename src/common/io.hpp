@@ -13,6 +13,8 @@ bool ReadProtoFromBinaryFile(const std::string& proto_file, Message* proto);
 
 bool ReadProtoFromArray(const void* proto_data, int proto_size, Message* proto);
 
+bool WriteProtoToArray(const Message& proto, void* proto_data);
+
 }  // namespace IO
 
 }  // namespace Algorithm

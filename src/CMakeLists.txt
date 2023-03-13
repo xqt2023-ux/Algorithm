@@ -4,17 +4,18 @@ set(algorithm_examples_src)
 add_subdirectory(algorithm)
 add_subdirectory(common)
 add_subdirectory(examples)
+add_subdirectory(proto)
 add_subdirectory(stub)
 
 add_library(algorithm ${algorithm_lib_src})
 target_link_libraries(algorithm PUBLIC ${Algorithm_LINKER_LIBS}
                                 ${SMCV_LINK_LIBRARIES_KEYWORD} ${SMCV_LIBRARIES})
-target_include_directories(algorithm PUBLIC "." "${CMAKE_BINARY_DIR}/include")
+target_include_directories(algorithm PUBLIC "." "${CMAKE_BINARY_DIR}/generated")
 if (APPLE)
   set_target_properties(algorithm PROPERTIES INSTALL_NAME_DIR "@rpath")
 endif ()
 install(TARGETS algorithm DESTINATION ${Algorithm_INSTALL_LIB_PREFIX})
-install(FILES algorithm/algorithm.hpp "${CMAKE_BINARY_DIR}/include/version.hpp"
+install(FILES algorithm/algorithm.hpp "${CMAKE_BINARY_DIR}/generated/version.hpp"
         DESTINATION ${Algorithm_INSTALL_INCLUDE_PREFIX}/algorithm)
 
 if (${BUILD_EXAMPLES})

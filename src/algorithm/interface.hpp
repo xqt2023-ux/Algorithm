@@ -5,6 +5,7 @@
 #include "context.hpp"
 #include "exchange.hpp"
 #include "parallel.hpp"
+#include "profiler.hpp"
 #include "runner.hpp"
 #include "version.hpp"
 #include "worker.hpp"
@@ -16,9 +17,9 @@
 #include "common/registry.hpp"
 #include "common/util.hpp"
 
-#include "core/network.hpp"
+#include "shadow/shadow.hpp"
 
-#include "profiler.hpp"
+#include "tron.pb.h"
 
 #include <numeric>
 
@@ -118,8 +119,7 @@ class AutoProfiler {
 #define INJECT_PROFILER(Name, Profiler) \
   AutoProfiler ALGORITHM_ANONYMOUS_VARIABLE(l_auto_profiler)(Name, Profiler);
 
-extern const Shadow::ArgumentHelper& GetArgumentHelper(
-    const Argument& argument);
+extern const Shadow::Argument& GetArgument(const Argument& argument);
 
 }  // namespace Algorithm
 

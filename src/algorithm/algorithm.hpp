@@ -137,6 +137,9 @@ namespace Algorithm {
 bool ReadBinaryFile(const std::string& binary_file,
                     std::vector<char>* binary_data);
 
+template <typename T>
+std::vector<char> ParamToBuffer(const T& param);
+
 }  // namespace Algorithm
 
 namespace Algorithm {
@@ -147,8 +150,6 @@ class Argument {
 
   template <typename T>
   explicit Argument(const T& def);
-
-  Argument(const void* meta_net_data, int meta_net_data_size);
 
   bool HasArgument(const std::string& name) const;
 
@@ -189,11 +190,10 @@ class IPipeLine {
 
 class IProfiler {
  public:
-  virtual void tic(std::string const& profile_name) = 0;
-  virtual void toc(std::string const& profile_name) = 0;
-
- public:
   virtual ~IProfiler() = default;
+
+  virtual void tic(const std::string& profile_name) = 0;
+  virtual void toc(const std::string& profile_name) = 0;
 };
 
 template <typename Impl>

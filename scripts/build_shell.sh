@@ -21,10 +21,9 @@ fi
 
 CMAKE_ARGS+=("-DCMAKE_INSTALL_PREFIX=$BUILD_ROOT")
 CMAKE_ARGS+=("-DCMAKE_BUILD_TYPE=Release")
-CMAKE_ARGS+=("-DSHADOW_VERSION=0.3.0")
+CMAKE_ARGS+=("-DSHADOW_VERSION=0.5.0")
 CMAKE_ARGS+=("-DUSE_CUDA=ON")
 CMAKE_ARGS+=("-DUSE_CUDNN=ON")
-CMAKE_ARGS+=("-DUSE_TensorRT=ON")
 CMAKE_ARGS+=("-DUSE_SMCV=ON")
 CMAKE_ARGS+=("-DUSE_OpenCV=ON")
 CMAKE_ARGS+=("-DBUILD_EXAMPLES=ON")
@@ -34,8 +33,4 @@ CMAKE_ARGS+=("$@")
 
 cmake .. ${CMAKE_ARGS[*]}
 
-if [ "$(uname)" == "Darwin" ]; then
-    cmake --build . --target install -- "-j$(sysctl -n hw.ncpu)"
-else
-    cmake --build . --target install -- "-j$(nproc)"
-fi
+cmake --build . --target install -- "-j$(nproc)"

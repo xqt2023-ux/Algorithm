@@ -394,7 +394,7 @@ PYBIND11_MODULE(_algorithm, m) {
   DEFINE_PY_MODULE(OCRModule);
 
   // Hack to link libshadow.so
-  Shadow::ArgumentHelper argument_helper;
+  Shadow::Argument argument;
 }
 
 }  // namespace Algorithm

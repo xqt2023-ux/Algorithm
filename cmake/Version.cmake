@@ -12,5 +12,5 @@ if (NOT Git_FOUND OR RESULT)
 endif ()
 
 configure_file("${PROJECT_SOURCE_DIR}/src/algorithm/version.hpp.in"
-               "${CMAKE_BINARY_DIR}/include/version.hpp"
+               "${CMAKE_BINARY_DIR}/generated/version.hpp"
                @ONLY)

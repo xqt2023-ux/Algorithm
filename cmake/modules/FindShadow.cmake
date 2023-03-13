@@ -3,7 +3,7 @@ set(Shadow_ROOT_DIR ${PROJECT_SOURCE_DIR}/third_party/shadow CACHE PATH "Folder 
 set(Shadow_DIR ${Shadow_ROOT_DIR})
 
 find_path(Shadow_INCLUDE_DIRS
-          NAMES core/network.hpp
+          NAMES shadow/shadow.hpp
           PATHS ${Shadow_DIR}
           PATH_SUFFIXES include
           NO_DEFAULT_PATH)
@@ -32,7 +32,7 @@ mark_as_advanced(Shadow_ROOT_DIR ${__looked_for})
 unset(Shadow_DIR)
 
 if (Shadow_INCLUDE_DIRS)
-  parse_header_single_define(${Shadow_INCLUDE_DIRS}/core/config.hpp
+  parse_header_single_define(${Shadow_INCLUDE_DIRS}/shadow/version.hpp
                              SHADOW_VERSION_STRING
                              "[0-9]+\\.[0-9]+\\.[0-9]+")
   if (SHADOW_VERSION_STRING)
@@ -45,7 +45,7 @@ endif ()
 if (Shadow_LIBRARY)
   set(Shadow_BACKEND_LIBRARIES)
   get_filename_component(fil_dir ${Shadow_LIBRARY} DIRECTORY)
-  file(GLOB backends "${fil_dir}/libbackend_*.so")
+  file(GLOB backends "${fil_dir}/libshadow_*.so")
   foreach (backend ${backends})
     if (NOT IS_DIRECTORY ${backend})
       list(APPEND Shadow_BACKEND_LIBRARIES ${backend})

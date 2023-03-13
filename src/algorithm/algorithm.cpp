@@ -2,10 +2,11 @@
 
 #include "common/common.hpp"
 #include "common/io.hpp"
-#include "common/json_helper.hpp"
 #include "common/log.hpp"
 
-#include "core/helper.hpp"
+#include "shadow/shadow.hpp"
+
+#include "tron.pb.h"
 
 #include <fstream>
 
@@ -26,34 +27,40 @@ bool ReadBinaryFile(const std::string& binary_file,
   }
 }
 
+template <typename T>
+std::vector<char> ParamToBuffer(const T& param) {
+#if GOOGLE_PROTOBUF_VERSION >= 3001000
+  std::vector<char> buffer(param.ByteSizeLong());
+#else
+  std::vector<char> buffer(param.ByteSize());
+#endif
+  CHECK(IO::WriteProtoToArray(param, buffer.data()));
+  return buffer;
+}
+
+template std::vector<char> ParamToBuffer(const tron::NetParam&);
+
 }  // namespace Algorithm
 
 namespace Algorithm {
 
-using ArgumentImpl = struct Argument::Impl : public Shadow::ArgumentHelper {
-  using ArgumentHelper::ArgumentHelper;
-
-  DEFINE_JSON_SERIALIZATION(arguments_);
+using ArgumentImpl = struct Argument::Impl : public Shadow::Argument {
+  using Argument::Argument;
 };
 
-Argument::Argument() : impl_(std::make_shared<Impl>()) {}
+Argument::Argument() : impl_(std::make_shared<ArgumentImpl>()) {}
 
 template <typename T>
-Argument::Argument(const T& def) : impl_(std::make_shared<Impl>(def)) {}
-
-template Argument::Argument(const tron::NetParam&);
-template Argument::Argument(const tron::OpParam&);
-
-Argument::Argument(const void* meta_net_data, int meta_net_data_size) {
-  tron::MetaNetParam meta_net_param;
-  CHECK(IO::ReadProtoFromArray(meta_net_data, meta_net_data_size,
-                               &meta_net_param));
-  std::map<std::string, tron::Argument> arguments;
-  for (const auto& arg : meta_net_param.arg()) {
-    arguments.insert({arg.name(), arg});
+Argument::Argument(const T& def) {
+  std::vector<std::vector<char>> arguments;
+  for (const auto& arg : def.arg()) {
+    arguments.push_back(ParamToBuffer(arg));
   }
-  impl_ = std::make_shared<Impl>(arguments);
+  impl_ = std::make_shared<ArgumentImpl>(arguments);
 }
+
+template Argument::Argument(const tron::MetaNetParam&);
+template Argument::Argument(const tron::NetParam&);
 
 bool Argument::HasArgument(const std::string& name) const {
   return impl_->HasArgument(name);
@@ -88,13 +95,13 @@ INSTANTIATE_GET_ADD_ARGUMENT(std::string);
 #undef INSTANTIATE_GET_ADD_ARGUMENT
 
 std::ostream& operator<<(std::ostream& os, const Argument& argument) {
-  os << argument.impl_->json_state();
+  os << *argument.impl_;
   return os;
 }
 
 INSTANTIATE_GET_MEMBER(std::shared_ptr<ArgumentImpl>, Argument, impl_);
 
-const Shadow::ArgumentHelper& GetArgumentHelper(const Argument& argument) {
+const Shadow::Argument& GetArgument(const Argument& argument) {
   return *GetMember(const_cast<Argument&>(argument));
 }
 
