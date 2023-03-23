@@ -12,6 +12,8 @@ class DetectYOLOV3 final : public IDetectMethod {
 
   VecString GetNetworkInputNames() const override { return {in_str_}; }
 
+  VecString GetNetworkInputTypes() const override { return {in_type_}; }
+
   std::vector<VecInt> GetNetworkInputShapes() const override {
     return {in_shape_};
   }
@@ -41,8 +43,8 @@ class DetectYOLOV3 final : public IDetectMethod {
   Shadow::Network net_;
   VecInt in_shape_;
   VecFloat threshold_, padding_value_;
-  std::string in_str_, out_str_;
-  int in_num_, in_c_, in_h_, in_w_, num_classes_;
+  std::string in_str_, in_type_, out_str_;
+  int in_c_, in_h_, in_w_, num_data_, num_classes_;
   float nms_threshold_;
   bool output_max_score_, is_bgr_, keep_ratio_, align_center_;
 };

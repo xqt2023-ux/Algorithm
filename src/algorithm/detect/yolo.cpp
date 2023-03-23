@@ -8,40 +8,41 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param,
   net_.LoadXModel(ParamToBuffer(meta_net_param.network(0)),
                   GetArgument(argument));
 
-  const auto& in_blob = net_.in_blob();
-  CHECK_EQ(in_blob.size(), 1);
-  in_str_ = in_blob[0];
+  const auto& inputs = net_.Inputs();
+  CHECK_EQ(inputs.size(), 1);
+  in_str_ = inputs[0];
 
-  if (net_.has_argument("out_blob")) {
-    out_str_ = net_.get_repeated_argument<std::string>("out_blob");
-  } else {
-    out_str_ = net_.out_blob();
-  }
+  out_str_ = net_.Outputs();
 
-  in_shape_ = net_.GetBlobShapeByName<float>(in_str_);
+  in_type_ = net_.GetBlobTypeByName(in_str_);
+  in_shape_ = net_.GetBlobShapeByName(in_str_);
+  CHECK_EQ(in_shape_.size(), 4);
+
   in_c_ = in_shape_[1];
   in_h_ = in_shape_[2];
   in_w_ = in_shape_[3];
-  in_num_ = in_c_ * in_h_ * in_w_;
+  num_data_ = in_c_ * in_h_ * in_w_ * GetElementSize(in_type_);
 
-  num_classes_ = net_.get_single_argument<int>("num_classes", 80);
-  threshold_ = net_.get_repeated_argument<float>("threshold");
+  argument_ = Argument(net_.GetArgument());
+
+  num_classes_ = argument_.GetSingleArgument<int>("num_classes", 80);
+  threshold_ = argument_.GetRepeatedArgument<float>("threshold");
   if (threshold_.empty()) {
-    threshold_ = VecFloat(num_classes_,
-                          net_.get_single_argument<float>("threshold", 0.3f));
+    threshold_ = VecFloat(
+        num_classes_, argument_.GetSingleArgument<float>("threshold", 0.3f));
   }
-  nms_threshold_ = net_.get_single_argument<float>("nms_threshold", 0.3f);
-  version_ = net_.get_single_argument<int>("version", 5);
-  masks_ = net_.get_repeated_argument<int>("masks");
-  anchors_ = net_.get_repeated_argument<float>("anchors");
-  is_bgr_ = net_.get_single_argument<bool>("is_bgr", false);
-  keep_ratio_ = net_.get_single_argument<bool>("keep_ratio", true);
-  align_center_ = net_.get_single_argument<bool>("align_center", true);
+  nms_threshold_ = argument_.GetSingleArgument<float>("nms_threshold", 0.3f);
+  version_ = argument_.GetSingleArgument<int>("version", 5);
+  masks_ = argument_.GetRepeatedArgument<int>("masks");
+  anchors_ = argument_.GetRepeatedArgument<float>("anchors");
+  is_bgr_ = argument_.GetSingleArgument<bool>("is_bgr", false);
+  keep_ratio_ = argument_.GetSingleArgument<bool>("keep_ratio", true);
+  align_center_ = argument_.GetSingleArgument<bool>("align_center", true);
   if (version_ == 5) {
-    padding_value_ = net_.get_repeated_argument<float>("padding_value",
-                                                       {114.f, 114.f, 114.f});
+    padding_value_ = argument_.GetRepeatedArgument<float>(
+        "padding_value", {114.f, 114.f, 114.f});
   } else {
-    padding_value_ = net_.get_repeated_argument<float>(
+    padding_value_ = argument_.GetRepeatedArgument<float>(
         "padding_value", {103.53f, 116.28f, 123.675f});
   }
 
@@ -60,13 +61,14 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param,
 #if defined(USE_SMCV)
   pipeline_argument.AddSingleArgument<std::string>("pipeline_info",
                                                    pipeline_info_);
+  pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
   SetSMCVPipeLine(CreatePipeLine(pipeline_type_, pipeline_argument));
 #endif
 }
 
 void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
                          std::vector<VecBoxF>* Gboxes) {
-  auto in_data = AllocateData<float>(im_mats.size() * in_num_);
+  auto in_data = AllocateData<std::uint8_t>(im_mats.size() * num_data_);
 
   VecSizeI im_sizes;
   for (int n = 0; n < im_mats.size(); ++n) {
@@ -77,7 +79,7 @@ void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
           ocv_pipeline_->Run({&im_mat}, {&im_dst});
           RunOpenCVConvert({&im_dst}, {data});
         },
-        im_mat, static_cast<float*>(in_data.get()) + n * in_num_);
+        im_mat, in_data.get() + n * num_data_);
     im_sizes.emplace_back(im_mat.cols, im_mat.rows);
   }
 
@@ -85,7 +87,7 @@ void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
   while (count < im_mats.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     std::vector<VecBoxF> Bboxes;
-    Process({{in_str_, static_cast<float*>(in_data.get()) + count * in_num_}},
+    Process({{in_str_, in_data.get() + count * num_data_}},
             {{in_str_, in_shape_}}, &Bboxes);
     Gboxes->insert(Gboxes->end(), Bboxes.begin(), Bboxes.end());
     count += in_shape_[0];
@@ -99,7 +101,7 @@ void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
 void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
                          const std::vector<void*>& im_data,
                          std::vector<VecBoxF>* Gboxes) {
-  auto in_data = AllocateData<float>(max_batch_size_ * in_num_);
+  auto in_data = AllocateData<std::uint8_t>(max_batch_size_ * num_data_);
 
   const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
@@ -109,9 +111,8 @@ void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
   for (auto batch : batch_sizes) {
     for (int b = 0; b < batch; ++b) {
       im_sizes.emplace_back(im_mats[count].cols, im_mats[count].rows);
-      context_->allocator()->copy(
-          in_num_ * sizeof(float), im_data[count++],
-          static_cast<float*>(in_data.get()) + b * in_num_);
+      context_->allocator()->copy(num_data_, im_data[count++],
+                                  in_data.get() + b * num_data_);
     }
     context_->synchronize();
     in_shape_[0] = batch;
@@ -126,7 +127,7 @@ void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
 #if defined(USE_SMCV)
 void DetectYOLO::Predict(const std::vector<sm_image>& im_srcs,
                          std::vector<VecBoxF>* Gboxes) {
-  auto in_data = AllocateData<float>(im_srcs.size() * in_num_);
+  auto in_data = AllocateData<std::uint8_t>(im_srcs.size() * num_data_);
 
   VecSizeI im_sizes;
   for (int n = 0; n < im_srcs.size(); ++n) {
@@ -135,7 +136,7 @@ void DetectYOLO::Predict(const std::vector<sm_image>& im_srcs,
         [this](const sm_image& im_src, void* data) {
           smcv_pipeline_->Run({&im_src, context_.get()}, {data});
         },
-        im_src, static_cast<float*>(in_data.get()) + n * in_num_);
+        im_src, in_data.get() + n * num_data_);
     im_sizes.emplace_back(im_src.width, im_src.height);
   }
 
@@ -143,7 +144,7 @@ void DetectYOLO::Predict(const std::vector<sm_image>& im_srcs,
   while (count < im_srcs.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     std::vector<VecBoxF> Bboxes;
-    Process({{in_str_, static_cast<float*>(in_data.get()) + count * in_num_}},
+    Process({{in_str_, in_data.get() + count * num_data_}},
             {{in_str_, in_shape_}}, &Bboxes);
     Gboxes->insert(Gboxes->end(), Bboxes.begin(), Bboxes.end());
     count += in_shape_[0];
@@ -161,14 +162,14 @@ void DetectYOLO::Process(const std::map<std::string, void*>& data_map,
   INJECT_PROFILER("Process", profiler_);
 
   profiler_->tic("Forward");
-  net_.Forward(ConvertDataMap(data_map), shape_map);
+  net_.Run(ConvertDataMap(data_map), shape_map);
   profiler_->toc("Forward");
 
   std::vector<const float*> out_data;
   std::vector<VecInt> out_shape;
   for (const auto& out_str : out_str_) {
     out_data.push_back(net_.GetBlobDataByName<float>(out_str));
-    out_shape.push_back(net_.GetBlobShapeByName<float>(out_str));
+    out_shape.push_back(net_.GetBlobShapeByName(out_str));
   }
 
   Bboxes->resize(in_shape_[0]);
@@ -181,7 +182,7 @@ void DetectYOLO::Process(const std::map<std::string, void*>& data_map,
       CHECK_EQ(shape.size(), 4);
       CHECK_EQ(shape[0], in_shape_[0]);
       int out_num = std::accumulate(shape.begin() + 1, shape.end(), 1,
-                                    std::multiplies<int>());
+                                    std::multiplies<>());
       ConvertDetections(const_cast<float*>(out_data[n]) + b * out_num,
                         anchors_ptr, masks_[n], shape[1], shape[2], &boxes);
       anchors_ptr += 2 * masks_[n];
@@ -324,12 +325,12 @@ void DetectYOLO::ConvertDetections(float* data, const float* biases, int num_km,
 iexchange_sp DetectYOLO::ForwardProcess(const iexchange_sp& exchange) {
   CHECK_NOTNULL(exchange);
 
-  net_.Forward(exchange->in_data_map, exchange->in_shape_map);
+  net_.Run(exchange->in_data_map, exchange->in_shape_map);
 
   for (const auto& out_str : out_str_) {
-    const auto& shape = net_.GetBlobShapeByName<float>(out_str);
+    const auto& shape = net_.GetBlobShapeByName(out_str);
     auto count =
-        std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int>());
+        std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
     auto data = net_.GetBlobDataByName<float>(out_str);
     exchange->out_data_map.insert({out_str, VecFloat(data, data + count)});
     exchange->out_shape_map.insert({out_str, shape});
@@ -364,7 +365,7 @@ iexchange_sp DetectYOLO::PostProcess(const iexchange_sp& exchange) {
       CHECK_EQ(shape.size(), 4);
       CHECK_EQ(shape[0], in_shape_[0]);
       int out_num = std::accumulate(shape.begin() + 1, shape.end(), 1,
-                                    std::multiplies<int>());
+                                    std::multiplies<>());
       ConvertDetections(const_cast<float*>(out_data[n]) + b * out_num,
                         anchors_ptr, masks_[n], shape[1], shape[2], &boxes);
       anchors_ptr += 2 * masks_[n];

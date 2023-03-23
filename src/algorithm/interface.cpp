@@ -41,7 +41,6 @@ std::shared_ptr<IMethod> CreateMethod(const std::string& module_name,
                         << " is not registered, currently registered methods: "
                         << Util::format_vector(MethodRegistry()->Keys(), ", ",
                                                "[", "]");
-  method->GetNetworkArgument() = Argument(_meta_net_param.network(0));
   return method;
 }
 

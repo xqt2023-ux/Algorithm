@@ -8,23 +8,26 @@ MapDensity::MapDensity(const tron::MetaNetParam& meta_net_param,
   net_.LoadXModel(ParamToBuffer(meta_net_param.network(0)),
                   GetArgument(argument));
 
-  const auto& in_blob = net_.in_blob();
-  CHECK_EQ(in_blob.size(), 1);
-  in_str_ = in_blob[0];
+  const auto& inputs = net_.Inputs();
+  CHECK_EQ(inputs.size(), 1);
+  in_str_ = inputs[0];
 
-  const auto& out_blob = net_.out_blob();
-  CHECK_GE(out_blob.size(), 1);
-  out_str_ = out_blob[0];
+  const auto& outputs = net_.Outputs();
+  CHECK_GE(outputs.size(), 1);
+  out_str_ = outputs[0];
 
-  in_shape_ = net_.GetBlobShapeByName<float>(in_str_);
+  in_type_ = net_.GetBlobTypeByName(in_str_);
+  in_shape_ = net_.GetBlobShapeByName(in_str_);
   CHECK_EQ(in_shape_.size(), 4);
 
   in_c_ = in_shape_[1];
   in_h_ = in_shape_[2];
   in_w_ = in_shape_[3];
-  in_num_ = in_c_ * in_h_ * in_w_;
+  num_data_ = in_c_ * in_h_ * in_w_ * GetElementSize(in_type_);
 
-  is_bgr_ = net_.get_single_argument<bool>("is_bgr", true);
+  argument_ = Argument(net_.GetArgument());
+
+  is_bgr_ = argument_.GetSingleArgument<bool>("is_bgr", true);
 
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
@@ -34,7 +37,7 @@ MapDensity::MapDensity(const tron::MetaNetParam& meta_net_param,
 
 void MapDensity::Predict(const std::vector<cv::Mat>& im_mats,
                          std::vector<cv::Mat>* maps) {
-  auto in_data = AllocateData<float>(im_mats.size() * in_num_);
+  auto in_data = AllocateData<std::uint8_t>(im_mats.size() * num_data_);
 
   for (int n = 0; n < im_mats.size(); ++n) {
     worker_->enqueue(
@@ -43,13 +46,13 @@ void MapDensity::Predict(const std::vector<cv::Mat>& im_mats,
           ocv_pipeline_->Run({&im_mat}, {&im_dst});
           RunOpenCVConvert({&im_dst}, {data});
         },
-        im_mats[n], static_cast<float*>(in_data.get()) + n * in_num_);
+        im_mats[n], in_data.get() + n * num_data_);
   }
 
   int count = 0;
   while (count < im_mats.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
-    Process({{in_str_, static_cast<float*>(in_data.get()) + count * in_num_}},
+    Process({{in_str_, in_data.get() + count * num_data_}},
             {{in_str_, in_shape_}}, maps);
     count += in_shape_[0];
   }
@@ -63,11 +66,11 @@ void MapDensity::Process(const std::map<std::string, void*>& data_map,
   INJECT_PROFILER("Process", profiler_);
 
   profiler_->tic("Forward");
-  net_.Forward(ConvertDataMap(data_map), shape_map);
+  net_.Run(ConvertDataMap(data_map), shape_map);
   profiler_->toc("Forward");
 
   const auto* out_data = net_.GetBlobDataByName<float>(out_str_);
-  const auto& out_shape = net_.GetBlobShapeByName<float>(out_str_);
+  const auto& out_shape = net_.GetBlobShapeByName(out_str_);
 
   VecInt out_shape_squeeze(1, out_shape[0]);
   for (int n = 1; n < out_shape.size(); ++n) {
@@ -92,11 +95,11 @@ void MapDensity::Process(const std::map<std::string, void*>& data_map,
 iexchange_sp MapDensity::ForwardProcess(const iexchange_sp& exchange) {
   CHECK_NOTNULL(exchange);
 
-  net_.Forward(exchange->in_data_map, exchange->in_shape_map);
+  net_.Run(exchange->in_data_map, exchange->in_shape_map);
 
-  const auto& shape = net_.GetBlobShapeByName<float>(out_str_);
+  const auto& shape = net_.GetBlobShapeByName(out_str_);
   auto count =
-      std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int>());
+      std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
   auto data = net_.GetBlobDataByName<float>(out_str_);
   exchange->out_data_map.insert({out_str_, VecFloat(data, data + count)});
   exchange->out_shape_map.insert({out_str_, shape});

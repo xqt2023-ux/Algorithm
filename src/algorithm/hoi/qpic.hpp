@@ -11,6 +11,8 @@ class HOIQPIC final : public IHoiMethod {
 
   VecString GetNetworkInputNames() const override { return {in_str_}; }
 
+  VecString GetNetworkInputTypes() const override { return {in_type_}; }
+
   std::vector<VecInt> GetNetworkInputShapes() const override {
     return {in_shape_};
   }
@@ -40,9 +42,9 @@ class HOIQPIC final : public IHoiMethod {
   VecFloat padding_value_;
   std::vector<std::vector<VecInt>> rel_correct_;
   float threshold_;
-  std::string in_str_;
+  std::string in_str_, in_type_;
   VecString out_str_;
-  int in_num_, in_c_, in_h_, in_w_, action_num_;
+  int in_c_, in_h_, in_w_, num_data_, action_num_;
   bool is_bgr_, keep_ratio_;
 };
 

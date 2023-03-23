@@ -62,6 +62,11 @@ Argument::Argument(const T& def) {
 template Argument::Argument(const tron::MetaNetParam&);
 template Argument::Argument(const tron::NetParam&);
 
+template <>
+Argument::Argument(const Shadow::Argument& def) {
+  impl_ = std::make_shared<ArgumentImpl>(static_cast<const ArgumentImpl&>(def));
+}
+
 bool Argument::HasArgument(const std::string& name) const {
   return impl_->HasArgument(name);
 }

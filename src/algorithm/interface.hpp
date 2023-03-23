@@ -187,13 +187,15 @@ class IMethod {
     smcv_pipeline_ = pipeline;
   }
 
-  void SetProfiler(std::shared_ptr<IProfiler> profiler) {
-    profiler_ = std::move(profiler);
+  void SetProfiler(const std::shared_ptr<IProfiler>& profiler) {
+    profiler_ = profiler;
   }
 
-  Argument& GetNetworkArgument() { return network_argument_; }
+  const Argument& GetNetworkArgument() { return argument_; }
 
   virtual VecString GetNetworkInputNames() const = 0;
+
+  virtual VecString GetNetworkInputTypes() const = 0;
 
   virtual std::vector<VecInt> GetNetworkInputShapes() const = 0;
 
@@ -275,12 +277,14 @@ class IMethod {
     CHECK_NOTNULL(exchange);
 
     auto in_str = GetNetworkInputNames()[0];
+    auto in_type = GetNetworkInputTypes()[0];
     auto in_shape = GetNetworkInputShapes()[0];
 
-    auto in_num = std::accumulate(in_shape.begin() + 1, in_shape.end(), 1,
-                                  std::multiplies<int>());
+    auto num_data = std::accumulate(in_shape.begin() + 1, in_shape.end(), 1,
+                                    std::multiplies<>()) *
+                    GetElementSize(in_type);
 
-    auto in_data = AllocateData<float>(exchange->batch_size * in_num);
+    auto in_data = AllocateData<std::uint8_t>(exchange->batch_size * num_data);
 
     for (int n = 0; n < exchange->im_mats.size(); ++n) {
       worker_->enqueue(
@@ -289,18 +293,17 @@ class IMethod {
             ocv_pipeline_->Run({&im_mat}, {&im_dst});
             RunOpenCVConvert({&im_dst}, {data});
           },
-          *exchange->im_mats[n],
-          static_cast<float*>(in_data.get()) + n * in_num);
+          *exchange->im_mats[n], in_data.get() + n * num_data);
     }
 
 #if defined(USE_SMCV)
     for (int n = 0; n < exchange->im_srcs.size(); ++n) {
+      int div = exchange->im_srcs[n]->format == sm_image_format_nv12 ? 2 : 1;
       worker_->enqueue(
           [this](const sm_image& im_src, void* data) {
             smcv_pipeline_->Run({&im_src, context_.get()}, {data});
           },
-          *exchange->im_srcs[n],
-          static_cast<float*>(in_data.get()) + n * in_num);
+          *exchange->im_srcs[n], in_data.get() + n * num_data / div);
     }
 #endif
 
@@ -326,14 +329,41 @@ class IMethod {
   }
 
   template <typename T>
-  std::shared_ptr<void> AllocateData(size_t size) {
-    return std::shared_ptr<void>(
-        context_->allocator()->memory_pool()->malloc(size * sizeof(T)),
+  std::shared_ptr<T> AllocateData(size_t size) {
+    return std::shared_ptr<T>(
+        static_cast<T*>(
+            context_->allocator()->memory_pool()->malloc(size * sizeof(T))),
         [this](void* ptr) {
           if (ptr != nullptr) {
             context_->allocator()->memory_pool()->free(ptr);
           }
         });
+  }
+
+  static int GetElementSize(const std::string& data_type) {
+    if (data_type == "int64") {
+      return static_cast<int>(sizeof(std::int64_t));
+    } else if (data_type == "int32") {
+      return static_cast<int>(sizeof(std::int32_t));
+    } else if (data_type == "int16") {
+      return static_cast<int>(sizeof(std::int16_t));
+    } else if (data_type == "int8") {
+      return static_cast<int>(sizeof(std::int8_t));
+    } else if (data_type == "uint64") {
+      return static_cast<int>(sizeof(std::uint64_t));
+    } else if (data_type == "uint32") {
+      return static_cast<int>(sizeof(std::uint32_t));
+    } else if (data_type == "uint16") {
+      return static_cast<int>(sizeof(std::uint16_t));
+    } else if (data_type == "uint8") {
+      return static_cast<int>(sizeof(std::uint8_t));
+    } else if (data_type == "float") {
+      return static_cast<int>(sizeof(float));
+    } else if (data_type == "bool") {
+      return static_cast<int>(sizeof(bool));
+    } else {
+      return 0;
+    }
   }
 
   static std::map<std::string, std::shared_ptr<void>> ConvertDataMap(
@@ -348,7 +378,7 @@ class IMethod {
 
   int max_batch_size_ = 8;
 
-  Argument network_argument_;
+  Argument argument_;
 
   std::string pipeline_type_, pipeline_info_;
 
@@ -414,7 +444,7 @@ class IModule {
   template <>                                                              \
   template <>                                                              \
   void ModuleHandle<M>::Run(const std::string& name,                       \
-                            std::shared_ptr<IProfiler> const& profiler) {  \
+                            const std::shared_ptr<IProfiler>& profiler) {  \
     CHECK_EQ(name, "SetProfiler");                                         \
     impl_->SetProfiler(profiler);                                          \
   }                                                                        \
@@ -428,9 +458,14 @@ class IModule {
   template <>                                                              \
   template <>                                                              \
   void ModuleHandle<M>::Run(const std::string& name,                       \
-                            VecString& network_input_names) {              \
-    CHECK_EQ(name, "GetNetworkInputNames");                                \
-    network_input_names = impl_->GetNetworkInputNames();                   \
+                            VecString& network_input_infos) {              \
+    if (name == "GetNetworkInputNames") {                                  \
+      network_input_infos = impl_->GetNetworkInputNames();                 \
+    } else if (name == "GetNetworkInputTypes") {                           \
+      network_input_infos = impl_->GetNetworkInputTypes();                 \
+    } else {                                                               \
+      LOG(FATAL) << "Unsupported function: " << name;                      \
+    }                                                                      \
   }                                                                        \
   template <>                                                              \
   template <>                                                              \
@@ -464,7 +499,7 @@ class IModule {
         << "External pipeline is not supported";                       \
     method_->SetOpenCVPipeLine(pipeline);                              \
   }                                                                    \
-  void SetProfiler(std::shared_ptr<IProfiler> profiler) noexcept {     \
+  void SetProfiler(const std::shared_ptr<IProfiler>& profiler) {       \
     profiler_ = profiler;                                              \
     method_->SetProfiler(std::move(profiler));                         \
   }                                                                    \
@@ -473,6 +508,9 @@ class IModule {
   }                                                                    \
   VecString GetNetworkInputNames() const {                             \
     return method_->GetNetworkInputNames();                            \
+  }                                                                    \
+  VecString GetNetworkInputTypes() const {                             \
+    return method_->GetNetworkInputTypes();                            \
   }                                                                    \
   std::vector<VecInt> GetNetworkInputShapes() const {                  \
     return method_->GetNetworkInputShapes();                           \

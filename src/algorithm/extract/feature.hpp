@@ -12,6 +12,8 @@ class ExtractFeature final : public IExtractMethod {
 
   VecString GetNetworkInputNames() const override { return {in_str_}; }
 
+  VecString GetNetworkInputTypes() const override { return {in_type_}; }
+
   std::vector<VecInt> GetNetworkInputShapes() const override {
     return {in_shape_};
   }
@@ -38,9 +40,9 @@ class ExtractFeature final : public IExtractMethod {
   Shadow::Network net_;
   VecInt in_shape_;
   VecString categories_;
-  std::string in_str_;
+  std::string in_str_, in_type_;
   VecString out_str_;
-  int in_num_, in_c_, in_h_, in_w_;
+  int in_c_, in_h_, in_w_, num_data_;
   bool is_bgr_, do_normalize_;
 };
 

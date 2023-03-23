@@ -12,6 +12,8 @@ class LandmarkDBNET final : public ILandmarkMethod {
 
   VecString GetNetworkInputNames() const override { return {in_str_}; }
 
+  VecString GetNetworkInputTypes() const override { return {in_type_}; }
+
   std::vector<VecInt> GetNetworkInputShapes() const override {
     return {in_shape_};
   }
@@ -38,8 +40,8 @@ class LandmarkDBNET final : public ILandmarkMethod {
   Shadow::Network net_;
   VecInt in_shape_;
   VecFloat padding_value_;
-  std::string in_str_, out_str_;
-  int in_num_, in_c_, in_h_, in_w_, min_size_;
+  std::string in_str_, in_type_, out_str_;
+  int in_c_, in_h_, in_w_, num_data_, min_size_;
   bool is_bgr_, keep_ratio_, align_center_;
   float box_threshold_, pixel_threshold_, unclip_ratio_;
 };

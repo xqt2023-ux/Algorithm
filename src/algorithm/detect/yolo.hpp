@@ -12,6 +12,8 @@ class DetectYOLO final : public IDetectMethod {
 
   VecString GetNetworkInputNames() const override { return {in_str_}; }
 
+  VecString GetNetworkInputTypes() const override { return {in_type_}; }
+
   std::vector<VecInt> GetNetworkInputShapes() const override {
     return {in_shape_};
   }
@@ -43,11 +45,11 @@ class DetectYOLO final : public IDetectMethod {
 
   Shadow::Network net_;
   VecInt in_shape_;
-  std::string in_str_;
+  std::string in_str_, in_type_;
   VecString out_str_;
   VecInt masks_;
   VecFloat threshold_, anchors_, padding_value_;
-  int in_num_, in_c_, in_h_, in_w_, num_classes_, version_;
+  int in_c_, in_h_, in_w_, num_data_, num_classes_, version_;
   float nms_threshold_;
   bool is_bgr_, keep_ratio_, align_center_;
 };

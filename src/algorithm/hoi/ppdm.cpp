@@ -8,32 +8,31 @@ HOIPPDM::HOIPPDM(const tron::MetaNetParam& meta_net_param,
   net_.LoadXModel(ParamToBuffer(meta_net_param.network(0)),
                   GetArgument(argument));
 
-  const auto& in_blob = net_.in_blob();
-  CHECK_EQ(in_blob.size(), 1);
-  in_str_ = in_blob[0];
+  const auto& inputs = net_.Inputs();
+  CHECK_EQ(inputs.size(), 1);
+  in_str_ = inputs[0];
 
-  if (net_.has_argument("out_blob")) {
-    out_str_ = net_.get_repeated_argument<std::string>("out_blob");
-  } else {
-    out_str_ = net_.out_blob();
-  }
+  out_str_ = net_.Outputs();
   CHECK_GE(out_str_.size(), 1);
 
-  in_shape_ = net_.GetBlobShapeByName<float>(in_str_);
+  in_type_ = net_.GetBlobTypeByName(in_str_);
+  in_shape_ = net_.GetBlobShapeByName(in_str_);
+  CHECK_EQ(in_shape_.size(), 4);
+
   in_c_ = in_shape_[1];
   in_h_ = in_shape_[2];
   in_w_ = in_shape_[3];
+  num_data_ = in_c_ * in_h_ * in_w_ * GetElementSize(in_type_);
 
-  in_num_ = in_c_ * in_h_ * in_w_;
+  argument_ = Argument(net_.GetArgument());
 
-  threshold_ = net_.get_single_argument<float>("threshold", 0.01f);
+  threshold_ = argument_.GetSingleArgument<float>("threshold", 0.01f);
   rel_correct_ = {{{0}, {2}}, {{0}, {1}}, {{0}, {1}}, {{0}, {4}}, {{0}, {3}}};
-  is_bgr_ = net_.get_single_argument<bool>("is_bgr", true);
-  keep_ratio_ = net_.get_single_argument<bool>("keep_ratio", true);
-  top_k_num_ = net_.get_single_argument<int>("top_k_num", 16);
-  action_num_ = net_.get_single_argument<int>("action_num", 3);
-
-  padding_value_ = net_.get_repeated_argument<float>("padding_value");
+  is_bgr_ = argument_.GetSingleArgument<bool>("is_bgr", true);
+  keep_ratio_ = argument_.GetSingleArgument<bool>("keep_ratio", true);
+  top_k_num_ = argument_.GetSingleArgument<int>("top_k_num", 16);
+  action_num_ = argument_.GetSingleArgument<int>("action_num", 3);
+  padding_value_ = argument_.GetRepeatedArgument<float>("padding_value");
   if (padding_value_.empty()) {
     padding_value_ = {0, 0, 0};
   }
@@ -48,7 +47,7 @@ HOIPPDM::HOIPPDM(const tron::MetaNetParam& meta_net_param,
 
 void HOIPPDM::Predict(const std::vector<cv::Mat>& im_mats,
                       std::vector<VecRelF>* Grels) {
-  auto in_data = AllocateData<float>(im_mats.size() * in_num_);
+  auto in_data = AllocateData<std::uint8_t>(im_mats.size() * num_data_);
 
   VecSizeI im_sizes;
   for (int n = 0; n < im_mats.size(); ++n) {
@@ -59,14 +58,14 @@ void HOIPPDM::Predict(const std::vector<cv::Mat>& im_mats,
           ocv_pipeline_->Run({&im_mat}, {&im_dst});
           RunOpenCVConvert({&im_dst}, {data});
         },
-        im_mat, static_cast<float*>(in_data.get()) + n * in_num_);
+        im_mat, in_data.get() + n * num_data_);
     im_sizes.emplace_back(im_mat.cols, im_mat.rows);
   }
 
   int count = 0;
   while (count < im_mats.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
-    Process({{in_str_, static_cast<float*>(in_data.get()) + count * in_num_}},
+    Process({{in_str_, in_data.get() + count * num_data_}},
             {{in_str_, in_shape_}}, Grels);
     count += in_shape_[0];
   }
@@ -79,7 +78,7 @@ void HOIPPDM::Predict(const std::vector<cv::Mat>& im_mats,
 void HOIPPDM::Predict(const std::vector<cv::Mat>& im_mats,
                       const std::vector<void*>& im_data,
                       std::vector<VecRelF>* Grels) {
-  auto in_data = AllocateData<float>(max_batch_size_ * in_num_);
+  auto in_data = AllocateData<std::uint8_t>(max_batch_size_ * num_data_);
 
   const auto& batch_sizes =
       Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
@@ -89,9 +88,8 @@ void HOIPPDM::Predict(const std::vector<cv::Mat>& im_mats,
   for (auto batch : batch_sizes) {
     for (int b = 0; b < batch; ++b) {
       im_sizes.emplace_back(im_mats[count].cols, im_mats[count].rows);
-      context_->allocator()->copy(
-          in_num_ * sizeof(float), im_data[count++],
-          static_cast<float*>(in_data.get()) + b * in_num_);
+      context_->allocator()->copy(num_data_, im_data[count++],
+                                  in_data.get() + b * num_data_);
     }
     context_->synchronize();
     in_shape_[0] = batch;
@@ -294,7 +292,7 @@ void HOIPPDM::Process(const std::map<std::string, void*>& data_map,
   INJECT_PROFILER("Process", profiler_);
 
   profiler_->tic("Forward");
-  net_.Forward(ConvertDataMap(data_map), shape_map);
+  net_.Run(ConvertDataMap(data_map), shape_map);
   profiler_->toc("Forward");
 
   std::vector<const float*> out_data;
@@ -302,11 +300,11 @@ void HOIPPDM::Process(const std::map<std::string, void*>& data_map,
   std::vector<VecInt> out_shapes;
   for (const auto& out_str : out_str_) {
     out_data.push_back(net_.GetBlobDataByName<float>(out_str));
-    const auto& shape = net_.GetBlobShapeByName<float>(out_str);
+    const auto& shape = net_.GetBlobShapeByName(out_str);
     CHECK_GE(shape.size(), 2);
     CHECK_EQ(shape[0], in_shape_[0]);
     out_num.push_back(std::accumulate(shape.begin() + 1, shape.end(), 1,
-                                      std::multiplies<int>()));
+                                      std::multiplies<>()));
     out_shapes.push_back(shape);
   }
 
@@ -381,12 +379,12 @@ void HOIPPDM::AmendBoxes(const VecSizeI& im_sizes,
 iexchange_sp HOIPPDM::ForwardProcess(const iexchange_sp& exchange) {
   CHECK_NOTNULL(exchange);
 
-  net_.Forward(exchange->in_data_map, exchange->in_shape_map);
+  net_.Run(exchange->in_data_map, exchange->in_shape_map);
 
   for (const auto& out_str : out_str_) {
-    const auto& shape = net_.GetBlobShapeByName<float>(out_str);
+    const auto& shape = net_.GetBlobShapeByName(out_str);
     auto count =
-        std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<int>());
+        std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
     auto data = net_.GetBlobDataByName<float>(out_str);
     exchange->out_data_map.insert({out_str, VecFloat(data, data + count)});
     exchange->out_shape_map.insert({out_str, shape});
@@ -408,7 +406,7 @@ iexchange_sp HOIPPDM::PostProcess(const iexchange_sp& exchange) {
     CHECK_EQ(shape[0], exchange->batch_size);
     out_shape.push_back(shape);
     out_num.push_back(std::accumulate(shape.begin() + 1, shape.end(), 1,
-                                      std::multiplies<int>()));
+                                      std::multiplies<>()));
   }
 
   auto callback_exchange =

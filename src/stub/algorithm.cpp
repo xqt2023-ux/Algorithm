@@ -17,6 +17,12 @@ class NetParam;
 
 }  // namespace tron
 
+namespace Shadow {
+
+class Argument;
+
+}  // namespace Shadow
+
 namespace cv {
 
 class Mat;
@@ -53,6 +59,7 @@ Argument::Argument(const T&) {
 
 template Argument::Argument(const tron::MetaNetParam&);
 template Argument::Argument(const tron::NetParam&);
+template Argument::Argument(const Shadow::Argument&);
 
 bool Argument::HasArgument(const std::string&) const {
   ALGORITHM_STUB_IMPL;
