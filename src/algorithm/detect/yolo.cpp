@@ -57,11 +57,11 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
   pipeline_argument.AddSingleArgument<bool>("align_center", align_center_);
   pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
+  pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 #if defined(USE_SMCV)
   pipeline_argument.AddSingleArgument<std::string>("pipeline_info",
                                                    pipeline_info_);
-  pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
   SetSMCVPipeLine(CreatePipeLine(pipeline_type_, pipeline_argument));
 #endif
 }
@@ -75,9 +75,7 @@ void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
     const auto& im_mat = im_mats[n];
     worker_->enqueue(
         [this](const cv::Mat& im_mat, void* data) {
-          cv::Mat im_dst;
-          ocv_pipeline_->Run({&im_mat}, {&im_dst});
-          RunOpenCVConvert({&im_dst}, {data});
+          ocv_pipeline_->Run({&im_mat}, {data});
         },
         im_mat, in_data.get() + n * num_data_);
     im_sizes.emplace_back(im_mat.cols, im_mat.rows);
@@ -127,7 +125,10 @@ void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats,
 #if defined(USE_SMCV)
 void DetectYOLO::Predict(const std::vector<sm_image>& im_srcs,
                          std::vector<VecBoxF>* Gboxes) {
-  auto in_data = AllocateData<std::uint8_t>(im_srcs.size() * num_data_);
+  int num_data =
+      num_data_ / (im_srcs.empty() ? 1 : get_data_length_div(im_srcs.back()));
+
+  auto in_data = AllocateData<std::uint8_t>(im_srcs.size() * num_data);
 
   VecSizeI im_sizes;
   for (int n = 0; n < im_srcs.size(); ++n) {
@@ -136,7 +137,7 @@ void DetectYOLO::Predict(const std::vector<sm_image>& im_srcs,
         [this](const sm_image& im_src, void* data) {
           smcv_pipeline_->Run({&im_src, context_.get()}, {data});
         },
-        im_src, in_data.get() + n * num_data_);
+        im_src, in_data.get() + n * num_data);
     im_sizes.emplace_back(im_src.width, im_src.height);
   }
 
@@ -144,7 +145,7 @@ void DetectYOLO::Predict(const std::vector<sm_image>& im_srcs,
   while (count < im_srcs.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     std::vector<VecBoxF> Bboxes;
-    Process({{in_str_, in_data.get() + count * num_data_}},
+    Process({{in_str_, in_data.get() + count * num_data}},
             {{in_str_, in_shape_}}, &Bboxes);
     Gboxes->insert(Gboxes->end(), Bboxes.begin(), Bboxes.end());
     count += in_shape_[0];

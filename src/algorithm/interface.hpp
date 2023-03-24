@@ -95,6 +95,16 @@ inline sm_image shallow_crop_sm_image(const sm_image& src, const RectI& roi) {
   return dst;
 }
 
+inline int get_data_length_div(const sm_image& src) {
+  switch (src.format) {
+    case sm_image_format_nv12:
+    case sm_image_format_nv21:
+      return 2;
+    default:
+      return 1;
+  }
+}
+
 #endif
 
 class AutoProfiler {
@@ -252,10 +262,8 @@ class IMethod {
       exchange->callback_func = count == num_input ? callback_func : nullptr;
       auto profiler = dynamic_cast<Profiler*>(profiler_.get());
       if (profiler == nullptr && profiler_ != nullptr) {
-        // 外部的 profiler
         exchange->profiler = profiler_;
       } else {
-        // 内部默认的 profiler
         exchange->profiler = std::make_shared<Profiler>(profiler != nullptr &&
                                                         profiler->is_enable());
       }
@@ -289,21 +297,19 @@ class IMethod {
     for (int n = 0; n < exchange->im_mats.size(); ++n) {
       worker_->enqueue(
           [this](const cv::Mat& im_mat, void* data) {
-            cv::Mat im_dst;
-            ocv_pipeline_->Run({&im_mat}, {&im_dst});
-            RunOpenCVConvert({&im_dst}, {data});
+            ocv_pipeline_->Run({&im_mat}, {data});
           },
           *exchange->im_mats[n], in_data.get() + n * num_data);
     }
 
 #if defined(USE_SMCV)
     for (int n = 0; n < exchange->im_srcs.size(); ++n) {
-      int div = exchange->im_srcs[n]->format == sm_image_format_nv12 ? 2 : 1;
+      const auto& im_src = exchange->im_srcs[n];
       worker_->enqueue(
           [this](const sm_image& im_src, void* data) {
             smcv_pipeline_->Run({&im_src, context_.get()}, {data});
           },
-          *exchange->im_srcs[n], in_data.get() + n * num_data / div);
+          *im_src, in_data.get() + n * num_data / get_data_length_div(*im_src));
     }
 #endif
 
@@ -321,12 +327,6 @@ class IMethod {
   virtual iexchange_sp ForwardProcess(const iexchange_sp& exchange) = 0;
   virtual iexchange_sp PostProcess(const iexchange_sp& exchange) = 0;
   virtual iexchange_sp CallbackProcess(const iexchange_sp& exchange) = 0;
-
-  static void RunOpenCVConvert(const std::vector<const void*> inputs,
-                               std::vector<void*> outputs) {
-    static auto convert = CreatePipeLine("OpenCVConvertPipeLine");
-    convert->Run(inputs, outputs);
-  }
 
   template <typename T>
   std::shared_ptr<T> AllocateData(size_t size) {

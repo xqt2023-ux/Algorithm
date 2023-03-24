@@ -2,22 +2,14 @@
 
 namespace Algorithm {
 
-class OpenCVResizePipeLine : public IPipeLine {
+class OpenCVResizePipeLine : public IResizePipeLine {
  public:
-  explicit OpenCVResizePipeLine(const Argument& argument) {
-    const auto& in_shape = argument.GetRepeatedArgument<int>("in_shape");
-    height_ = in_shape[2], width_ = in_shape[3];
-    keep_ratio_ = argument.GetSingleArgument<bool>("keep_ratio", false);
-    align_center_ = argument.GetSingleArgument<bool>("align_center", true);
-    is_bgr_ = argument.GetSingleArgument<bool>("is_bgr", true);
-    padding_value_ =
-        argument.GetRepeatedArgument<float>("padding_value", {0, 0, 0});
-  }
+  explicit OpenCVResizePipeLine(const Argument& argument)
+      : IResizePipeLine(argument) {}
 
   std::string Name() const override { return "OpenCVResizePipeLine"; }
 
   int NumInput() const override { return 1; }
-  int NumOutput() const override { return 1; }
 
   void Run(const std::vector<const void*> inputs,
            std::vector<void*> outputs) override {
@@ -25,10 +17,11 @@ class OpenCVResizePipeLine : public IPipeLine {
     CHECK_EQ(outputs.size(), NumOutput());
 
     const auto& im_src = *static_cast<const cv::Mat*>(inputs[0]);
-    auto& im_dst = *static_cast<cv::Mat*>(outputs[0]);
 
     CHECK(!im_src.empty());
     CHECK(im_src.channels() == 3 || im_src.channels() == 1);
+
+    cv::Mat im_dst;
 
     if (im_src.rows == height_ && im_src.cols == width_) {
       im_src.copyTo(im_dst);
@@ -60,64 +53,80 @@ class OpenCVResizePipeLine : public IPipeLine {
     if (!is_bgr_ && im_src.channels() == 3) {
       cv::cvtColor(im_dst, im_dst, cv::COLOR_BGR2RGB);
     }
+
+    ConvertData(im_dst, outputs[0]);
   }
 
  private:
-  int height_, width_;
-  bool keep_ratio_, align_center_, is_bgr_;
-  VecFloat padding_value_;
-};
-
-REGISTER_PIPELINE(OpenCVResizePipeLine, OpenCVResizePipeLine);
-
-class OpenCVConvertPipeLine : public IPipeLine {
- public:
-  explicit OpenCVConvertPipeLine(const Argument& argument) {}
-
-  std::string Name() const override { return "OpenCVConvertPipeLine"; }
-
-  int NumInput() const override { return 1; }
-  int NumOutput() const override { return 1; }
-
-  void Run(const std::vector<const void*> inputs,
-           std::vector<void*> outputs) override {
-    CHECK_EQ(inputs.size(), NumInput());
-    CHECK_EQ(outputs.size(), NumOutput());
-
-    const auto& im_mat = *static_cast<const cv::Mat*>(inputs[0]);
-    auto* data = static_cast<float*>(outputs[0]);
-
-    CHECK(!im_mat.empty());
-    CHECK_NOTNULL(data);
-
-    int channel = im_mat.channels(), height = im_mat.rows, width = im_mat.cols,
-        spatial_dim = height * width;
-
-    if (channel == 3) {
-      auto *data_c_0 = data, *data_c_1 = data + spatial_dim,
-           *data_c_2 = data + (spatial_dim << 1);
-      for (int h = 0; h < height; ++h) {
-        const auto* data_src = im_mat.ptr<uchar>(h);
-        for (int w = 0; w < width; ++w) {
-          *data_c_0++ = static_cast<float>(*data_src++);
-          *data_c_1++ = static_cast<float>(*data_src++);
-          *data_c_2++ = static_cast<float>(*data_src++);
-        }
+  void ConvertData(const cv::Mat& src, void* dst) {
+    if (src.channels() == 1) {
+      if (to_float_) {
+        gray_to_gray_f32(src, dst);
+      } else {
+        gray_to_gray_u8(src, dst);
       }
-    } else if (channel == 1) {
-      for (int h = 0; h < height; ++h) {
-        const auto* data_src = im_mat.ptr<uchar>(h);
-        for (int w = 0; w < width; ++w) {
-          *data++ = static_cast<float>(*data_src++);
-        }
+    } else if (src.channels() == 3) {
+      if (to_float_) {
+        bgr_888_to_bgr_f32(src, dst);
+      } else {
+        bgr_888_to_bgr_u8(src, dst);
       }
     } else {
-      LOG(FATAL) << "Unsupported input channel number: " << channel;
+      LOG(FATAL) << "Unsupported input channel number: " << src.channels();
+    }
+  }
+
+  static void gray_to_gray_f32(const cv::Mat& src, void* dst) {
+    auto* dst_data = static_cast<float*>(dst);
+    for (int h = 0; h < src.rows; ++h) {
+      const auto* src_data = src.ptr<uchar>(h);
+      for (int w = 0; w < src.cols; ++w) {
+        *dst_data++ = static_cast<float>(*src_data++);
+      }
+    }
+  }
+
+  static void gray_to_gray_u8(const cv::Mat& src, void* dst) {
+    auto* dst_data = static_cast<std::uint8_t*>(dst);
+    if (src.cols == src.step) {
+      std::memcpy(dst_data, src.data, src.rows * src.step);
+    } else {
+      for (int h = 0; h < src.rows; ++h, dst_data += src.cols) {
+        std::memcpy(dst_data, src.ptr<uchar>(h), src.cols);
+      }
+    }
+  }
+
+  static void bgr_888_to_bgr_f32(const cv::Mat& src, void* dst) {
+    int spatial_dim = src.rows * src.cols;
+    float* dst_data[3];
+    dst_data[0] = static_cast<float*>(dst);
+    dst_data[1] = dst_data[0] + spatial_dim;
+    dst_data[2] = dst_data[0] + (spatial_dim << 1);
+    for (int h = 0; h < src.rows; ++h) {
+      const auto* src_data = src.ptr<uchar>(h);
+      for (int w = 0; w < src.cols; ++w) {
+        *dst_data[0]++ = static_cast<float>(*src_data++);
+        *dst_data[1]++ = static_cast<float>(*src_data++);
+        *dst_data[2]++ = static_cast<float>(*src_data++);
+      }
+    }
+  }
+
+  static void bgr_888_to_bgr_u8(const cv::Mat& src, void* dst) {
+    auto* dst_data = static_cast<std::uint8_t*>(dst);
+    if (src.channels() * src.cols == src.step) {
+      std::memcpy(dst, src.data, src.rows * src.step);
+    } else {
+      for (int h = 0; h < src.rows;
+           ++h, dst_data += src.channels() * src.cols) {
+        std::memcpy(dst_data, src.ptr<uchar>(h), src.channels() * src.cols);
+      }
     }
   }
 };
 
-REGISTER_PIPELINE(OpenCVConvertPipeLine, OpenCVConvertPipeLine);
+REGISTER_PIPELINE(OpenCVResizePipeLine, OpenCVResizePipeLine);
 
 }  // namespace Algorithm
 
@@ -215,19 +224,18 @@ class SMCVResizeCPUPipeLine : public ISMCVResizePipeLine {
   template <int b_idx>
   static void bgr_888_to_bgr_u8(const std::shared_ptr<sm_image>& src,
                                 void* dst) {
+    auto* dst_data = static_cast<std::uint8_t*>(dst);
     if (b_idx == 0) {
       if (src->channel * src->width == src->stride) {
-        std::memcpy(dst, src->data[0], src->height * src->stride);
+        std::memcpy(dst_data, src->data[0], src->height * src->stride);
       } else {
         const auto* src_data = src->data[0];
-        auto* dst_data = static_cast<std::uint8_t*>(dst);
         for (int h = 0; h < src->height; ++h, src_data += src->stride,
                  dst_data += src->channel * src->width) {
           std::memcpy(dst_data, src_data, src->channel * src->width);
         }
       }
     } else {
-      auto* dst_data = static_cast<std::uint8_t*>(dst);
       for (int h = 0; h < src->height; ++h) {
         const auto* src_data = src->data[0] + h * src->stride;
         for (int w = 0; w < src->width; ++w, dst_data += 3) {

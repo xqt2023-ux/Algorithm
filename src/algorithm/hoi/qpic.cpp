@@ -41,6 +41,7 @@ HOIQPIC::HOIQPIC(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
   pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
+  pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 }
 
@@ -53,9 +54,7 @@ void HOIQPIC::Predict(const std::vector<cv::Mat>& im_mats,
     const auto& im_mat = im_mats[n];
     worker_->enqueue(
         [this](const cv::Mat& im_mat, void* data) {
-          cv::Mat im_dst;
-          ocv_pipeline_->Run({&im_mat}, {&im_dst});
-          RunOpenCVConvert({&im_dst}, {data});
+          ocv_pipeline_->Run({&im_mat}, {data});
         },
         im_mat, in_data.get() + n * num_data_);
     im_sizes.emplace_back(im_mat.cols, im_mat.rows);

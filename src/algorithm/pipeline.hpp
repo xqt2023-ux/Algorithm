@@ -5,6 +5,31 @@
 
 namespace Algorithm {
 
+class IResizePipeLine : public IPipeLine {
+ public:
+  explicit IResizePipeLine(const Argument& argument) {
+    const auto& in_shape = argument.GetRepeatedArgument<int>("in_shape");
+    height_ = in_shape[2], width_ = in_shape[3];
+    keep_ratio_ = argument.GetSingleArgument<bool>("keep_ratio", false);
+    align_center_ = argument.GetSingleArgument<bool>("align_center", true);
+    is_bgr_ = argument.GetSingleArgument<bool>("is_bgr", true);
+    to_float_ = argument.GetSingleArgument<bool>("to_float", true);
+    padding_value_ =
+        argument.GetRepeatedArgument<float>("padding_value", {0, 0, 0});
+  }
+
+  int NumOutput() const override { return 1; }
+
+ protected:
+  int height_, width_;
+  bool keep_ratio_, align_center_, is_bgr_, to_float_;
+  VecFloat padding_value_;
+};
+
+}  // namespace Algorithm
+
+namespace Algorithm {
+
 #if defined(USE_SMCV)
 
 template <int b_idx, int u_idx>
@@ -26,23 +51,15 @@ void bgr_to_yuv(const float* bgr, std::uint8_t* yuv) {
                255.));
 }
 
-class ISMCVResizePipeLine : public IPipeLine {
+class ISMCVResizePipeLine : public IResizePipeLine {
  public:
-  explicit ISMCVResizePipeLine(const Argument& argument) {
-    const auto& in_shape = argument.GetRepeatedArgument<int>("in_shape");
-    height_ = in_shape[2], width_ = in_shape[3];
-    keep_ratio_ = argument.GetSingleArgument<bool>("keep_ratio", false);
-    align_center_ = argument.GetSingleArgument<bool>("align_center", true);
-    is_bgr_ = argument.GetSingleArgument<bool>("is_bgr", true);
-    to_float_ = argument.GetSingleArgument<bool>("to_float", true);
-    padding_value_ =
-        argument.GetRepeatedArgument<float>("padding_value", {0, 0, 0});
+  explicit ISMCVResizePipeLine(const Argument& argument)
+      : IResizePipeLine(argument) {
     pipeline_info_ =
         argument.GetSingleArgument<std::string>("pipeline_info", "");
   }
 
   int NumInput() const override { return 2; }
-  int NumOutput() const override { return 1; }
 
   void Run(const std::vector<const void*> inputs,
            std::vector<void*> outputs) override {
@@ -110,9 +127,6 @@ class ISMCVResizePipeLine : public IPipeLine {
                            void* ctx) = 0;
 
  protected:
-  int height_, width_;
-  bool keep_ratio_, align_center_, is_bgr_, to_float_;
-  VecFloat padding_value_;
   std::string pipeline_info_;
 
   std::shared_ptr<AutoSMCV> crop_resize_pad_ = nullptr, resize_ = nullptr;
