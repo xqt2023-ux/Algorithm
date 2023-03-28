@@ -40,7 +40,7 @@ class LandmarkEAST final : public ILandmarkMethod {
   Shadow::Network net_;
   VecInt in_shape_;
   std::string in_str_, in_type_, out_str_;
-  int in_c_, in_h_, in_w_, num_data_;
+  int in_c_, in_h_, in_w_, num_data_, left_alignment_;
   bool is_bgr_, keep_ratio_, align_center_, use_keypoint_;
   float box_threshold_, mean_threshold_;
   std::vector<float> heatmap_peak_threshold_;

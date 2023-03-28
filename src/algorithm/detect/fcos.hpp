@@ -44,7 +44,7 @@ class DetectFcos final : public IDetectMethod {
   VecInt in_shape_;
   VecFloat threshold_, padding_value_;
   std::string in_str_, in_type_, out_str_;
-  int in_c_, in_h_, in_w_, num_data_, num_classes_;
+  int in_c_, in_h_, in_w_, num_data_, num_classes_, left_alignment_;
   float nms_threshold_;
   bool is_bgr_, keep_ratio_, align_center_;
 };

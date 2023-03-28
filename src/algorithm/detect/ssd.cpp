@@ -50,11 +50,14 @@ DetectSSD::DetectSSD(const tron::MetaNetParam& meta_net_param,
   padding_value_ = argument_.GetRepeatedArgument<float>(
       "padding_value", {103.53f, 116.28f, 123.675f});
 
+  left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 1);
+
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
   pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
   pipeline_argument.AddSingleArgument<bool>("align_center", align_center_);
+  pipeline_argument.AddSingleArgument<int>("left_alignment", left_alignment_);
   pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
   pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
@@ -235,20 +238,23 @@ void DetectSSD::AmendBoxes(const VecSizeI& im_sizes,
 
   for (int n = 0; n < im_sizes.size(); ++n) {
     const auto& im_size = im_sizes[n];
-    for (auto& box : Gboxes->at(n)) {
-      if (keep_ratio_) {
-        float r = std::min(in_h_ / static_cast<float>(im_size.h),
-                           in_w_ / static_cast<float>(im_size.w));
-        int im_r_h = static_cast<int>(im_size.h * r),
-            im_r_w = static_cast<int>(im_size.w * r);
-        int pad_h = in_h_ - im_r_h, pad_w = in_w_ - im_r_w;
-        int top = align_center_ ? (pad_h - pad_h / 2) : 0,
-            left = align_center_ ? (pad_w - pad_w / 2) : 0;
-        box.xmin = (box.xmin * in_w_ - left) / r;
-        box.xmax = (box.xmax * in_w_ - left) / r;
-        box.ymin = (box.ymin * in_h_ - top) / r;
-        box.ymax = (box.ymax * in_h_ - top) / r;
-      } else {
+    if (keep_ratio_) {
+      float r = std::max(static_cast<float>(im_size.h) / in_h_,
+                         static_cast<float>(im_size.w) / in_w_);
+      int im_r_h = static_cast<int>(im_size.h / r),
+          im_r_w = static_cast<int>(im_size.w / r);
+      int pad_h = in_h_ - im_r_h, pad_w = in_w_ - im_r_w;
+      int top = align_center_ ? (pad_h - pad_h / 2) : 0,
+          left = align_center_ ? (pad_w - pad_w / 2) : 0;
+      left = align_lo(left, left_alignment_);
+      for (auto& box : Gboxes->at(n)) {
+        box.xmin = (box.xmin * in_w_ - left) * r;
+        box.xmax = (box.xmax * in_w_ - left) * r;
+        box.ymin = (box.ymin * in_h_ - top) * r;
+        box.ymax = (box.ymax * in_h_ - top) * r;
+      }
+    } else {
+      for (auto& box : Gboxes->at(n)) {
         box.xmin *= im_size.w;
         box.xmax *= im_size.w;
         box.ymin *= im_size.h;

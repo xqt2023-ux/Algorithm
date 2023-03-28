@@ -12,6 +12,7 @@ class IResizePipeLine : public IPipeLine {
     height_ = in_shape[2], width_ = in_shape[3];
     keep_ratio_ = argument.GetSingleArgument<bool>("keep_ratio", false);
     align_center_ = argument.GetSingleArgument<bool>("align_center", true);
+    left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 1);
     is_bgr_ = argument.GetSingleArgument<bool>("is_bgr", true);
     to_float_ = argument.GetSingleArgument<bool>("to_float", true);
     padding_value_ =
@@ -21,7 +22,7 @@ class IResizePipeLine : public IPipeLine {
   int NumOutput() const override { return 1; }
 
  protected:
-  int height_, width_;
+  int height_, width_, left_alignment_;
   bool keep_ratio_, align_center_, is_bgr_, to_float_;
   VecFloat padding_value_;
 };
@@ -87,6 +88,8 @@ class ISMCVResizePipeLine : public IResizePipeLine {
       int bottom = align_center_ ? pad_h / 2 : pad_h;
       int right = align_center_ ? pad_w / 2 : pad_w;
       int top = pad_h - bottom, left = pad_w - right;
+
+      left = align_lo(left, left_alignment_), right = pad_w - left;
 
       if (im_src.format == sm_image_format_nv12) {
         top -= top % 2, bottom -= bottom % 2;

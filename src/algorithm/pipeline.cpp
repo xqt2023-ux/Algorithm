@@ -39,6 +39,8 @@ class OpenCVResizePipeLine : public IResizePipeLine {
         int right = align_center_ ? pad_w / 2 : pad_w;
         int top = pad_h - bottom, left = pad_w - right;
 
+        left = align_lo(left, left_alignment_);
+
         im_dst = cv::Mat(height_, width_, im_src.type(),
                          cv::Scalar(padding_value_[0], padding_value_[1],
                                     padding_value_[2]));

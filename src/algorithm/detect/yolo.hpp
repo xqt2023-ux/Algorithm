@@ -49,7 +49,7 @@ class DetectYOLO final : public IDetectMethod {
   VecString out_str_;
   VecInt masks_;
   VecFloat threshold_, anchors_, padding_value_;
-  int in_c_, in_h_, in_w_, num_data_, num_classes_, version_;
+  int in_c_, in_h_, in_w_, num_data_, num_classes_, left_alignment_, version_;
   float nms_threshold_;
   bool is_bgr_, keep_ratio_, align_center_;
 };

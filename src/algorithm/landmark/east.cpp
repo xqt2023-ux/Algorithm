@@ -32,17 +32,20 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param,
   heatmap_peak_threshold_ =
       argument_.GetRepeatedArgument<float>("heatmap_peak_thresh", {});
   use_keypoint_ = argument_.GetSingleArgument<bool>("use_keypoint", false);
-  is_bgr_ = argument_.GetSingleArgument<bool>("is_bgr", false);
-  keep_ratio_ = argument_.GetSingleArgument<bool>("keep_ratio", true);
   box_threshold_ = argument_.GetSingleArgument<float>("box_threshold", 0.2f);
   mean_threshold_ = argument_.GetSingleArgument<float>("mean_threshold", 0.1f);
+  is_bgr_ = argument_.GetSingleArgument<bool>("is_bgr", false);
+  keep_ratio_ = argument_.GetSingleArgument<bool>("keep_ratio", true);
   align_center_ = argument_.GetSingleArgument<bool>("align_center", false);
+
+  left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 1);
 
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
   pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
   pipeline_argument.AddSingleArgument<bool>("align_center", align_center_);
+  pipeline_argument.AddSingleArgument<int>("left_alignment", left_alignment_);
   pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 #if defined(USE_SMCV)
@@ -331,37 +334,23 @@ void LandmarkEAST::AmendPolygons(const VecSizeI& im_sizes,
   for (int n = 0; n < im_sizes.size(); ++n) {
     const auto& im_size = im_sizes[n];
     if (keep_ratio_) {
-      float left = 0, top = 0, scale_w = 0, scale_h = 0,
-            in_w_f = static_cast<float>(in_w_),
-            in_h_f = static_cast<float>(in_h_);
-      auto cols = static_cast<float>(im_size.w),
-           rows = static_cast<float>(im_size.h);
-      float w_div_h = cols / rows;
-      float resize_scale = in_w_f / in_h_f;
-      if (w_div_h <= resize_scale) {
-        left = align_center_
-                   ? std::round((rows * in_w_f - cols * in_h_f) / (2 * in_h_f))
-                   : 0;
-        scale_w = align_center_ ? (cols + 2 * left) : (rows * in_w_f) / in_h_f;
-        scale_h = rows;
-      } else {
-        top = align_center_
-                  ? std::round((cols * in_h_f - rows * in_w_f) / (2 * in_w_f))
-                  : 0;
-        scale_w = cols;
-        scale_h = align_center_ ? (rows + 2 * top) : (cols * in_h_f) / in_w_f;
-      }
+      float r = std::max(static_cast<float>(im_size.h) / in_h_,
+                         static_cast<float>(im_size.w) / in_w_);
+      int im_r_h = static_cast<int>(im_size.h / r),
+          im_r_w = static_cast<int>(im_size.w / r);
+      int pad_h = in_h_ - im_r_h, pad_w = in_w_ - im_r_w;
+      int top = align_center_ ? (pad_h - pad_h / 2) : 0,
+          left = align_center_ ? (pad_w - pad_w / 2) : 0;
+      left = align_lo(left, left_alignment_);
       for (auto& polygon : Gpolygons->at(n)) {
         for (auto& point : polygon.points) {
-          point.x *= scale_w / (in_w_ * 1.f);
-          point.y *= scale_h / (in_h_ * 1.f);
-          point.x -= left;
-          point.y -= top;
+          point.x = (point.x - left) * r;
+          point.y = (point.y - top) * r;
         }
       }
     } else {
-      float r_h = im_size.h / static_cast<float>(in_h_);
-      float r_w = im_size.w / static_cast<float>(in_w_);
+      float r_h = static_cast<float>(im_size.h) / in_h_,
+            r_w = static_cast<float>(im_size.w) / in_w_;
       for (auto& polygon : Gpolygons->at(n)) {
         for (auto& point : polygon.points) {
           point.x *= r_w;

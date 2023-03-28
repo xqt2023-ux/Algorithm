@@ -107,6 +107,11 @@ inline int get_data_length_div(const sm_image& src) {
 
 #endif
 
+template <typename T>
+T align_lo(T size, size_t align) {
+  return static_cast<size_t>(static_cast<size_t>(size) & ~(align - 1));
+}
+
 class AutoProfiler {
  public:
   AutoProfiler(std::string name, std::shared_ptr<IProfiler> profiler)
