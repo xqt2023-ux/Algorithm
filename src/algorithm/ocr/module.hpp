@@ -63,14 +63,6 @@ class OCRModule : public IModule {
  public:
   DEFINE_MODULE_COMMON_FIELD(OCR);
 
-  DECLARE_MODULE_RUN_FUNCTION(const cv::Mat& im_mat, const VecBoxF& boxes,
-                              VecString& Gcontents,
-                              std::vector<VecFloat>& Gscores);
-
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
-                              VecString& Gcontents,
-                              std::vector<VecFloat>& Gscores);
-
   DECLARE_MODULE_RUN_FUNCTION(
       const cv::Mat& im_mat, const VecBoxF& boxes, VecString& Gcontents,
       std::vector<VecFloat>& Gscores,

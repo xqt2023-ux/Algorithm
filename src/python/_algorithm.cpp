@@ -229,16 +229,24 @@ class PyExtractModule : public PyBaseModule<Extract> {
     const auto& im_mats = convert_array_to_mat(im_arrays);
 
     std::vector<std::map<std::string, VecFloat>> Gvalues;
+    std::vector<std::map<std::string, VecInt>> Gshapes;
     module_->Run<const std::vector<cv::Mat>&,
-                 std::vector<std::map<std::string, VecFloat>>&>(im_mats,
-                                                                Gvalues);
+                 std::vector<std::map<std::string, VecFloat>>&,
+                 std::vector<std::map<std::string, VecInt>>&>(im_mats, Gvalues,
+                                                              Gshapes);
 
     std::vector<std::map<std::string, py::array_t<float>>> Gresults;
-    for (const auto& values : Gvalues) {
+    for (int n = 0; n < Gvalues.size(); ++n) {
+      const auto& shapes = Gshapes[n];
       std::map<std::string, py::array_t<float>> results;
-      for (const auto& it : values) {
-        results.insert(
-            {it.first, py::array_t<float>(it.second.size(), it.second.data())});
+      for (const auto& it : Gvalues[n]) {
+        if (shapes.count(it.first)) {
+          results.insert({it.first, py::array_t<float>(shapes.at(it.first),
+                                                       it.second.data())});
+        } else {
+          results.insert({it.first, py::array_t<float>(it.second.size(),
+                                                       it.second.data())});
+        }
       }
       Gresults.push_back(std::move(results));
     }

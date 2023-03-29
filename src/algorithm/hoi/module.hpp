@@ -16,10 +16,6 @@ class IHoiMethod : public IMethod {
   virtual void Predict(const std::vector<cv::Mat>& im_mats,
                        std::vector<VecRelF>* Grels) = 0;
 
-  virtual void Predict(const std::vector<cv::Mat>& im_mats,
-                       const std::vector<void*>& im_data,
-                       std::vector<VecRelF>* Grels) = 0;
-
  private:
   iexchange_sp CallbackProcess(const iexchange_sp& exchange) override {
     auto hoi_exchange = std::dynamic_pointer_cast<HoiExchange>(exchange);
@@ -56,10 +52,6 @@ class HoiModule : public IModule {
   DEFINE_MODULE_COMMON_FIELD(Hoi);
 
   DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
-                              std::vector<VecRelF>& Grels);
-
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
-                              const std::vector<void*>& im_data,
                               std::vector<VecRelF>& Grels);
 
   DECLARE_MODULE_RUN_FUNCTION(

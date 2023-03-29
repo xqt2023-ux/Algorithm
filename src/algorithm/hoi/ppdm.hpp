@@ -20,10 +20,6 @@ class HOIPPDM final : public IHoiMethod {
   void Predict(const std::vector<cv::Mat>& im_mats,
                std::vector<VecRelF>* Grels) override;
 
-  void Predict(const std::vector<cv::Mat>& im_mats,
-               const std::vector<void*>& im_data,
-               std::vector<VecRelF>* Grels) override;
-
  private:
   void Process(const std::map<std::string, void*>& data_map,
                const std::map<std::string, VecInt>& shape_map,

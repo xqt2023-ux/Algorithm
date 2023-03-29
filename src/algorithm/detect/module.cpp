@@ -19,24 +19,6 @@ DEFINE_DETECT_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
   }
 }
 
-DEFINE_DETECT_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
-                                  const std::vector<void*>& im_data,
-                                  std::vector<VecBoxF>& Gboxes) {
-  Gboxes.clear(), Gboxes.reserve(im_mats.size());
-
-  CHECK_EQ(im_mats.size(), im_data.size());
-
-  method_->Predict(im_mats, im_data, &Gboxes);
-
-  for (int n = 0; n < im_mats.size(); ++n) {
-    const auto& im_mat = im_mats[n];
-    int im_h = im_mat.rows, im_w = im_mat.cols;
-    for (auto& object : Gboxes[n]) {
-      Helper::Clip(object, &object, 0.f, 0.f, im_w - 1.f, im_h - 1.f);
-    }
-  }
-}
-
 DEFINE_DETECT_MODULE_RUN_FUNCTION(
     const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
     const CallbackFunc& callback_func) {

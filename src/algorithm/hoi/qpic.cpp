@@ -73,30 +73,6 @@ void HOIQPIC::Predict(const std::vector<cv::Mat>& im_mats,
   AmendBoxes(im_sizes, Grels);
 }
 
-void HOIQPIC::Predict(const std::vector<cv::Mat>& im_mats,
-                      const std::vector<void*>& im_data,
-                      std::vector<VecRelF>* Grels) {
-  auto in_data = AllocateData<std::uint8_t>(max_batch_size_ * num_data_);
-
-  const auto& batch_sizes =
-      Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
-
-  int count = 0;
-  VecSizeI im_sizes;
-  for (auto batch : batch_sizes) {
-    for (int b = 0; b < batch; ++b) {
-      im_sizes.emplace_back(im_mats[count].cols, im_mats[count].rows);
-      context_->allocator()->copy(num_data_, im_data[count++],
-                                  in_data.get() + b * num_data_);
-    }
-    context_->synchronize();
-    in_shape_[0] = batch;
-    Process({{in_str_, in_data.get()}}, {{in_str_, in_shape_}}, Grels);
-  }
-
-  AmendBoxes(im_sizes, Grels);
-}
-
 namespace {
 
 void map_top_k(float* map_data, int data_size, std::vector<VecFloat>& top_k_v,

@@ -66,14 +66,6 @@ class ExtractModule : public IModule {
 
   DECLARE_MODULE_RUN_FUNCTION(
       const cv::Mat& im_mat, const VecBoxF& boxes,
-      std::vector<std::map<std::string, VecFloat>>& Gvalues);
-
-  DECLARE_MODULE_RUN_FUNCTION(
-      const std::vector<cv::Mat>& im_mats,
-      std::vector<std::map<std::string, VecFloat>>& Gvalues);
-
-  DECLARE_MODULE_RUN_FUNCTION(
-      const cv::Mat& im_mat, const VecBoxF& boxes,
       std::vector<std::map<std::string, VecFloat>>& Gvalues,
       std::vector<std::map<std::string, VecInt>>& Gshapes);
 
@@ -96,11 +88,6 @@ class ExtractModule : public IModule {
       const std::vector<sm_image>& im_srcs,
       std::vector<std::map<std::string, VecFloat>>& Gvalues,
       std::vector<std::map<std::string, VecInt>>& Gshapes);
-
-  DECLARE_MODULE_RUN_FUNCTION(
-      const std::vector<std::shared_ptr<sm_image>>& im_srcs,
-      const std::function<void(
-          const std::vector<std::map<std::string, VecFloat>>&)>& callback_func);
 
   DECLARE_MODULE_RUN_FUNCTION(
       const std::vector<std::shared_ptr<sm_image>>& im_srcs,

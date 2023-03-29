@@ -89,32 +89,6 @@ void DetectFcos::Predict(const std::vector<cv::Mat>& im_mats,
   AmendBoxes(im_sizes, Gboxes);
 }
 
-void DetectFcos::Predict(const std::vector<cv::Mat>& im_mats,
-                         const std::vector<void*>& im_data,
-                         std::vector<VecBoxF>* Gboxes) {
-  auto in_data = AllocateData<std::uint8_t>(max_batch_size_ * num_data_);
-
-  const auto& batch_sizes =
-      Helper::SplitBatch(static_cast<int>(im_mats.size()), max_batch_size_);
-
-  int count = 0;
-  VecSizeI im_sizes;
-  for (auto batch : batch_sizes) {
-    for (int b = 0; b < batch; ++b) {
-      im_sizes.emplace_back(im_mats[count].cols, im_mats[count].rows);
-      context_->allocator()->copy(num_data_, im_data[count++],
-                                  in_data.get() + b * num_data_);
-    }
-    context_->synchronize();
-    in_shape_[0] = batch;
-    std::vector<VecBoxF> Bboxes;
-    Process({{in_str_, in_data.get()}}, {{in_str_, in_shape_}}, &Bboxes);
-    Gboxes->insert(Gboxes->end(), Bboxes.begin(), Bboxes.end());
-  }
-
-  AmendBoxes(im_sizes, Gboxes);
-}
-
 #if defined(USE_SMCV)
 void DetectFcos::Predict(const std::vector<sm_image>& im_srcs,
                          std::vector<VecBoxF>* Gboxes) {

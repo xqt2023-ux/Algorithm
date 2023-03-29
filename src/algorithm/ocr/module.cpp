@@ -4,20 +4,6 @@ namespace Algorithm {
 
 INSTANTIATE_MODULE(OCRModule);
 
-DEFINE_OCR_MODULE_RUN_FUNCTION(const cv::Mat& im_mat, const VecBoxF& boxes,
-                               VecString& Gcontents,
-                               std::vector<VecFloat>& Gscores) {
-  std::vector<std::map<std::string, VecFloat>> Gvalues;
-  Run(im_mat, boxes, Gcontents, Gscores, Gvalues);
-}
-
-DEFINE_OCR_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
-                               VecString& Gcontents,
-                               std::vector<VecFloat>& Gscores) {
-  std::vector<std::map<std::string, VecFloat>> Gvalues;
-  Run(im_mats, Gcontents, Gscores, Gvalues);
-}
-
 DEFINE_OCR_MODULE_RUN_FUNCTION(
     const cv::Mat& im_mat, const VecBoxF& boxes, VecString& Gcontents,
     std::vector<VecFloat>& Gscores,

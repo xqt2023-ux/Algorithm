@@ -6,20 +6,6 @@ INSTANTIATE_MODULE(ExtractModule);
 
 DEFINE_EXTRACT_MODULE_RUN_FUNCTION(
     const cv::Mat& im_mat, const VecBoxF& boxes,
-    std::vector<std::map<std::string, VecFloat>>& Gvalues) {
-  std::vector<std::map<std::string, VecInt>> Gshapes;
-  Run(im_mat, boxes, Gvalues, Gshapes);
-}
-
-DEFINE_EXTRACT_MODULE_RUN_FUNCTION(
-    const std::vector<cv::Mat>& im_mats,
-    std::vector<std::map<std::string, VecFloat>>& Gvalues) {
-  std::vector<std::map<std::string, VecInt>> Gshapes;
-  Run(im_mats, Gvalues, Gshapes);
-}
-
-DEFINE_EXTRACT_MODULE_RUN_FUNCTION(
-    const cv::Mat& im_mat, const VecBoxF& boxes,
     std::vector<std::map<std::string, VecFloat>>& Gvalues,
     std::vector<std::map<std::string, VecInt>>& Gshapes) {
   std::vector<cv::Mat> im_mats;
@@ -68,19 +54,6 @@ DEFINE_EXTRACT_MODULE_RUN_FUNCTION(
   Gshapes.clear(), Gshapes.reserve(im_srcs.size());
 
   method_->Predict(im_srcs, &Gvalues, &Gshapes);
-}
-
-DEFINE_EXTRACT_MODULE_RUN_FUNCTION(
-    const std::vector<std::shared_ptr<sm_image>>& im_srcs,
-    const std::function<void(
-        const std::vector<std::map<std::string, VecFloat>>&)>& callback_func) {
-  CallbackFunc func =
-      [callback_func](
-          const std::vector<std::map<std::string, VecFloat>>& Gvalues,
-          const std::vector<std::map<std::string, VecInt>>& Gshapes) {
-        callback_func(Gvalues);
-      };
-  method_->PredictAsync(im_srcs, func);
 }
 
 DEFINE_EXTRACT_MODULE_RUN_FUNCTION(
