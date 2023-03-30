@@ -28,8 +28,7 @@ void Normalize(VecFloat& feature) {
 }
 
 template <typename T>
-void Clip(const Box<T>& box, Box<T>* clip_box, T x_min, T y_min, T x_max,
-          T y_max) {
+void Clip(const Box<T>& box, Box<T>* clip_box, T x_min, T y_min, T x_max, T y_max) {
   clip_box->xmin = std::max(std::min(box.xmin, x_max), x_min);
   clip_box->ymin = std::max(std::min(box.ymin, y_max), y_min);
   clip_box->xmax = std::max(std::min(box.xmax, x_max), x_min);

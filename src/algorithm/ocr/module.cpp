@@ -4,10 +4,9 @@ namespace Algorithm {
 
 INSTANTIATE_MODULE(OCRModule);
 
-DEFINE_OCR_MODULE_RUN_FUNCTION(
-    const cv::Mat& im_mat, const VecBoxF& boxes, VecString& Gcontents,
-    std::vector<VecFloat>& Gscores,
-    std::vector<std::map<std::string, VecFloat>>& Gvalues) {
+DEFINE_OCR_MODULE_RUN_FUNCTION(const cv::Mat& im_mat, const VecBoxF& boxes, VecString& Gcontents,
+                               std::vector<VecFloat>& Gscores,
+                               std::vector<std::map<std::string, VecFloat>>& Gvalues) {
   std::vector<cv::Mat> im_mats;
   for (const auto& box : boxes) {
     const auto& rect = box.rect<int>();
@@ -17,10 +16,9 @@ DEFINE_OCR_MODULE_RUN_FUNCTION(
   Run(im_mats, Gcontents, Gscores, Gvalues);
 }
 
-DEFINE_OCR_MODULE_RUN_FUNCTION(
-    const std::vector<cv::Mat>& im_mats, VecString& Gcontents,
-    std::vector<VecFloat>& Gscores,
-    std::vector<std::map<std::string, VecFloat>>& Gvalues) {
+DEFINE_OCR_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats, VecString& Gcontents,
+                               std::vector<VecFloat>& Gscores,
+                               std::vector<std::map<std::string, VecFloat>>& Gvalues) {
   std::vector<OCRObject> objects;
   method_->Predict(im_mats, &objects);
 
@@ -32,17 +30,15 @@ DEFINE_OCR_MODULE_RUN_FUNCTION(
   }
 }
 
-DEFINE_OCR_MODULE_RUN_FUNCTION(
-    const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
-    const CallbackFunc& callback_func) {
+DEFINE_OCR_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
+                               const CallbackFunc& callback_func) {
   method_->PredictAsync(im_mats, callback_func);
 }
 
 #if defined(USE_SMCV)
-DEFINE_OCR_MODULE_RUN_FUNCTION(
-    const sm_image& im_src, const VecBoxF& boxes, VecString& Gcontents,
-    std::vector<VecFloat>& Gscores,
-    std::vector<std::map<std::string, VecFloat>>& Gvalues) {
+DEFINE_OCR_MODULE_RUN_FUNCTION(const sm_image& im_src, const VecBoxF& boxes, VecString& Gcontents,
+                               std::vector<VecFloat>& Gscores,
+                               std::vector<std::map<std::string, VecFloat>>& Gvalues) {
   std::vector<sm_image> im_srcs;
   for (const auto& box : boxes) {
     im_srcs.push_back(shallow_crop_sm_image(im_src, box.rect<int>()));
@@ -51,10 +47,9 @@ DEFINE_OCR_MODULE_RUN_FUNCTION(
   Run(im_srcs, Gcontents, Gscores, Gvalues);
 }
 
-DEFINE_OCR_MODULE_RUN_FUNCTION(
-    const std::vector<sm_image>& im_srcs, VecString& Gcontents,
-    std::vector<VecFloat>& Gscores,
-    std::vector<std::map<std::string, VecFloat>>& Gvalues) {
+DEFINE_OCR_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs, VecString& Gcontents,
+                               std::vector<VecFloat>& Gscores,
+                               std::vector<std::map<std::string, VecFloat>>& Gvalues) {
   std::vector<OCRObject> objects;
   method_->Predict(im_srcs, &objects);
 
@@ -66,9 +61,8 @@ DEFINE_OCR_MODULE_RUN_FUNCTION(
   }
 }
 
-DEFINE_OCR_MODULE_RUN_FUNCTION(
-    const std::vector<std::shared_ptr<sm_image>>& im_srcs,
-    const CallbackFunc& callback_func) {
+DEFINE_OCR_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<sm_image>>& im_srcs,
+                               const CallbackFunc& callback_func) {
   method_->PredictAsync(im_srcs, callback_func);
 }
 #endif

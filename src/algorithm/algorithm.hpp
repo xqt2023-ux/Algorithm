@@ -54,8 +54,7 @@ template <typename T>
 class Rel {
  public:
   Rel() = default;
-  Rel(Box<T> box_sub_t, Box<T> box_obj_t)
-      : box_sub(box_sub_t), box_obj(box_obj_t) {}
+  Rel(Box<T> box_sub_t, Box<T> box_obj_t) : box_sub(box_sub_t), box_obj(box_obj_t) {}
 
   Box<T> box_sub, box_obj;
   float score = 0;
@@ -134,8 +133,7 @@ using VecString = std::vector<std::string>;
 
 namespace Algorithm {
 
-bool ReadBinaryFile(const std::string& binary_file,
-                    std::vector<char>* binary_data);
+bool ReadBinaryFile(const std::string& binary_file, std::vector<char>* binary_data);
 
 template <typename T>
 std::vector<char> ParamToBuffer(const T& param);
@@ -156,15 +154,13 @@ class Argument {
   template <typename T>
   T GetSingleArgument(const std::string& name, const T& default_value) const;
   template <typename T>
-  std::vector<T> GetRepeatedArgument(
-      const std::string& name,
-      const std::vector<T>& default_value = std::vector<T>()) const;
+  std::vector<T> GetRepeatedArgument(const std::string& name,
+                                     const std::vector<T>& default_value = std::vector<T>()) const;
 
   template <typename T>
   void AddSingleArgument(const std::string& name, const T& value);
   template <typename T>
-  void AddRepeatedArgument(const std::string& name,
-                           const std::vector<T>& value);
+  void AddRepeatedArgument(const std::string& name, const std::vector<T>& value);
 
   friend std::ostream& operator<<(std::ostream& os, const Argument& argument);
 
@@ -182,8 +178,7 @@ class IPipeLine {
   virtual int NumInput() const = 0;
   virtual int NumOutput() const = 0;
 
-  virtual void Run(const std::vector<const void*> inputs,
-                   std::vector<void*> outputs) = 0;
+  virtual void Run(const std::vector<const void*> inputs, std::vector<void*> outputs) = 0;
 
   virtual bool CanRunAsync() const { return true; }
 };
@@ -199,8 +194,7 @@ class IProfiler {
 template <typename Impl>
 class ModuleHandle {
  public:
-  ModuleHandle(const void* meta_net_data, int meta_net_data_size,
-               const Argument& argument);
+  ModuleHandle(const void* meta_net_data, int meta_net_data_size, const Argument& argument);
 
   template <typename... Args>
   void Run(Args&&... args);

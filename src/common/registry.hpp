@@ -19,8 +19,7 @@ class Registry {
 
   Registry() = default;
 
-  void Register(const SrcType& key, Creator creator,
-                const std::string& help_msg = "") {
+  void Register(const SrcType& key, Creator creator, const std::string& help_msg = "") {
     if (Has(key)) {
       std::cerr << "Key: " << key << " is already registered" << std::endl;
       std::exit(1);
@@ -73,33 +72,27 @@ class Register {
   }
 };
 
-#define ALGORITHM_DECLARE_TYPED_REGISTRY(RegistryName, SrcType, ObjectType, \
-                                         ...)                               \
-  Registry<SrcType, ObjectType, ##__VA_ARGS__>* RegistryName();             \
+#define ALGORITHM_DECLARE_TYPED_REGISTRY(RegistryName, SrcType, ObjectType, ...) \
+  Registry<SrcType, ObjectType, ##__VA_ARGS__>* RegistryName();                  \
   using Register##RegistryName = Register<SrcType, ObjectType, ##__VA_ARGS__>;
 
-#define ALGORITHM_DEFINE_TYPED_REGISTRY(RegistryName, SrcType, ObjectType, \
-                                        ...)                               \
-  Registry<SrcType, ObjectType, ##__VA_ARGS__>* RegistryName() {           \
-    static auto registry =                                                 \
-        std::make_shared<Registry<SrcType, ObjectType, ##__VA_ARGS__>>();  \
-    return registry.get();                                                 \
+#define ALGORITHM_DEFINE_TYPED_REGISTRY(RegistryName, SrcType, ObjectType, ...)              \
+  Registry<SrcType, ObjectType, ##__VA_ARGS__>* RegistryName() {                             \
+    static auto registry = std::make_shared<Registry<SrcType, ObjectType, ##__VA_ARGS__>>(); \
+    return registry.get();                                                                   \
   }
 
-#define ALGORITHM_REGISTER_TYPED_CLASS(RegistryName, key, ...)                \
-  namespace {                                                                 \
-  static Register##RegistryName ALGORITHM_ANONYMOUS_VARIABLE(                 \
-      g_##RegistryName)(key, RegistryName(),                                  \
-                        Register##RegistryName::DefaultCreator<__VA_ARGS__>); \
+#define ALGORITHM_REGISTER_TYPED_CLASS(RegistryName, key, ...)                   \
+  namespace {                                                                    \
+  static Register##RegistryName ALGORITHM_ANONYMOUS_VARIABLE(g_##RegistryName)(  \
+      key, RegistryName(), Register##RegistryName::DefaultCreator<__VA_ARGS__>); \
   }
 
-#define ALGORITHM_DECLARE_REGISTRY(RegistryName, ObjectType, ...)         \
-  ALGORITHM_DECLARE_TYPED_REGISTRY(RegistryName, std::string, ObjectType, \
-                                   ##__VA_ARGS__)
+#define ALGORITHM_DECLARE_REGISTRY(RegistryName, ObjectType, ...) \
+  ALGORITHM_DECLARE_TYPED_REGISTRY(RegistryName, std::string, ObjectType, ##__VA_ARGS__)
 
-#define ALGORITHM_DEFINE_REGISTRY(RegistryName, ObjectType, ...)         \
-  ALGORITHM_DEFINE_TYPED_REGISTRY(RegistryName, std::string, ObjectType, \
-                                  ##__VA_ARGS__)
+#define ALGORITHM_DEFINE_REGISTRY(RegistryName, ObjectType, ...) \
+  ALGORITHM_DEFINE_TYPED_REGISTRY(RegistryName, std::string, ObjectType, ##__VA_ARGS__)
 
 #define ALGORITHM_REGISTER_CLASS(RegistryName, key, ...) \
   ALGORITHM_REGISTER_TYPED_CLASS(RegistryName, #key, __VA_ARGS__)

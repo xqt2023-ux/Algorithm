@@ -37,8 +37,8 @@ class Profiler : public IProfiler {
     for (const auto& state : stats_) {
       auto sum_count = state.second.first;
       auto sum_cost = state.second.second;
-      ss << state.first << ": " << sum_cost << " / " << sum_count << " = "
-         << sum_cost / sum_count << " ms; ";
+      ss << state.first << ": " << sum_cost << " / " << sum_count << " = " << sum_cost / sum_count
+         << " ms; ";
     }
     return ss.str();
   }
@@ -63,4 +63,4 @@ class Profiler : public IProfiler {
 
 }  // namespace Algorithm
 
-#endif  // ifndef SRC_ALGORITHM_PROFILER_HPP_
+#endif  // SRC_ALGORITHM_PROFILER_HPP_

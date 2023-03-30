@@ -10,9 +10,8 @@ struct ExtractObject {
   std::map<std::string, VecInt> shapes;
 };
 
-using CallbackFunc =
-    std::function<void(const std::vector<std::map<std::string, VecFloat>>&,
-                       const std::vector<std::map<std::string, VecInt>>&)>;
+using CallbackFunc = std::function<void(const std::vector<std::map<std::string, VecFloat>>&,
+                                        const std::vector<std::map<std::string, VecInt>>&)>;
 using CallbackExchange = ICallbackExchange<CallbackFunc>;
 using ExtractExchange = IMethodExchange<CallbackFunc, ExtractObject>;
 
@@ -32,8 +31,7 @@ class IExtractMethod : public IMethod {
 
  private:
   iexchange_sp CallbackProcess(const iexchange_sp& exchange) override {
-    auto extract_exchange =
-        std::dynamic_pointer_cast<ExtractExchange>(exchange);
+    auto extract_exchange = std::dynamic_pointer_cast<ExtractExchange>(exchange);
     CHECK_NOTNULL(extract_exchange);
 
     objects_.insert(objects_.end(), extract_exchange->results.begin(),
@@ -57,41 +55,34 @@ class IExtractMethod : public IMethod {
   std::vector<ExtractObject> objects_;
 };
 
-#define REGISTER_EXTRACT_METHOD(name, ...) \
-  REGISTER_METHOD(Extract(name), __VA_ARGS__)
+#define REGISTER_EXTRACT_METHOD(name, ...) REGISTER_METHOD(Extract(name), __VA_ARGS__)
 
 class ExtractModule : public IModule {
  public:
   DEFINE_MODULE_COMMON_FIELD(Extract);
 
-  DECLARE_MODULE_RUN_FUNCTION(
-      const cv::Mat& im_mat, const VecBoxF& boxes,
-      std::vector<std::map<std::string, VecFloat>>& Gvalues,
-      std::vector<std::map<std::string, VecInt>>& Gshapes);
+  DECLARE_MODULE_RUN_FUNCTION(const cv::Mat& im_mat, const VecBoxF& boxes,
+                              std::vector<std::map<std::string, VecFloat>>& Gvalues,
+                              std::vector<std::map<std::string, VecInt>>& Gshapes);
 
-  DECLARE_MODULE_RUN_FUNCTION(
-      const std::vector<cv::Mat>& im_mats,
-      std::vector<std::map<std::string, VecFloat>>& Gvalues,
-      std::vector<std::map<std::string, VecInt>>& Gshapes);
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
+                              std::vector<std::map<std::string, VecFloat>>& Gvalues,
+                              std::vector<std::map<std::string, VecInt>>& Gshapes);
 
-  DECLARE_MODULE_RUN_FUNCTION(
-      const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
-      const CallbackFunc& callback_func);
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
+                              const CallbackFunc& callback_func);
 
 #if defined(USE_SMCV)
-  DECLARE_MODULE_RUN_FUNCTION(
-      const sm_image& im_src, const VecBoxF& boxes,
-      std::vector<std::map<std::string, VecFloat>>& Gvalues,
-      std::vector<std::map<std::string, VecInt>>& Gshapes);
+  DECLARE_MODULE_RUN_FUNCTION(const sm_image& im_src, const VecBoxF& boxes,
+                              std::vector<std::map<std::string, VecFloat>>& Gvalues,
+                              std::vector<std::map<std::string, VecInt>>& Gshapes);
 
-  DECLARE_MODULE_RUN_FUNCTION(
-      const std::vector<sm_image>& im_srcs,
-      std::vector<std::map<std::string, VecFloat>>& Gvalues,
-      std::vector<std::map<std::string, VecInt>>& Gshapes);
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
+                              std::vector<std::map<std::string, VecFloat>>& Gvalues,
+                              std::vector<std::map<std::string, VecInt>>& Gshapes);
 
-  DECLARE_MODULE_RUN_FUNCTION(
-      const std::vector<std::shared_ptr<sm_image>>& im_srcs,
-      const CallbackFunc& callback_func);
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<sm_image>>& im_srcs,
+                              const CallbackFunc& callback_func);
 #endif
 
  private:

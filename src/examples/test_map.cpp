@@ -13,8 +13,7 @@ int main(int argc, char const* argv[]) {
   const auto& meta_net_data = load_model(options);
   auto argument = get_common_argument(options);
 
-  Map map(meta_net_data.data(), static_cast<int>(meta_net_data.size()),
-          argument);
+  Map map(meta_net_data.data(), static_cast<int>(meta_net_data.size()), argument);
 
   const auto& im_mat = std::make_shared<cv::Mat>(cv::imread(im_file));
 

@@ -2,11 +2,9 @@
 
 namespace Algorithm {
 
-HOIQPIC::HOIQPIC(const tron::MetaNetParam& meta_net_param,
-                 const Argument& argument)
+HOIQPIC::HOIQPIC(const tron::MetaNetParam& meta_net_param, const Argument& argument)
     : IHoiMethod(argument) {
-  net_.LoadXModel(ParamToBuffer(meta_net_param.network(0)),
-                  GetArgument(argument));
+  net_.LoadXModel(ParamToBuffer(meta_net_param.network(0)), GetArgument(argument));
 
   const auto& inputs = net_.Inputs();
   CHECK_EQ(inputs.size(), 1);
@@ -45,17 +43,14 @@ HOIQPIC::HOIQPIC(const tron::MetaNetParam& meta_net_param,
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 }
 
-void HOIQPIC::Predict(const std::vector<cv::Mat>& im_mats,
-                      std::vector<VecRelF>* Grels) {
+void HOIQPIC::Predict(const std::vector<cv::Mat>& im_mats, std::vector<VecRelF>* Grels) {
   auto in_data = AllocateData<std::uint8_t>(im_mats.size() * num_data_);
 
   VecSizeI im_sizes;
   for (int n = 0; n < im_mats.size(); ++n) {
     const auto& im_mat = im_mats[n];
     worker_->enqueue(
-        [this](const cv::Mat& im_mat, void* data) {
-          ocv_pipeline_->Run({&im_mat}, {data});
-        },
+        [this](const cv::Mat& im_mat, void* data) { ocv_pipeline_->Run({&im_mat}, {data}); },
         im_mat, in_data.get() + n * num_data_);
     im_sizes.emplace_back(im_mat.cols, im_mat.rows);
   }
@@ -63,8 +58,7 @@ void HOIQPIC::Predict(const std::vector<cv::Mat>& im_mats,
   int count = 0;
   while (count < im_mats.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
-    Process({{in_str_, in_data.get() + count * num_data_}},
-            {{in_str_, in_shape_}}, Grels);
+    Process({{in_str_, in_data.get() + count * num_data_}}, {{in_str_, in_shape_}}, Grels);
     count += in_shape_[0];
   }
 
@@ -75,8 +69,8 @@ void HOIQPIC::Predict(const std::vector<cv::Mat>& im_mats,
 
 namespace {
 
-void map_top_k(float* map_data, int data_size, std::vector<VecFloat>& top_k_v,
-               int top_k, int width, int height, float threshold) {
+void map_top_k(float* map_data, int data_size, std::vector<VecFloat>& top_k_v, int top_k, int width,
+               int height, float threshold) {
   for (int k = 0; k < top_k; k++) {
     float max_obj = -1;
     int index = -1;
@@ -100,8 +94,8 @@ void map_top_k(float* map_data, int data_size, std::vector<VecFloat>& top_k_v,
 
 }  // namespace
 
-void HOIQPIC::DecodeQPIC(std::vector<const float*> out_datas,
-                         const std::vector<VecInt>& out_shapes, VecRelF& rels) {
+void HOIQPIC::DecodeQPIC(std::vector<const float*> out_datas, const std::vector<VecInt>& out_shapes,
+                         VecRelF& rels) {
   CHECK_EQ(out_shapes[0][1], out_shapes[1][1]);
   CHECK_EQ(out_shapes[1][1], out_shapes[2][1]);
   CHECK_EQ(out_shapes[2][1], out_shapes[3][1]);
@@ -130,8 +124,7 @@ void HOIQPIC::DecodeQPIC(std::vector<const float*> out_datas,
     }
     std::vector<VecInt> rel_ship_vec = rel_correct_[verb_cls];
     if (verb_score * obj_score < threshold_ ||
-        std::find(rel_ship_vec[1].begin(), rel_ship_vec[1].end(), obj_cls) ==
-            rel_ship_vec[1].end())
+        std::find(rel_ship_vec[1].begin(), rel_ship_vec[1].end(), obj_cls) == rel_ship_vec[1].end())
       continue;
     RelF rel;
     float box_sub_c_x = out_datas[2][i * out_shapes[2][2]];
@@ -161,16 +154,13 @@ void HOIQPIC::DecodeQPIC(std::vector<const float*> out_datas,
     rel.score = verb_score * obj_score;
     rels.push_back(rel);
   }
-  std::sort(rels.begin(), rels.end(),
-            [](RelF x, RelF y) { return x.score > y.score; });
-  rels = VecRelF(rels.begin(), rels.size() >= action_num_
-                                   ? rels.begin() + action_num_
-                                   : rels.end());
+  std::sort(rels.begin(), rels.end(), [](RelF x, RelF y) { return x.score > y.score; });
+  rels =
+      VecRelF(rels.begin(), rels.size() >= action_num_ ? rels.begin() + action_num_ : rels.end());
 }
 
 void HOIQPIC::Process(const std::map<std::string, void*>& data_map,
-                      const std::map<std::string, VecInt>& shape_map,
-                      std::vector<VecRelF>* Grels) {
+                      const std::map<std::string, VecInt>& shape_map, std::vector<VecRelF>* Grels) {
   INJECT_PROFILER("Process", profiler_);
 
   profiler_->tic("Forward");
@@ -185,8 +175,7 @@ void HOIQPIC::Process(const std::map<std::string, void*>& data_map,
     const auto& shape = net_.GetBlobShapeByName(out_str);
     CHECK_GE(shape.size(), 2);
     CHECK_EQ(shape[0], in_shape_[0]);
-    out_num.push_back(std::accumulate(shape.begin() + 1, shape.end(), 1,
-                                      std::multiplies<>()));
+    out_num.push_back(std::accumulate(shape.begin() + 1, shape.end(), 1, std::multiplies<>()));
     out_shapes.push_back(shape);
   }
 
@@ -202,19 +191,16 @@ void HOIQPIC::Process(const std::map<std::string, void*>& data_map,
   }
 }
 
-void HOIQPIC::AmendBoxes(const VecSizeI& im_sizes,
-                         std::vector<VecRelF>* Grels) const {
+void HOIQPIC::AmendBoxes(const VecSizeI& im_sizes, std::vector<VecRelF>* Grels) const {
   CHECK_EQ(im_sizes.size(), Grels->size());
 
   for (int n = 0; n < im_sizes.size(); ++n) {
     const auto& im_size = im_sizes[n];
     for (auto& rel : Grels->at(n)) {
       if (keep_ratio_) {
-        float left = 0, top = 0, scale_w = 0, scale_h = 0,
-              in_w_f = static_cast<float>(in_w_),
+        float left = 0, top = 0, scale_w = 0, scale_h = 0, in_w_f = static_cast<float>(in_w_),
               in_h_f = static_cast<float>(in_h_);
-        auto cols = static_cast<float>(im_size.w),
-             rows = static_cast<float>(im_size.h);
+        auto cols = static_cast<float>(im_size.w), rows = static_cast<float>(im_size.h);
         float w_div_h = cols / rows;
         float resize_scale = in_w_f / in_h_f;
         if (w_div_h <= resize_scale) {
@@ -265,8 +251,7 @@ iexchange_sp HOIQPIC::ForwardProcess(const iexchange_sp& exchange) {
 
   for (const auto& out_str : out_str_) {
     const auto& shape = net_.GetBlobShapeByName(out_str);
-    auto count =
-        std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
+    auto count = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
     auto data = net_.GetBlobDataByName<float>(out_str);
     exchange->out_data_map.insert({out_str, VecFloat(data, data + count)});
     exchange->out_shape_map.insert({out_str, shape});
@@ -287,12 +272,10 @@ iexchange_sp HOIQPIC::PostProcess(const iexchange_sp& exchange) {
     CHECK_GE(shape.size(), 2);
     CHECK_EQ(shape[0], exchange->batch_size);
     out_shape.push_back(shape);
-    out_num.push_back(std::accumulate(shape.begin() + 1, shape.end(), 1,
-                                      std::multiplies<>()));
+    out_num.push_back(std::accumulate(shape.begin() + 1, shape.end(), 1, std::multiplies<>()));
   }
 
-  auto callback_exchange =
-      std::dynamic_pointer_cast<CallbackExchange>(exchange);
+  auto callback_exchange = std::dynamic_pointer_cast<CallbackExchange>(exchange);
   CHECK_NOTNULL(callback_exchange);
 
   auto hoi_exchange = std::make_shared<HoiExchange>(callback_exchange);

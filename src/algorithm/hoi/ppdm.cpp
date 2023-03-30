@@ -2,11 +2,9 @@
 
 namespace Algorithm {
 
-HOIPPDM::HOIPPDM(const tron::MetaNetParam& meta_net_param,
-                 const Argument& argument)
+HOIPPDM::HOIPPDM(const tron::MetaNetParam& meta_net_param, const Argument& argument)
     : IHoiMethod(argument) {
-  net_.LoadXModel(ParamToBuffer(meta_net_param.network(0)),
-                  GetArgument(argument));
+  net_.LoadXModel(ParamToBuffer(meta_net_param.network(0)), GetArgument(argument));
 
   const auto& inputs = net_.Inputs();
   CHECK_EQ(inputs.size(), 1);
@@ -46,17 +44,14 @@ HOIPPDM::HOIPPDM(const tron::MetaNetParam& meta_net_param,
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 }
 
-void HOIPPDM::Predict(const std::vector<cv::Mat>& im_mats,
-                      std::vector<VecRelF>* Grels) {
+void HOIPPDM::Predict(const std::vector<cv::Mat>& im_mats, std::vector<VecRelF>* Grels) {
   auto in_data = AllocateData<std::uint8_t>(im_mats.size() * num_data_);
 
   VecSizeI im_sizes;
   for (int n = 0; n < im_mats.size(); ++n) {
     const auto& im_mat = im_mats[n];
     worker_->enqueue(
-        [this](const cv::Mat& im_mat, void* data) {
-          ocv_pipeline_->Run({&im_mat}, {data});
-        },
+        [this](const cv::Mat& im_mat, void* data) { ocv_pipeline_->Run({&im_mat}, {data}); },
         im_mat, in_data.get() + n * num_data_);
     im_sizes.emplace_back(im_mat.cols, im_mat.rows);
   }
@@ -64,8 +59,7 @@ void HOIPPDM::Predict(const std::vector<cv::Mat>& im_mats,
   int count = 0;
   while (count < im_mats.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
-    Process({{in_str_, in_data.get() + count * num_data_}},
-            {{in_str_, in_shape_}}, Grels);
+    Process({{in_str_, in_data.get() + count * num_data_}}, {{in_str_, in_shape_}}, Grels);
     count += in_shape_[0];
   }
 
@@ -76,8 +70,8 @@ void HOIPPDM::Predict(const std::vector<cv::Mat>& im_mats,
 
 namespace {
 
-void map_top_k(float* map_data, int data_size, std::vector<VecFloat>& top_k_v,
-               int top_k, int width, int height, float threshold) {
+void map_top_k(float* map_data, int data_size, std::vector<VecFloat>& top_k_v, int top_k, int width,
+               int height, float threshold) {
   for (int k = 0; k < top_k; k++) {
     float max_obj = -1;
     int index = -1;
@@ -101,8 +95,8 @@ void map_top_k(float* map_data, int data_size, std::vector<VecFloat>& top_k_v,
 
 }  // namespace
 
-void HOIPPDM::DecodePPDM(std::vector<const float*> out_datas,
-                         const std::vector<VecInt>& out_shapes, VecRelF& rels) {
+void HOIPPDM::DecodePPDM(std::vector<const float*> out_datas, const std::vector<VecInt>& out_shapes,
+                         VecRelF& rels) {
   int hm_size = out_shapes[0][1] * out_shapes[0][2] * out_shapes[0][3];
   VecFloat hm_nms(out_datas[0], out_datas[0] + hm_size);
 
@@ -117,14 +111,11 @@ void HOIPPDM::DecodePPDM(std::vector<const float*> out_datas,
   std::vector<VecFloat> rel_top_k;
   float threshold_update = threshold_;
 
-  map_top_k(hm_nms.data(), map_size, sub_top_k, top_k_num_, width, height,
-            threshold_update);
+  map_top_k(hm_nms.data(), map_size, sub_top_k, top_k_num_, width, height, threshold_update);
   threshold_update /= sub_top_k.empty() ? 1 : sub_top_k[0][3];
-  map_top_k(hm_nms.data(), hm_size, obj_top_k, top_k_num_, width, height,
-            threshold_update);
+  map_top_k(hm_nms.data(), hm_size, obj_top_k, top_k_num_, width, height, threshold_update);
   threshold_update /= obj_top_k.empty() ? 1 : obj_top_k[0][3];
-  map_top_k(rel_nms.data(), rel_size, rel_top_k, top_k_num_, width, height,
-            threshold_update);
+  map_top_k(rel_nms.data(), rel_size, rel_top_k, top_k_num_, width, height, threshold_update);
   std::vector<VecInt> rel_tri_vec = {};
   for (auto& rel : rel_top_k) {
     int rel_pt = static_cast<int>(width * rel[1] + rel[0]);
@@ -141,14 +132,12 @@ void HOIPPDM::DecodePPDM(std::vector<const float*> out_datas,
     for (int i = 0; i < sub_top_k.size(); i++) {
       auto rel_ship_vec = rel_correct_[rel[2]];
       VecInt sub_list = rel_ship_vec[0];
-      if (std::find(sub_list.begin(), sub_list.end(),
-                    static_cast<int>(sub_top_k[i][2])) == sub_list.end())
+      if (std::find(sub_list.begin(), sub_list.end(), static_cast<int>(sub_top_k[i][2])) ==
+          sub_list.end())
         continue;
 
-      float dis_sub_x_score =
-          1 / (std::abs(rel[0] - sub_offset_x - sub_top_k[i][0]) + 1);
-      float dis_sub_y_score =
-          1 / (std::abs(rel[1] - sub_offset_y - sub_top_k[i][1]) + 1);
+      float dis_sub_x_score = 1 / (std::abs(rel[0] - sub_offset_x - sub_top_k[i][0]) + 1);
+      float dis_sub_y_score = 1 / (std::abs(rel[1] - sub_offset_y - sub_top_k[i][1]) + 1);
 
       float dis_sub_score = dis_sub_x_score * dis_sub_y_score * sub_top_k[i][3];
       if (max_dis_sub < dis_sub_score) {
@@ -160,14 +149,12 @@ void HOIPPDM::DecodePPDM(std::vector<const float*> out_datas,
     for (int i = 0; i < obj_top_k.size(); i++) {
       auto rel_ship_vec = rel_correct_[rel[2]];
       VecInt obj_list = rel_ship_vec[1];
-      if (std::find(obj_list.begin(), obj_list.end(),
-                    static_cast<int>(obj_top_k[i][2])) == obj_list.end())
+      if (std::find(obj_list.begin(), obj_list.end(), static_cast<int>(obj_top_k[i][2])) ==
+          obj_list.end())
         continue;
 
-      float dis_obj_x_score =
-          1 / (std::abs(rel[0] - obj_offset_x - obj_top_k[i][0]) + 1);
-      float dis_obj_y_score =
-          1 / (std::abs(rel[1] - obj_offset_y - obj_top_k[i][1]) + 1);
+      float dis_obj_x_score = 1 / (std::abs(rel[0] - obj_offset_x - obj_top_k[i][0]) + 1);
+      float dis_obj_y_score = 1 / (std::abs(rel[1] - obj_offset_y - obj_top_k[i][1]) + 1);
 
       float dis_obj_score = dis_obj_x_score * dis_obj_y_score * obj_top_k[i][3];
       if (max_dis_obj < dis_obj_score) {
@@ -178,11 +165,9 @@ void HOIPPDM::DecodePPDM(std::vector<const float*> out_datas,
     if (index_sub == -1 || index_obj == -1) continue;
     VecInt rel_tri = {static_cast<int>(rel[2]), index_sub, index_obj};
 
-    if (std::find_if(rel_tri_vec.begin(), rel_tri_vec.end(),
-                     [rel_tri](VecInt rel_tri_added) {
-                       return rel_tri[1] == rel_tri_added[1] &&
-                              rel_tri[2] == rel_tri_added[2];
-                     }) == rel_tri_vec.end()) {
+    if (std::find_if(rel_tri_vec.begin(), rel_tri_vec.end(), [rel_tri](VecInt rel_tri_added) {
+          return rel_tri[1] == rel_tri_added[1] && rel_tri[2] == rel_tri_added[2];
+        }) == rel_tri_vec.end()) {
       rel_tri_vec.push_back(rel_tri);
     } else {
       continue;
@@ -201,35 +186,25 @@ void HOIPPDM::DecodePPDM(std::vector<const float*> out_datas,
 
     if (out_datas.size() == 6) {
       sub_x += out_datas[5][static_cast<int>(sub[0] + sub[1] * width)];
-      sub_y +=
-          out_datas[5][static_cast<int>(sub[0] + sub[1] * width) + map_size];
+      sub_y += out_datas[5][static_cast<int>(sub[0] + sub[1] * width) + map_size];
 
       obj_x += out_datas[5][static_cast<int>(obj[0] + obj[1] * width)];
-      obj_y +=
-          out_datas[5][static_cast<int>(obj[0] + obj[1] * width) + map_size];
+      obj_y += out_datas[5][static_cast<int>(obj[0] + obj[1] * width) + map_size];
     }
 
-    float sub_x_min =
-        sub_x - out_datas[1][static_cast<int>(sub[0] + sub[1] * width)] / 2;
-    float sub_x_max =
-        sub_x + out_datas[1][static_cast<int>(sub[0] + sub[1] * width)] / 2;
+    float sub_x_min = sub_x - out_datas[1][static_cast<int>(sub[0] + sub[1] * width)] / 2;
+    float sub_x_max = sub_x + out_datas[1][static_cast<int>(sub[0] + sub[1] * width)] / 2;
     float sub_y_min =
-        sub_y -
-        out_datas[1][static_cast<int>(sub[0] + sub[1] * width) + map_size] / 2;
+        sub_y - out_datas[1][static_cast<int>(sub[0] + sub[1] * width) + map_size] / 2;
     float sub_y_max =
-        sub_y +
-        out_datas[1][static_cast<int>(sub[0] + sub[1] * width) + map_size] / 2;
+        sub_y + out_datas[1][static_cast<int>(sub[0] + sub[1] * width) + map_size] / 2;
 
-    float obj_x_min =
-        obj_x - out_datas[1][static_cast<int>(obj[0] + obj[1] * width)] / 2;
-    float obj_x_max =
-        obj_x + out_datas[1][static_cast<int>(obj[0] + obj[1] * width)] / 2;
+    float obj_x_min = obj_x - out_datas[1][static_cast<int>(obj[0] + obj[1] * width)] / 2;
+    float obj_x_max = obj_x + out_datas[1][static_cast<int>(obj[0] + obj[1] * width)] / 2;
     float obj_y_min =
-        obj_y -
-        out_datas[1][static_cast<int>(obj[0] + obj[1] * width) + map_size] / 2;
+        obj_y - out_datas[1][static_cast<int>(obj[0] + obj[1] * width) + map_size] / 2;
     float obj_y_max =
-        obj_y +
-        out_datas[1][static_cast<int>(obj[0] + obj[1] * width) + map_size] / 2;
+        obj_y + out_datas[1][static_cast<int>(obj[0] + obj[1] * width) + map_size] / 2;
 
     RelF relf;
 
@@ -254,16 +229,13 @@ void HOIPPDM::DecodePPDM(std::vector<const float*> out_datas,
     relf.score = hoi_score;
     rels.push_back(relf);
   }
-  std::sort(rels.begin(), rels.end(),
-            [](RelF x, RelF y) { return x.score > y.score; });
-  rels = VecRelF(rels.begin(), rels.size() >= action_num_
-                                   ? rels.begin() + action_num_
-                                   : rels.end());
+  std::sort(rels.begin(), rels.end(), [](RelF x, RelF y) { return x.score > y.score; });
+  rels =
+      VecRelF(rels.begin(), rels.size() >= action_num_ ? rels.begin() + action_num_ : rels.end());
 }
 
 void HOIPPDM::Process(const std::map<std::string, void*>& data_map,
-                      const std::map<std::string, VecInt>& shape_map,
-                      std::vector<VecRelF>* Grels) {
+                      const std::map<std::string, VecInt>& shape_map, std::vector<VecRelF>* Grels) {
   INJECT_PROFILER("Process", profiler_);
 
   profiler_->tic("Forward");
@@ -278,8 +250,7 @@ void HOIPPDM::Process(const std::map<std::string, void*>& data_map,
     const auto& shape = net_.GetBlobShapeByName(out_str);
     CHECK_GE(shape.size(), 2);
     CHECK_EQ(shape[0], in_shape_[0]);
-    out_num.push_back(std::accumulate(shape.begin() + 1, shape.end(), 1,
-                                      std::multiplies<>()));
+    out_num.push_back(std::accumulate(shape.begin() + 1, shape.end(), 1, std::multiplies<>()));
     out_shapes.push_back(shape);
   }
 
@@ -295,19 +266,16 @@ void HOIPPDM::Process(const std::map<std::string, void*>& data_map,
   }
 }
 
-void HOIPPDM::AmendBoxes(const VecSizeI& im_sizes,
-                         std::vector<VecRelF>* Grels) const {
+void HOIPPDM::AmendBoxes(const VecSizeI& im_sizes, std::vector<VecRelF>* Grels) const {
   CHECK_EQ(im_sizes.size(), Grels->size());
 
   for (int n = 0; n < im_sizes.size(); ++n) {
     const auto& im_size = im_sizes[n];
     for (auto& rel : Grels->at(n)) {
       if (keep_ratio_) {
-        float left = 0, top = 0, scale_w = 0, scale_h = 0,
-              in_w_f = static_cast<float>(in_w_),
+        float left = 0, top = 0, scale_w = 0, scale_h = 0, in_w_f = static_cast<float>(in_w_),
               in_h_f = static_cast<float>(in_h_);
-        auto cols = static_cast<float>(im_size.w),
-             rows = static_cast<float>(im_size.h);
+        auto cols = static_cast<float>(im_size.w), rows = static_cast<float>(im_size.h);
         float w_div_h = cols / rows;
         float resize_scale = in_w_f / in_h_f;
         if (w_div_h <= resize_scale) {
@@ -358,8 +326,7 @@ iexchange_sp HOIPPDM::ForwardProcess(const iexchange_sp& exchange) {
 
   for (const auto& out_str : out_str_) {
     const auto& shape = net_.GetBlobShapeByName(out_str);
-    auto count =
-        std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
+    auto count = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
     auto data = net_.GetBlobDataByName<float>(out_str);
     exchange->out_data_map.insert({out_str, VecFloat(data, data + count)});
     exchange->out_shape_map.insert({out_str, shape});
@@ -380,12 +347,10 @@ iexchange_sp HOIPPDM::PostProcess(const iexchange_sp& exchange) {
     CHECK_GE(shape.size(), 2);
     CHECK_EQ(shape[0], exchange->batch_size);
     out_shape.push_back(shape);
-    out_num.push_back(std::accumulate(shape.begin() + 1, shape.end(), 1,
-                                      std::multiplies<>()));
+    out_num.push_back(std::accumulate(shape.begin() + 1, shape.end(), 1, std::multiplies<>()));
   }
 
-  auto callback_exchange =
-      std::dynamic_pointer_cast<CallbackExchange>(exchange);
+  auto callback_exchange = std::dynamic_pointer_cast<CallbackExchange>(exchange);
   CHECK_NOTNULL(callback_exchange);
 
   auto hoi_exchange = std::make_shared<HoiExchange>(callback_exchange);

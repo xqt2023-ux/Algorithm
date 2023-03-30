@@ -26,15 +26,13 @@ constexpr int NumThreads = 512;
 inline int GetBlocks(const int N) { return (N + NumThreads - 1) / NumThreads; }
 
 // CUDA: grid stride looping
-#define CUDA_KERNEL_LOOP(i, n)                                 \
-  for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < (n); \
-       i += blockDim.x * gridDim.x)
+#define CUDA_KERNEL_LOOP(i, n) \
+  for (int i = blockIdx.x * blockDim.x + threadIdx.x; i < (n); i += blockDim.x * gridDim.x)
 
-#define CUDA_CHECK(func)                                      \
-  do {                                                        \
-    cudaError_t __ret = func;                                 \
-    CHECK_EQ(__ret, cudaSuccess)                              \
-        << #func << " failed: " << cudaGetErrorString(__ret); \
+#define CUDA_CHECK(func)                                                               \
+  do {                                                                                 \
+    cudaError_t __ret = func;                                                          \
+    CHECK_EQ(__ret, cudaSuccess) << #func << " failed: " << cudaGetErrorString(__ret); \
   } while (0)
 
 #endif

@@ -23,8 +23,7 @@ class ILandmarkMethod : public IMethod {
 
  private:
   iexchange_sp CallbackProcess(const iexchange_sp& exchange) override {
-    auto landmark_exchange =
-        std::dynamic_pointer_cast<LandmarkExchange>(exchange);
+    auto landmark_exchange = std::dynamic_pointer_cast<LandmarkExchange>(exchange);
     CHECK_NOTNULL(landmark_exchange);
 
     polygons_.insert(polygons_.end(), landmark_exchange->results.begin(),
@@ -51,8 +50,7 @@ class ILandmarkMethod : public IMethod {
   std::vector<VecPolygonF> polygons_;
 };
 
-#define REGISTER_LANDMARK_METHOD(name, ...) \
-  REGISTER_METHOD(Landmark(name), __VA_ARGS__)
+#define REGISTER_LANDMARK_METHOD(name, ...) REGISTER_METHOD(Landmark(name), __VA_ARGS__)
 
 class LandmarkModule : public IModule {
  public:
@@ -64,9 +62,8 @@ class LandmarkModule : public IModule {
   DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
                               std::vector<VecPolygonF>& Gpolygons);
 
-  DECLARE_MODULE_RUN_FUNCTION(
-      const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
-      const CallbackFunc& callback_func);
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
+                              const CallbackFunc& callback_func);
 
 #if defined(USE_SMCV)
   DECLARE_MODULE_RUN_FUNCTION(const sm_image& im_src, const VecBoxF& boxes,
@@ -75,9 +72,8 @@ class LandmarkModule : public IModule {
   DECLARE_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
                               std::vector<VecPolygonF>& Gpolygons);
 
-  DECLARE_MODULE_RUN_FUNCTION(
-      const std::vector<std::shared_ptr<sm_image>>& im_srcs,
-      const CallbackFunc& callback_func);
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<sm_image>>& im_srcs,
+                              const CallbackFunc& callback_func);
 #endif
 
  private:

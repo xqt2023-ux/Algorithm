@@ -14,8 +14,7 @@ int main(int argc, char const* argv[]) {
   auto argument = get_common_argument(options);
   argument.AddRepeatedArgument<std::string>("categories", {"feature"});
 
-  Extract extract(meta_net_data.data(), static_cast<int>(meta_net_data.size()),
-                  argument);
+  Extract extract(meta_net_data.data(), static_cast<int>(meta_net_data.size()), argument);
 
   const auto& im_mat = std::make_shared<cv::Mat>(cv::imread(im_file));
 
@@ -23,9 +22,8 @@ int main(int argc, char const* argv[]) {
   std::vector<std::map<std::string, VecInt>> Gshapes;
   for (int n = 0; n < loop_count; ++n) {
     if (run_async) {
-      const std::function<void(
-          const std::vector<std::map<std::string, VecFloat>>&,
-          const std::vector<std::map<std::string, VecInt>>&)>& callback =
+      const std::function<void(const std::vector<std::map<std::string, VecFloat>>&,
+                               const std::vector<std::map<std::string, VecInt>>&)>& callback =
           [&Gvalues, &Gshapes, n, loop_count](
               const std::vector<std::map<std::string, VecFloat>>& values,
               const std::vector<std::map<std::string, VecInt>>& shapes) {
@@ -49,8 +47,7 @@ int main(int argc, char const* argv[]) {
   LOG(INFO) << stats;
 
   const auto& scores = Gvalues[0].at("feature");
-  const auto& top_index =
-      Util::top_k(scores, std::min(3, static_cast<int>(scores.size())));
+  const auto& top_index = Util::top_k(scores, std::min(3, static_cast<int>(scores.size())));
   for (const auto index : top_index) {
     LOG(INFO) << "index: " << index << ", value: " << scores[index];
   }

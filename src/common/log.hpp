@@ -29,16 +29,15 @@ namespace Algorithm {
   if ((condition)) LOG(severity)
 
 #define CHECK_NOTNULL(condition) \
-  if ((condition) == nullptr)    \
-  LOG(FATAL) << "Check Failed: '" #condition << "' Must be non NULL "
+  if ((condition) == nullptr) LOG(FATAL) << "Check Failed: '" #condition << "' Must be non NULL "
 
 #define CHECK(condition) \
   if (!(condition)) LOG(FATAL) << "Check Failed: " #condition << " "
 
-#define CHECK_OP(condition, val1, val2)                                        \
-  if (!((val1)condition(val2)))                                                \
-  LOG(FATAL) << "Check Failed: " #val1 " " #condition " " #val2 " (" << (val1) \
-             << " vs " << (val2) << ") "
+#define CHECK_OP(condition, val1, val2)                                                            \
+  if (!((val1)condition(val2)))                                                                    \
+  LOG(FATAL) << "Check Failed: " #val1 " " #condition " " #val2 " (" << (val1) << " vs " << (val2) \
+             << ") "
 
 #define CHECK_EQ(val1, val2) CHECK_OP(==, val1, val2)
 #define CHECK_NE(val1, val2) CHECK_OP(!=, val1, val2)
@@ -83,8 +82,7 @@ namespace Algorithm {
 
 class LogMessage {
  public:
-  LogMessage(const std::string& severity, const char* file, int line)
-      : severity_(severity) {
+  LogMessage(const std::string& severity, const char* file, int line) : severity_(severity) {
     std::string file_str(file);
     const auto& file_name = file_str.substr(file_str.find_last_of("/\\") + 1);
     stream_ << severity << ": " << file_name << ":" << line << "] ";
@@ -129,15 +127,14 @@ class LogMessage {
     auto func_start = symbol_str.find("_Z");
     if (func_start != std::string::npos) {
       auto func_end = symbol_str.find_first_of(" +", func_start);
-      const auto& func_symbol =
-          symbol_str.substr(func_start, func_end - func_start);
+      const auto& func_symbol = symbol_str.substr(func_start, func_end - func_start);
       int status = 0;
       size_t length = 0;
       auto demangle_func_symbol =
           abi::__cxa_demangle(func_symbol.c_str(), nullptr, &length, &status);
       if (demangle_func_symbol != nullptr && status == 0 && length > 0) {
-        symbol_str = symbol_str.substr(0, func_start) + demangle_func_symbol +
-                     symbol_str.substr(func_end);
+        symbol_str =
+            symbol_str.substr(0, func_start) + demangle_func_symbol + symbol_str.substr(func_end);
       }
       free(demangle_func_symbol);
     }

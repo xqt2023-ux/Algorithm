@@ -21,17 +21,14 @@ namespace Algorithm {
 ALGORITHM_DECLARE_REGISTRY(ParallelRegistry, IParallel, int);
 ALGORITHM_DEFINE_REGISTRY(ParallelRegistry, IParallel, int);
 
-#define REGISTER_PARALLEL(name, ...) \
-  ALGORITHM_REGISTER_CLASS(ParallelRegistry, name, __VA_ARGS__)
+#define REGISTER_PARALLEL(name, ...) ALGORITHM_REGISTER_CLASS(ParallelRegistry, name, __VA_ARGS__)
 
-std::shared_ptr<IParallel> CreateParallel(const std::string& parallel_type,
-                                          int num_threads) {
-  auto parallel = std::shared_ptr<IParallel>(
-      ParallelRegistry()->Create(parallel_type, num_threads));
-  CHECK_NOTNULL(parallel)
-      << "Parallel: " << parallel_type
-      << " is not registered, currently registered parallels: "
-      << Util::format_vector(ParallelRegistry()->Keys(), ", ", "[", "]");
+std::shared_ptr<IParallel> CreateParallel(const std::string& parallel_type, int num_threads) {
+  auto parallel =
+      std::shared_ptr<IParallel>(ParallelRegistry()->Create(parallel_type, num_threads));
+  CHECK_NOTNULL(parallel) << "Parallel: " << parallel_type
+                          << " is not registered, currently registered parallels: "
+                          << Util::format_vector(ParallelRegistry()->Keys(), ", ", "[", "]");
 
   return parallel;
 }
@@ -39,8 +36,7 @@ std::shared_ptr<IParallel> CreateParallel(const std::string& parallel_type,
 class ThreadPoolParallel : public IParallel {
  public:
   explicit ThreadPoolParallel(int num_threads) {
-    int system_thread_num =
-        static_cast<int>(std::thread::hardware_concurrency());
+    int system_thread_num = static_cast<int>(std::thread::hardware_concurrency());
 
     if (num_threads < 0) {
       num_threads = system_thread_num;
@@ -53,8 +49,7 @@ class ThreadPoolParallel : public IParallel {
     thread_pool_ = std::make_shared<ThreadPool>(num_threads);
   }
 
-  void Run(int begin, int end, int step,
-           const std::function<void(int)>& func) override {
+  void Run(int begin, int end, int step, const std::function<void(int)>& func) override {
     if (thread_pool_->empty()) {
       for (int n = begin; n < end; n += step) {
         func(n);
@@ -67,8 +62,7 @@ class ThreadPoolParallel : public IParallel {
       futures.reserve(partitions.size());
       for (const auto& partition : partitions) {
         futures.push_back(thread_pool_->enqueue(
-            [](const std::vector<int>& partition,
-               const std::function<void(int)>& f) {
+            [](const std::vector<int>& partition, const std::function<void(int)>& f) {
               for (const auto& n : partition) {
                 f(n);
               }
@@ -87,16 +81,13 @@ class ThreadPoolParallel : public IParallel {
   }
 
  private:
-  static std::vector<std::vector<int>> partitioner(int begin, int end, int step,
-                                                   int num_threads) {
+  static std::vector<std::vector<int>> partitioner(int begin, int end, int step, int num_threads) {
     int total_task_count = (end - begin) / step;
-    CHECK_GE(total_task_count, 0)
-        << "Infinite loop condition with begin: " << begin << " end: " << end
-        << " step: " << step;
+    CHECK_GE(total_task_count, 0) << "Infinite loop condition with begin: " << begin
+                                  << " end: " << end << " step: " << step;
     std::vector<std::vector<int>> partitions;
     partitions.reserve(num_threads);
-    for (size_t thread = 0; begin < end;
-         begin += step, thread = (thread + 1) % num_threads) {
+    for (size_t thread = 0; begin < end; begin += step, thread = (thread + 1) % num_threads) {
       if (thread >= partitions.size()) {
         partitions.emplace_back();
       }
@@ -124,8 +115,7 @@ class OpenMPParallel : public IParallel {
     }
   }
 
-  void Run(int begin, int end, int step,
-           const std::function<void(int)>& func) override {
+  void Run(int begin, int end, int step, const std::function<void(int)>& func) override {
     omp_set_num_threads(num_threads_);
 
 #pragma omp parallel for
@@ -153,15 +143,13 @@ class TBBParallel : public IParallel {
       num_threads = 1;
     } else {
       num_threads =
-          std::min(num_threads,
-                   static_cast<int>(tbb::this_task_arena::max_concurrency()));
+          std::min(num_threads, static_cast<int>(tbb::this_task_arena::max_concurrency()));
     }
 
     task_arena_ = std::make_shared<tbb::task_arena>(num_threads);
   }
 
-  void Run(int begin, int end, int step,
-           const std::function<void(int)>& func) override {
+  void Run(int begin, int end, int step, const std::function<void(int)>& func) override {
     task_arena_->execute([&] { tbb::parallel_for(begin, end, step, func); });
   }
 

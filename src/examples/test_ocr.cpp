@@ -12,11 +12,9 @@ int main(int argc, char const* argv[]) {
 
   const auto& meta_net_data = load_model(options);
   auto argument = get_common_argument(options);
-  argument.AddRepeatedArgument<std::string>("categories",
-                                            {"feature1", "feature2"});
+  argument.AddRepeatedArgument<std::string>("categories", {"feature1", "feature2"});
 
-  OCR ocr(meta_net_data.data(), static_cast<int>(meta_net_data.size()),
-          argument);
+  OCR ocr(meta_net_data.data(), static_cast<int>(meta_net_data.size()), argument);
 
   const auto& im_mat = std::make_shared<cv::Mat>(cv::imread(im_file));
 
@@ -25,9 +23,8 @@ int main(int argc, char const* argv[]) {
   std::vector<std::map<std::string, VecFloat>> Gvalues;
   for (int n = 0; n < loop_count; ++n) {
     if (run_async) {
-      const std::function<void(
-          const VecString&, const std::vector<VecFloat>&,
-          const std::vector<std::map<std::string, VecFloat>>&)>& callback =
+      const std::function<void(const VecString&, const std::vector<VecFloat>&,
+                               const std::vector<std::map<std::string, VecFloat>>&)>& callback =
           [&Gcontents, &Gscores, &Gvalues, n, loop_count](
               const VecString& contents, const std::vector<VecFloat>& scores,
               const std::vector<std::map<std::string, VecFloat>>& values) {

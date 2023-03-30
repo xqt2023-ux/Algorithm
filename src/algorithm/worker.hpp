@@ -7,19 +7,16 @@ namespace Algorithm {
 
 class Worker {
  public:
-  explicit Worker(int num_threads = 1) {
-    thread_pool_ = std::make_shared<ThreadPool>(num_threads);
-  }
+  explicit Worker(int num_threads = 1) { thread_pool_ = std::make_shared<ThreadPool>(num_threads); }
 
   template <typename F, typename... Args>
   void enqueue(F&& f, Args&&... args) {
     std::unique_lock<std::mutex> lock{lock_};
     if (thread_pool_->empty()) {
-      sync_tasks_.push(std::move(
-          std::bind(std::forward<F>(f), std::forward<Args>(args)...)));
+      sync_tasks_.push(std::move(std::bind(std::forward<F>(f), std::forward<Args>(args)...)));
     } else {
-      async_tasks_.push(std::move(thread_pool_->enqueue(
-          std::forward<F>(f), std::forward<Args>(args)...)));
+      async_tasks_.push(
+          std::move(thread_pool_->enqueue(std::forward<F>(f), std::forward<Args>(args)...)));
     }
   }
 
@@ -49,13 +46,9 @@ class Worker {
     std::swap(sync_tasks_, empty_sync_tasks);
   }
 
-  size_t size() const {
-    return thread_pool_->empty() ? sync_tasks_.size() : async_tasks_.size();
-  }
+  size_t size() const { return thread_pool_->empty() ? sync_tasks_.size() : async_tasks_.size(); }
 
-  bool empty() const {
-    return thread_pool_->empty() ? sync_tasks_.empty() : async_tasks_.empty();
-  }
+  bool empty() const { return thread_pool_->empty() ? sync_tasks_.empty() : async_tasks_.empty(); }
 
  private:
   std::mutex lock_;

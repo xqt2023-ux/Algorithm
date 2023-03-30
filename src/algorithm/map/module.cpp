@@ -17,16 +17,14 @@ DEFINE_MAP_MODULE_RUN_FUNCTION(const cv::Mat& im_mat, const VecBoxF& boxes,
   method_->Predict(im_mats, &maps);
 }
 
-DEFINE_MAP_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
-                               std::vector<cv::Mat>& maps) {
+DEFINE_MAP_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats, std::vector<cv::Mat>& maps) {
   maps.clear();
 
   method_->Predict(im_mats, &maps);
 }
 
-DEFINE_MAP_MODULE_RUN_FUNCTION(
-    const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
-    const CallbackFunc& callback_func) {
+DEFINE_MAP_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
+                               const CallbackFunc& callback_func) {
   method_->PredictAsync(im_mats, callback_func);
 }
 

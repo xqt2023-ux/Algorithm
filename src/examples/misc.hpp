@@ -17,13 +17,11 @@ namespace Algorithm {
 inline cxxopts::ParseResult parse_options(int argc, char const* argv[]) {
   cxxopts::Options options(argv[0]);
 
-  options.add_options("common")("model_file", "",
-                                cxxopts::value<std::string>())(
-      "im_file", "", cxxopts::value<std::string>())(
-      "net_id", "", cxxopts::value<int>()->default_value("-1"))(
+  options.add_options("common")("model_file", "", cxxopts::value<std::string>())(
+      "im_file", "", cxxopts::value<std::string>())("net_id", "",
+                                                    cxxopts::value<int>()->default_value("-1"))(
       "method", "", cxxopts::value<std::string>()->default_value(""))(
-      "backend_type", "",
-      cxxopts::value<std::string>()->default_value("Native"))(
+      "backend_type", "", cxxopts::value<std::string>()->default_value("Native"))(
       "device_id", "", cxxopts::value<int>()->default_value("0"))(
       "max_batch_size", "", cxxopts::value<int>()->default_value("-1"))(
       "batch_size", "", cxxopts::value<int>()->default_value("1"))(
@@ -31,8 +29,7 @@ inline cxxopts::ParseResult parse_options(int argc, char const* argv[]) {
       "use_fp16", "", cxxopts::value<bool>()->default_value("false"))(
       "enable_profiler", "", cxxopts::value<bool>()->default_value("true"))(
       "cache_engine", "", cxxopts::value<bool>()->default_value("false"))(
-      "cache_engine_dir", "",
-      cxxopts::value<std::string>()->default_value("/tmp"))(
+      "cache_engine_dir", "", cxxopts::value<std::string>()->default_value("/tmp"))(
       "run_async", "", cxxopts::value<bool>()->default_value("false"));
 
   return options.parse(argc, argv);
@@ -53,21 +50,17 @@ inline Argument get_common_argument(const cxxopts::ParseResult& options) {
 
   Argument argument;
   argument.AddSingleArgument<int>("net_id", options["net_id"].as<int>());
-  argument.AddSingleArgument<std::string>("method",
-                                          options["method"].as<std::string>());
-  argument.AddSingleArgument<std::string>(
-      "backend_type", options["backend_type"].as<std::string>());
+  argument.AddSingleArgument<std::string>("method", options["method"].as<std::string>());
+  argument.AddSingleArgument<std::string>("backend_type",
+                                          options["backend_type"].as<std::string>());
   argument.AddSingleArgument<int>("device_id", options["device_id"].as<int>());
   argument.AddSingleArgument<int>(
-      "max_batch_size",
-      max_batch_size > 0 ? max_batch_size : options["batch_size"].as<int>());
+      "max_batch_size", max_batch_size > 0 ? max_batch_size : options["batch_size"].as<int>());
   argument.AddSingleArgument<bool>("use_fp16", options["use_fp16"].as<bool>());
-  argument.AddSingleArgument<bool>("enable_profiler",
-                                   options["enable_profiler"].as<bool>());
-  argument.AddSingleArgument<bool>("cache_engine",
-                                   options["cache_engine"].as<bool>());
-  argument.AddSingleArgument<std::string>(
-      "cache_engine_dir", options["cache_engine_dir"].as<std::string>());
+  argument.AddSingleArgument<bool>("enable_profiler", options["enable_profiler"].as<bool>());
+  argument.AddSingleArgument<bool>("cache_engine", options["cache_engine"].as<bool>());
+  argument.AddSingleArgument<std::string>("cache_engine_dir",
+                                          options["cache_engine_dir"].as<std::string>());
   argument.AddSingleArgument<int>("max_pipeline_thread", 1);
 
   return argument;
@@ -105,26 +98,21 @@ inline std::shared_ptr<sm_image> cv_mat_to_sm_image(
 
   if (image_format == sm_image_format_bgr_888) {
     for (int h = 0; h < dst->height; ++h) {
-      std::memcpy(dst->data[0] + h * dst->stride, src->ptr<uchar>(h),
-                  3 * dst->width);
+      std::memcpy(dst->data[0] + h * dst->stride, src->ptr<uchar>(h), 3 * dst->width);
     }
   } else if (image_format == sm_image_format_nv12) {
     cv::Mat src_nv12;
     cv::cvtColor(*src, src_nv12, cv::COLOR_BGR2YUV_IYUV);
     cv::merge(
-        std::vector<cv::Mat>{
-            src_nv12.rowRange(src->rows, src->rows * 5 / 4).clone(),
-            src_nv12.rowRange(src->rows * 5 / 4, src->rows * 3 / 2).clone()},
-        cv::Mat(src->rows / 4, src->cols, CV_8UC2,
-                src_nv12.data + src->rows * src_nv12.step));
+        std::vector<cv::Mat>{src_nv12.rowRange(src->rows, src->rows * 5 / 4).clone(),
+                             src_nv12.rowRange(src->rows * 5 / 4, src->rows * 3 / 2).clone()},
+        cv::Mat(src->rows / 4, src->cols, CV_8UC2, src_nv12.data + src->rows * src_nv12.step));
 
     for (int h = 0; h < dst->height; ++h) {
-      std::memcpy(dst->data[0] + h * dst->stride, src_nv12.ptr<uchar>(h),
-                  dst->width);
+      std::memcpy(dst->data[0] + h * dst->stride, src_nv12.ptr<uchar>(h), dst->width);
     }
     for (int h = 0; h < dst->height / 2; ++h) {
-      std::memcpy(dst->data[1] + h * dst->stride,
-                  src_nv12.ptr<uchar>(dst->height + h), dst->width);
+      std::memcpy(dst->data[1] + h * dst->stride, src_nv12.ptr<uchar>(dst->height + h), dst->width);
     }
   }
 

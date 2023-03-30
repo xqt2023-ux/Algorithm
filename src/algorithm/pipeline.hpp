@@ -15,8 +15,7 @@ class IResizePipeLine : public IPipeLine {
     left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 1);
     is_bgr_ = argument.GetSingleArgument<bool>("is_bgr", true);
     to_float_ = argument.GetSingleArgument<bool>("to_float", true);
-    padding_value_ =
-        argument.GetRepeatedArgument<float>("padding_value", {0, 0, 0});
+    padding_value_ = argument.GetRepeatedArgument<float>("padding_value", {0, 0, 0});
   }
 
   int NumOutput() const override { return 1; }
@@ -35,43 +34,33 @@ namespace Algorithm {
 
 template <int b_idx, int u_idx>
 void bgr_to_yuv(const float* bgr, std::uint8_t* yuv) {
-  yuv[0] = static_cast<std::uint8_t>(
-      std::min(std::max(std::round(0.098 * bgr[b_idx] + 0.504 * bgr[1] +
-                                   0.257 * bgr[2 - b_idx] + 16),
-                        0.),
-               255.));
-  yuv[1 + u_idx] = static_cast<std::uint8_t>(
-      std::min(std::max(std::round(0.439 * bgr[b_idx] - 0.291 * bgr[1] -
-                                   0.148 * bgr[2 - b_idx] + 128),
-                        0.),
-               255.));
-  yuv[2 - u_idx] = static_cast<std::uint8_t>(
-      std::min(std::max(std::round(-0.071 * bgr[b_idx] - 0.368 * bgr[1] +
-                                   0.439 * bgr[2 - b_idx] + 128),
-                        0.),
-               255.));
+  yuv[0] = static_cast<std::uint8_t>(std::min(
+      std::max(std::round(0.098 * bgr[b_idx] + 0.504 * bgr[1] + 0.257 * bgr[2 - b_idx] + 16), 0.),
+      255.));
+  yuv[1 + u_idx] = static_cast<std::uint8_t>(std::min(
+      std::max(std::round(0.439 * bgr[b_idx] - 0.291 * bgr[1] - 0.148 * bgr[2 - b_idx] + 128), 0.),
+      255.));
+  yuv[2 - u_idx] = static_cast<std::uint8_t>(std::min(
+      std::max(std::round(-0.071 * bgr[b_idx] - 0.368 * bgr[1] + 0.439 * bgr[2 - b_idx] + 128), 0.),
+      255.));
 }
 
 class ISMCVResizePipeLine : public IResizePipeLine {
  public:
-  explicit ISMCVResizePipeLine(const Argument& argument)
-      : IResizePipeLine(argument) {
-    pipeline_info_ =
-        argument.GetSingleArgument<std::string>("pipeline_info", "");
+  explicit ISMCVResizePipeLine(const Argument& argument) : IResizePipeLine(argument) {
+    pipeline_info_ = argument.GetSingleArgument<std::string>("pipeline_info", "");
   }
 
   int NumInput() const override { return 2; }
 
-  void Run(const std::vector<const void*> inputs,
-           std::vector<void*> outputs) override {
+  void Run(const std::vector<const void*> inputs, std::vector<void*> outputs) override {
     CHECK_EQ(inputs.size(), NumInput());
     CHECK_EQ(outputs.size(), NumOutput());
 
     const auto& im_src = *static_cast<const sm_image*>(inputs[0]);
 
     CHECK_NOTNULL(im_src.data[0]);
-    CHECK(im_src.format == sm_image_format_gray ||
-          im_src.format == sm_image_format_bgr_888 ||
+    CHECK(im_src.format == sm_image_format_gray || im_src.format == sm_image_format_bgr_888 ||
           im_src.format == sm_image_format_nv12);
 
     std::shared_ptr<sm_image> im_dst;
@@ -113,21 +102,18 @@ class ISMCVResizePipeLine : public IResizePipeLine {
       im_dst = crop_resize_pad_->MakeSMImage(height_, width_, im_src.format);
 
       crop_resize_pad_->Run(sm_vision_crop_resize_pad, &im_src, im_dst.get(),
-                            sm_rect_i{0, 0, im_src.width, im_src.height},
-                            sm_inter_type_bilinear, top, bottom, left, right,
-                            sm_border_type_constant, pad_val);
+                            sm_rect_i{0, 0, im_src.width, im_src.height}, sm_inter_type_bilinear,
+                            top, bottom, left, right, sm_border_type_constant, pad_val);
     } else {
       im_dst = resize_->MakeSMImage(height_, width_, im_src.format);
 
-      resize_->Run(sm_vision_resize, &im_src, im_dst.get(),
-                   sm_inter_type_bilinear);
+      resize_->Run(sm_vision_resize, &im_src, im_dst.get(), sm_inter_type_bilinear);
     }
 
     ConvertData(im_dst, outputs[0], const_cast<void*>(inputs[1]));
   }
 
-  virtual void ConvertData(const std::shared_ptr<sm_image>& src, void* dst,
-                           void* ctx) = 0;
+  virtual void ConvertData(const std::shared_ptr<sm_image>& src, void* dst, void* ctx) = 0;
 
  protected:
   std::string pipeline_info_;

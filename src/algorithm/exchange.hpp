@@ -40,8 +40,7 @@ struct ICallbackExchange : public IExchange {
 
 template <typename F, typename T>
 struct IMethodExchange : public ICallbackExchange<F> {
-  explicit IMethodExchange(
-      const std::shared_ptr<ICallbackExchange<F>>& exchange) {
+  explicit IMethodExchange(const std::shared_ptr<ICallbackExchange<F>>& exchange) {
     static_cast<ICallbackExchange<F>&>(*this) = *exchange;
   }
 

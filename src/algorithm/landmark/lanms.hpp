@@ -37,8 +37,7 @@ inline float poly_iou(const Polygon& a, const Polygon& b) {
   return std::abs(inter_area) / std::max(std::abs(uni_area), 1.0f);
 }
 
-inline bool should_merge(const Polygon& a, const Polygon& b,
-                         float iou_threshold) {
+inline bool should_merge(const Polygon& a, const Polygon& b, float iou_threshold) {
   return poly_iou(a, b) > iou_threshold;
 }
 
@@ -46,11 +45,9 @@ inline double Length(const cl::Path& poly) {
   double length = 0;
   for (int i = 0; i < poly.size(); i++) {
     if (i < poly.size() - 1) {
-      length += sqrt(pow((poly[i + 1].X - poly[i].X), 2) +
-                     pow((poly[i + 1].Y - poly[i].Y), 2));
+      length += sqrt(pow((poly[i + 1].X - poly[i].X), 2) + pow((poly[i + 1].Y - poly[i].Y), 2));
     } else {
-      length += sqrt(pow((poly[0].X - poly[i].X), 2) +
-                     pow((poly[0].Y - poly[i].Y), 2));
+      length += sqrt(pow((poly[0].X - poly[i].X), 2) + pow((poly[0].Y - poly[i].Y), 2));
     }
   }
   return length;
@@ -176,15 +173,13 @@ class PolyMerger {
 /**
  * The standard NMS algorithm.
  */
-inline std::vector<Polygon> standard_nms(std::vector<Polygon>& polys,
-                                         float iou_threshold) {
+inline std::vector<Polygon> standard_nms(std::vector<Polygon>& polys, float iou_threshold) {
   size_t n = polys.size();
   if (n == 0) return {};
   std::vector<size_t> indices(n);
   std::iota(std::begin(indices), std::end(indices), 0);
-  std::sort(std::begin(indices), std::end(indices), [&](size_t i, size_t j) {
-    return polys[i].score > polys[j].score;
-  });
+  std::sort(std::begin(indices), std::end(indices),
+            [&](size_t i, size_t j) { return polys[i].score > polys[j].score; });
 
   std::vector<size_t> keep;
   while (indices.size()) {
@@ -205,8 +200,7 @@ inline std::vector<Polygon> standard_nms(std::vector<Polygon>& polys,
   return ret;
 }
 
-inline std::vector<Polygon> merge_quadrangle_n9(const float* data, size_t n,
-                                                float iou_threshold) {
+inline std::vector<Polygon> merge_quadrangle_n9(const float* data, size_t n, float iou_threshold) {
   using cInt = cl::cInt;
 
   // first pass

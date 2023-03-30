@@ -13,8 +13,7 @@ int main(int argc, char const* argv[]) {
   const auto& meta_net_data = load_model(options);
   auto argument = get_common_argument(options);
 
-  Landmark landmark(meta_net_data.data(),
-                    static_cast<int>(meta_net_data.size()), argument);
+  Landmark landmark(meta_net_data.data(), static_cast<int>(meta_net_data.size()), argument);
 
   const auto& im_mat = std::make_shared<cv::Mat>(cv::imread(im_file));
 
@@ -22,8 +21,7 @@ int main(int argc, char const* argv[]) {
   for (int n = 0; n < loop_count; ++n) {
     if (run_async) {
       const std::function<void(const std::vector<VecPolygonF>&)>& callback =
-          [&Gpolygons, n,
-           loop_count](const std::vector<VecPolygonF>& polygons) {
+          [&Gpolygons, n, loop_count](const std::vector<VecPolygonF>& polygons) {
             if (n == loop_count - 1) {
               Gpolygons = polygons;
             }
@@ -51,8 +49,7 @@ int main(int argc, char const* argv[]) {
     for (const auto& point : polygon.points) {
       points.emplace_back(static_cast<int>(point.x), static_cast<int>(point.y));
     }
-    cv::polylines(im_mat_show, {points}, true,
-                  cv::Scalar(color_b, color_g, color_r), 2);
+    cv::polylines(im_mat_show, {points}, true, cv::Scalar(color_b, color_g, color_r), 2);
   }
   cv::imwrite("result.jpg", im_mat_show);
 

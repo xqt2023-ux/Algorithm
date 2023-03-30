@@ -7,16 +7,13 @@ namespace Algorithm {
 
 class ExtractFeature final : public IExtractMethod {
  public:
-  ExtractFeature(const tron::MetaNetParam& meta_net_param,
-                 const Argument& argument);
+  ExtractFeature(const tron::MetaNetParam& meta_net_param, const Argument& argument);
 
   VecString GetNetworkInputNames() const override { return {in_str_}; }
 
   VecString GetNetworkInputTypes() const override { return {in_type_}; }
 
-  std::vector<VecInt> GetNetworkInputShapes() const override {
-    return {in_shape_};
-  }
+  std::vector<VecInt> GetNetworkInputShapes() const override { return {in_shape_}; }
 
   void Predict(const std::vector<cv::Mat>& im_mats,
                std::vector<std::map<std::string, VecFloat>>* Gvalues,

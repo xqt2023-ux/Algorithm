@@ -13,8 +13,7 @@ int main(int argc, char const* argv[]) {
   const auto& meta_net_data = load_model(options);
   auto argument = get_common_argument(options);
 
-  Hoi hoi(meta_net_data.data(), static_cast<int>(meta_net_data.size()),
-          argument);
+  Hoi hoi(meta_net_data.data(), static_cast<int>(meta_net_data.size()), argument);
 
   const auto& im_mat = std::make_shared<cv::Mat>(cv::imread(im_file));
 
@@ -62,8 +61,8 @@ int main(int argc, char const* argv[]) {
 
     VecString hoi_name = {"smoke", "call", "phone", "read", "computer"};
 
-    cv::putText(im_mat_show, hoi_name[rel.label], cv::Point2i(rel_x, rel_y), 1,
-                1, cv::Scalar(0, 255, 0));
+    cv::putText(im_mat_show, hoi_name[rel.label], cv::Point2i(rel_x, rel_y), 1, 1,
+                cv::Scalar(0, 255, 0));
 
     cv::line(im_mat_show, cv::Point2i(obj_x, obj_y), cv::Point2i(sub_x, sub_y),
              cv::Scalar(0, 0, 255), 2);
@@ -76,20 +75,13 @@ int main(int argc, char const* argv[]) {
                   cv::Point2f(rel.box_sub.xmax, rel.box_sub.ymax),
                   cv::Scalar(color_b_sub, color_g_sub, color_r_sub), 2);
 
-    LOG(INFO) << "\nxmin_sub = " << rel.box_sub.xmin
-              << ", ymin_sub = " << rel.box_sub.ymin
-              << ", xmax_sub = " << rel.box_sub.xmax
-              << ", ymax_sub = " << rel.box_sub.ymax
-              << ", label_sub = " << rel.box_sub.label
-              << ", score_sub = " << rel.box_sub.score
-              << "\nxmin_obj = " << rel.box_obj.xmin
-              << ", ymin_obj = " << rel.box_obj.ymin
-              << ", xmax_obj = " << rel.box_obj.xmax
-              << ", ymax_obj = " << rel.box_obj.ymax
-              << ", label_obj = " << rel.box_obj.label
-              << ", score_obj = " << rel.box_obj.score
-              << ",\nlabel_rel = " << rel.label
-              << ", score_rel = " << rel.score;
+    LOG(INFO) << "\nxmin_sub = " << rel.box_sub.xmin << ", ymin_sub = " << rel.box_sub.ymin
+              << ", xmax_sub = " << rel.box_sub.xmax << ", ymax_sub = " << rel.box_sub.ymax
+              << ", label_sub = " << rel.box_sub.label << ", score_sub = " << rel.box_sub.score
+              << "\nxmin_obj = " << rel.box_obj.xmin << ", ymin_obj = " << rel.box_obj.ymin
+              << ", xmax_obj = " << rel.box_obj.xmax << ", ymax_obj = " << rel.box_obj.ymax
+              << ", label_obj = " << rel.box_obj.label << ", score_obj = " << rel.box_obj.score
+              << ",\nlabel_rel = " << rel.label << ", score_rel = " << rel.score;
   }
   cv::imwrite("result.jpg", im_mat_show);
 

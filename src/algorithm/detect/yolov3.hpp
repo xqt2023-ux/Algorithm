@@ -7,29 +7,23 @@ namespace Algorithm {
 
 class DetectYOLOV3 final : public IDetectMethod {
  public:
-  DetectYOLOV3(const tron::MetaNetParam& meta_net_param,
-               const Argument& argument);
+  DetectYOLOV3(const tron::MetaNetParam& meta_net_param, const Argument& argument);
 
   VecString GetNetworkInputNames() const override { return {in_str_}; }
 
   VecString GetNetworkInputTypes() const override { return {in_type_}; }
 
-  std::vector<VecInt> GetNetworkInputShapes() const override {
-    return {in_shape_};
-  }
+  std::vector<VecInt> GetNetworkInputShapes() const override { return {in_shape_}; }
 
-  void Predict(const std::vector<cv::Mat>& im_mats,
-               std::vector<VecBoxF>* Gboxes) override;
+  void Predict(const std::vector<cv::Mat>& im_mats, std::vector<VecBoxF>* Gboxes) override;
 
 #if defined(USE_SMCV)
-  void Predict(const std::vector<sm_image>& im_srcs,
-               std::vector<VecBoxF>* Gboxes) override;
+  void Predict(const std::vector<sm_image>& im_srcs, std::vector<VecBoxF>* Gboxes) override;
 #endif
 
  private:
   void Process(const std::map<std::string, void*>& data_map,
-               const std::map<std::string, VecInt>& shape_map,
-               std::vector<VecBoxF>* Bboxes);
+               const std::map<std::string, VecInt>& shape_map, std::vector<VecBoxF>* Bboxes);
 
   void AmendBoxes(const VecSizeI& im_sizes, std::vector<VecBoxF>* Gboxes) const;
 

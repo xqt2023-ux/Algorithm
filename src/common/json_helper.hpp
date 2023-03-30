@@ -46,29 +46,24 @@ namespace Algorithm {
   out << ",";                                                           \
   JSON_DICT_ENTRY(out, prefix, T8)
 
-#define JSON_ENTRIES_GET_MACRO(ph1, ph2, ph3, ph4, ph5, ph6, ph7, ph8, NAME, \
-                               ...)                                          \
-  NAME
+#define JSON_ENTRIES_GET_MACRO(ph1, ph2, ph3, ph4, ph5, ph6, ph7, ph8, NAME, ...) NAME
 // workaround due to the way VC handles "..."
 #define JSON_ENTRIES_GET_MACRO_(tuple) JSON_ENTRIES_GET_MACRO tuple
-#define JSON_DICT_ENTRIES(out, prefix, ...)                        \
-  out << "{";                                                      \
-  JSON_ENTRIES_GET_MACRO_(                                         \
-      (__VA_ARGS__, JSON_DICT_ENTRIES8, JSON_DICT_ENTRIES7,        \
-       JSON_DICT_ENTRIES6, JSON_DICT_ENTRIES5, JSON_DICT_ENTRIES4, \
-       JSON_DICT_ENTRIES3, JSON_DICT_ENTRIES2, JSON_DICT_ENTRY))   \
-  (out, prefix, __VA_ARGS__);                                      \
+#define JSON_DICT_ENTRIES(out, prefix, ...)                                            \
+  out << "{";                                                                          \
+  JSON_ENTRIES_GET_MACRO_((__VA_ARGS__, JSON_DICT_ENTRIES8, JSON_DICT_ENTRIES7,        \
+                           JSON_DICT_ENTRIES6, JSON_DICT_ENTRIES5, JSON_DICT_ENTRIES4, \
+                           JSON_DICT_ENTRIES3, JSON_DICT_ENTRIES2, JSON_DICT_ENTRY))   \
+  (out, prefix, __VA_ARGS__);                                                          \
   out << "}"
 
-#define DEFINE_JSON_SERIALIZATION(...)            \
-  std::string json_state() const {                \
-    std::stringstream out;                        \
-    JSON_DICT_ENTRIES(out, *this, __VA_ARGS__);   \
-    return out.str();                             \
-  }                                               \
-  void json_state(std::stringstream& out) const { \
-    JSON_DICT_ENTRIES(out, *this, __VA_ARGS__);   \
-  }
+#define DEFINE_JSON_SERIALIZATION(...)          \
+  std::string json_state() const {              \
+    std::stringstream out;                      \
+    JSON_DICT_ENTRIES(out, *this, __VA_ARGS__); \
+    return out.str();                           \
+  }                                             \
+  void json_state(std::stringstream& out) const { JSON_DICT_ENTRIES(out, *this, __VA_ARGS__); }
 
 template <typename>
 class JsonForwarder;
@@ -78,13 +73,9 @@ inline void json_encode(std::stringstream& out, const T& t) {
   out << t;
 }
 
-inline void json_encode(std::stringstream& out, const std::string& t) {
-  out << "\"" << t << "\"";
-}
+inline void json_encode(std::stringstream& out, const std::string& t) { out << "\"" << t << "\""; }
 
-inline void json_encode(std::stringstream& out, const char* t) {
-  out << "\"" << t << "\"";
-}
+inline void json_encode(std::stringstream& out, const char* t) { out << "\"" << t << "\""; }
 
 template <typename T>
 inline void json_encode_iterable(std::stringstream& out, const T& t) {
@@ -102,11 +93,9 @@ template <typename T>
 inline void json_encode_map(std::stringstream& out, const T& t) {
   out << "{";
   for (auto it = t.begin(); it != t.end(); ++it) {
-    JsonForwarder<typename std::decay<decltype(it->first)>::type>::encode(
-        out, it->first);
+    JsonForwarder<typename std::decay<decltype(it->first)>::type>::encode(out, it->first);
     out << ":";
-    JsonForwarder<typename std::decay<decltype(it->second)>::type>::encode(
-        out, it->second);
+    JsonForwarder<typename std::decay<decltype(it->second)>::type>::encode(out, it->second);
     if (std::next(it) != t.end()) {
       out << ",";
     }
@@ -125,8 +114,7 @@ inline void json_encode(std::stringstream& out, const std::set<T>& t) {
 }
 
 template <typename T1, typename T2>
-inline void json_encode(std::stringstream& out,
-                        const std::unordered_map<T1, T2>& t) {
+inline void json_encode(std::stringstream& out, const std::unordered_map<T1, T2>& t) {
   json_encode_map(out, t);
 }
 
@@ -166,20 +154,16 @@ class JsonForwarder {
  private:
   // check if C has C.json_state(sstream&) function
   template <typename C>
-  static auto check_json_state(C*) ->
-      typename std::is_same<decltype(std::declval<C>().json_state(
-                                std::declval<std::stringstream&>())),
-                            void>::type;
+  static auto check_json_state(C*) -> typename std::is_same<
+      decltype(std::declval<C>().json_state(std::declval<std::stringstream&>())), void>::type;
 
   template <typename>
   static std::false_type check_json_state(...);
 
   // check if C has C->json_state(sstream&) function
   template <typename C>
-  static auto p_check_json_state(C*) ->
-      typename std::is_same<decltype(std::declval<C>()->json_state(
-                                std::declval<std::stringstream&>())),
-                            void>::type;
+  static auto p_check_json_state(C*) -> typename std::is_same<
+      decltype(std::declval<C>()->json_state(std::declval<std::stringstream&>())), void>::type;
 
   template <typename>
   static std::false_type p_check_json_state(...);
@@ -187,20 +171,16 @@ class JsonForwarder {
   using has_json_state = decltype(check_json_state<T>(0));
   using p_has_json_state = decltype(p_check_json_state<T>(0));
 
-  static void encode_inner(std::stringstream& out, const T& t, std::true_type,
-                           std::false_type) {
+  static void encode_inner(std::stringstream& out, const T& t, std::true_type, std::false_type) {
     t.json_state(out);
   }
-  static void encode_inner(std::stringstream& out, const T& t, std::false_type,
-                           std::true_type) {
+  static void encode_inner(std::stringstream& out, const T& t, std::false_type, std::true_type) {
     t->json_state(out);
   }
-  static void encode_inner(std::stringstream& out, const T& t, std::true_type,
-                           std::true_type) {
+  static void encode_inner(std::stringstream& out, const T& t, std::true_type, std::true_type) {
     t->json_state(out);
   }
-  static void encode_inner(std::stringstream& out, const T& t, std::false_type,
-                           std::false_type) {
+  static void encode_inner(std::stringstream& out, const T& t, std::false_type, std::false_type) {
     json_encode(out, t);
   }
 };

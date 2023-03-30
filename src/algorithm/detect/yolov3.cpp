@@ -2,11 +2,9 @@
 
 namespace Algorithm {
 
-DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam& meta_net_param,
-                           const Argument& argument)
+DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam& meta_net_param, const Argument& argument)
     : IDetectMethod(argument) {
-  net_.LoadXModel(ParamToBuffer(meta_net_param.network(0)),
-                  GetArgument(argument));
+  net_.LoadXModel(ParamToBuffer(meta_net_param.network(0)), GetArgument(argument));
 
   const auto& inputs = net_.Inputs();
   CHECK_EQ(inputs.size(), 1);
@@ -30,18 +28,16 @@ DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam& meta_net_param,
   num_classes_ = argument_.GetSingleArgument<int>("num_classes", 80);
   threshold_ = argument_.GetRepeatedArgument<float>("threshold");
   if (threshold_.empty()) {
-    threshold_ = VecFloat(
-        num_classes_, argument_.GetSingleArgument<float>("threshold", 0.9f));
+    threshold_ = VecFloat(num_classes_, argument_.GetSingleArgument<float>("threshold", 0.9f));
   }
   CHECK_EQ(threshold_.size(), num_classes_);
   nms_threshold_ = argument_.GetSingleArgument<float>("nms_threshold", 0.3f);
-  output_max_score_ =
-      argument_.GetSingleArgument<bool>("output_max_score", true);
+  output_max_score_ = argument_.GetSingleArgument<bool>("output_max_score", true);
   is_bgr_ = argument_.GetSingleArgument<bool>("is_bgr", false);
   keep_ratio_ = argument_.GetSingleArgument<bool>("keep_ratio", true);
   align_center_ = argument_.GetSingleArgument<bool>("align_center", true);
-  padding_value_ = argument_.GetRepeatedArgument<float>(
-      "padding_value", {103.53f, 116.28f, 123.675f});
+  padding_value_ =
+      argument_.GetRepeatedArgument<float>("padding_value", {103.53f, 116.28f, 123.675f});
 
   left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 1);
 
@@ -55,23 +51,19 @@ DetectYOLOV3::DetectYOLOV3(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 #if defined(USE_SMCV)
-  pipeline_argument.AddSingleArgument<std::string>("pipeline_info",
-                                                   pipeline_info_);
+  pipeline_argument.AddSingleArgument<std::string>("pipeline_info", pipeline_info_);
   SetSMCVPipeLine(CreatePipeLine(pipeline_type_, pipeline_argument));
 #endif
 }
 
-void DetectYOLOV3::Predict(const std::vector<cv::Mat>& im_mats,
-                           std::vector<VecBoxF>* Gboxes) {
+void DetectYOLOV3::Predict(const std::vector<cv::Mat>& im_mats, std::vector<VecBoxF>* Gboxes) {
   auto in_data = AllocateData<std::uint8_t>(im_mats.size() * num_data_);
 
   VecSizeI im_sizes;
   for (int n = 0; n < im_mats.size(); ++n) {
     const auto& im_mat = im_mats[n];
     worker_->enqueue(
-        [this](const cv::Mat& im_mat, void* data) {
-          ocv_pipeline_->Run({&im_mat}, {data});
-        },
+        [this](const cv::Mat& im_mat, void* data) { ocv_pipeline_->Run({&im_mat}, {data}); },
         im_mat, in_data.get() + n * num_data_);
     im_sizes.emplace_back(im_mat.cols, im_mat.rows);
   }
@@ -80,8 +72,7 @@ void DetectYOLOV3::Predict(const std::vector<cv::Mat>& im_mats,
   while (count < im_mats.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     std::vector<VecBoxF> Bboxes;
-    Process({{in_str_, in_data.get() + count * num_data_}},
-            {{in_str_, in_shape_}}, &Bboxes);
+    Process({{in_str_, in_data.get() + count * num_data_}}, {{in_str_, in_shape_}}, &Bboxes);
     Gboxes->insert(Gboxes->end(), Bboxes.begin(), Bboxes.end());
     count += in_shape_[0];
   }
@@ -92,10 +83,8 @@ void DetectYOLOV3::Predict(const std::vector<cv::Mat>& im_mats,
 }
 
 #if defined(USE_SMCV)
-void DetectYOLOV3::Predict(const std::vector<sm_image>& im_srcs,
-                           std::vector<VecBoxF>* Gboxes) {
-  int num_data =
-      num_data_ / (im_srcs.empty() ? 1 : get_data_length_div(im_srcs.back()));
+void DetectYOLOV3::Predict(const std::vector<sm_image>& im_srcs, std::vector<VecBoxF>* Gboxes) {
+  int num_data = num_data_ / (im_srcs.empty() ? 1 : get_data_length_div(im_srcs.back()));
 
   auto in_data = AllocateData<std::uint8_t>(im_srcs.size() * num_data);
 
@@ -114,8 +103,7 @@ void DetectYOLOV3::Predict(const std::vector<sm_image>& im_srcs,
   while (count < im_srcs.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     std::vector<VecBoxF> Bboxes;
-    Process({{in_str_, in_data.get() + count * num_data}},
-            {{in_str_, in_shape_}}, &Bboxes);
+    Process({{in_str_, in_data.get() + count * num_data}}, {{in_str_, in_shape_}}, &Bboxes);
     Gboxes->insert(Gboxes->end(), Bboxes.begin(), Bboxes.end());
     count += in_shape_[0];
   }
@@ -152,8 +140,8 @@ void DetectYOLOV3::Process(const std::map<std::string, void*>& data_map,
         int label = static_cast<int>(out_data_ptr[0]);
         float score = out_data_ptr[1];
         if (score > threshold_[label]) {
-          float x = out_data_ptr[2], y = out_data_ptr[3],
-                w = out_data_ptr[4] / in_w_, h = out_data_ptr[5] / in_h_;
+          float x = out_data_ptr[2], y = out_data_ptr[3], w = out_data_ptr[4] / in_w_,
+                h = out_data_ptr[5] / in_h_;
           BoxF box{};
           box.label = label;
           box.score = score;
@@ -164,8 +152,8 @@ void DetectYOLOV3::Process(const std::map<std::string, void*>& data_map,
           boxes.push_back(std::move(box));
         }
       } else {
-        float x = out_data_ptr[0], y = out_data_ptr[1],
-              w = out_data_ptr[2] / in_w_, h = out_data_ptr[3] / in_h_;
+        float x = out_data_ptr[0], y = out_data_ptr[1], w = out_data_ptr[2] / in_w_,
+              h = out_data_ptr[3] / in_h_;
         for (int c = 0; c < num_classes_; ++c) {
           float score = out_data_ptr[4 + c];
           if (score > threshold_[c]) {
@@ -187,17 +175,15 @@ void DetectYOLOV3::Process(const std::map<std::string, void*>& data_map,
   parallel_->Run(0, batch, 1, func);
 }
 
-void DetectYOLOV3::AmendBoxes(const VecSizeI& im_sizes,
-                              std::vector<VecBoxF>* Gboxes) const {
+void DetectYOLOV3::AmendBoxes(const VecSizeI& im_sizes, std::vector<VecBoxF>* Gboxes) const {
   CHECK_EQ(im_sizes.size(), Gboxes->size());
 
   for (int n = 0; n < im_sizes.size(); ++n) {
     const auto& im_size = im_sizes[n];
     if (keep_ratio_) {
-      float r = std::max(static_cast<float>(im_size.h) / in_h_,
-                         static_cast<float>(im_size.w) / in_w_);
-      int im_r_h = static_cast<int>(im_size.h / r),
-          im_r_w = static_cast<int>(im_size.w / r);
+      float r =
+          std::max(static_cast<float>(im_size.h) / in_h_, static_cast<float>(im_size.w) / in_w_);
+      int im_r_h = static_cast<int>(im_size.h / r), im_r_w = static_cast<int>(im_size.w / r);
       int pad_h = in_h_ - im_r_h, pad_w = in_w_ - im_r_w;
       int top = align_center_ ? (pad_h - pad_h / 2) : 0,
           left = align_center_ ? (pad_w - pad_w / 2) : 0;
@@ -225,8 +211,7 @@ iexchange_sp DetectYOLOV3::ForwardProcess(const iexchange_sp& exchange) {
   net_.Run(exchange->in_data_map, exchange->in_shape_map);
 
   const auto& shape = net_.GetBlobShapeByName(out_str_);
-  auto count =
-      std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
+  auto count = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
   auto data = net_.GetBlobDataByName<float>(out_str_);
   exchange->out_data_map.insert({out_str_, VecFloat(data, data + count)});
   exchange->out_shape_map.insert({out_str_, shape});
@@ -245,8 +230,7 @@ iexchange_sp DetectYOLOV3::PostProcess(const iexchange_sp& exchange) {
   CHECK_EQ(out_shape[0], exchange->batch_size);
   CHECK_EQ(num_data, output_max_score_ ? 6 : (4 + num_classes_));
 
-  auto callback_exchange =
-      std::dynamic_pointer_cast<CallbackExchange>(exchange);
+  auto callback_exchange = std::dynamic_pointer_cast<CallbackExchange>(exchange);
   CHECK_NOTNULL(callback_exchange);
 
   auto detect_exchange = std::make_shared<DetectExchange>(callback_exchange);
@@ -261,8 +245,8 @@ iexchange_sp DetectYOLOV3::PostProcess(const iexchange_sp& exchange) {
         int label = static_cast<int>(out_data_ptr[0]);
         float score = out_data_ptr[1];
         if (score > threshold_[label]) {
-          float x = out_data_ptr[2], y = out_data_ptr[3],
-                w = out_data_ptr[4] / in_w_, h = out_data_ptr[5] / in_h_;
+          float x = out_data_ptr[2], y = out_data_ptr[3], w = out_data_ptr[4] / in_w_,
+                h = out_data_ptr[5] / in_h_;
           BoxF box{};
           box.label = label;
           box.score = score;
@@ -273,8 +257,8 @@ iexchange_sp DetectYOLOV3::PostProcess(const iexchange_sp& exchange) {
           boxes.push_back(std::move(box));
         }
       } else {
-        float x = out_data_ptr[0], y = out_data_ptr[1],
-              w = out_data_ptr[2] / in_w_, h = out_data_ptr[3] / in_h_;
+        float x = out_data_ptr[0], y = out_data_ptr[1], w = out_data_ptr[2] / in_w_,
+              h = out_data_ptr[3] / in_h_;
         for (int c = 0; c < num_classes_; ++c) {
           float score = out_data_ptr[4 + c];
           if (score > threshold_[c]) {

@@ -29,8 +29,7 @@ namespace Algorithm {
 
 class AutoSMCV {
  public:
-  explicit AutoSMCV(const std::string& config_str,
-                    const std::string& config_extra_str = "") {
+  explicit AutoSMCV(const std::string& config_str, const std::string& config_extra_str = "") {
     auto _config_str = config_str;
     if (!config_extra_str.empty()) {
       auto pos = _config_str.find_last_of("}");
@@ -50,8 +49,7 @@ class AutoSMCV {
     CHECK_EQ(res, sm_result_ok);
   }
 
-  std::shared_ptr<sm_image> MakeSMImage(int height, int width,
-                                        sm_image_format image_format) const {
+  std::shared_ptr<sm_image> MakeSMImage(int height, int width, sm_image_format image_format) const {
     auto* image = new sm_image();
     auto res = sm_create_image(sm_handle_, height, width, image_format, image);
     CHECK_EQ(res, sm_result_ok);
@@ -77,17 +75,14 @@ inline sm_image shallow_crop_sm_image(const sm_image& src, const RectI& roi) {
   dst.channel = src.channel, dst.height = roi.h, dst.width = roi.w;
   dst.stride = src.stride, dst.format = src.format;
 
-  if (src.format == sm_image_format_bgr_888 ||
-      src.format == sm_image_format_rgb_888) {
+  if (src.format == sm_image_format_bgr_888 || src.format == sm_image_format_rgb_888) {
     dst.data[0] = src.data[0] + roi.y * src.stride + roi.x * src.channel;
-  } else if (src.format == sm_image_format_gray ||
-             src.format == sm_image_format_bgr_p ||
+  } else if (src.format == sm_image_format_gray || src.format == sm_image_format_bgr_p ||
              src.format == sm_image_format_rgb_p) {
     for (int c = 0; c < src.channel; ++c) {
       dst.data[c] = src.data[c] + roi.y * src.stride + roi.x;
     }
-  } else if (src.format == sm_image_format_nv12 ||
-             src.format == sm_image_format_nv21) {
+  } else if (src.format == sm_image_format_nv12 || src.format == sm_image_format_nv21) {
     dst.data[0] = src.data[0] + roi.y * src.stride + roi.x;
     dst.data[1] = src.data[1] + roi.y / 2 * src.stride + roi.x;
   }
@@ -145,8 +140,7 @@ std::shared_ptr<IPipeLine> CreatePipeLine(const std::string& pipeline_type,
 
 ALGORITHM_DECLARE_REGISTRY(PipeLineRegistry, IPipeLine, const Argument&);
 
-#define REGISTER_PIPELINE(name, ...) \
-  ALGORITHM_REGISTER_CLASS(PipeLineRegistry, name, __VA_ARGS__)
+#define REGISTER_PIPELINE(name, ...) ALGORITHM_REGISTER_CLASS(PipeLineRegistry, name, __VA_ARGS__)
 
 }  // namespace Algorithm
 
@@ -166,17 +160,14 @@ struct RunCallback<std::function<R(Args...)>> {
 class IMethod {
  public:
   explicit IMethod(const Argument& argument) {
-    max_batch_size_ =
-        argument.GetSingleArgument<int>("max_batch_size", max_batch_size_);
-    pipeline_type_ = argument.GetSingleArgument<std::string>(
-        "pipeline_type", "SMCVResizeCPUPipeLine");
-    pipeline_info_ =
-        argument.GetSingleArgument<std::string>("pipeline_info", "");
-    worker_ = std::make_shared<Worker>(
-        argument.GetSingleArgument<int>("max_pipeline_thread", 1));
-    parallel_ = CreateParallel(
-        argument.GetSingleArgument<std::string>("parallel_type", "ThreadPool"),
-        argument.GetSingleArgument<int>("max_parallel_thread", 0));
+    max_batch_size_ = argument.GetSingleArgument<int>("max_batch_size", max_batch_size_);
+    pipeline_type_ =
+        argument.GetSingleArgument<std::string>("pipeline_type", "SMCVResizeCPUPipeLine");
+    pipeline_info_ = argument.GetSingleArgument<std::string>("pipeline_info", "");
+    worker_ = std::make_shared<Worker>(argument.GetSingleArgument<int>("max_pipeline_thread", 1));
+    parallel_ =
+        CreateParallel(argument.GetSingleArgument<std::string>("parallel_type", "ThreadPool"),
+                       argument.GetSingleArgument<int>("max_parallel_thread", 0));
 #if defined(USE_CUDA)
     context_ = CreateContext<DeviceType::kGPU>(argument);
 #else
@@ -202,9 +193,7 @@ class IMethod {
     smcv_pipeline_ = pipeline;
   }
 
-  void SetProfiler(const std::shared_ptr<IProfiler>& profiler) {
-    profiler_ = profiler;
-  }
+  void SetProfiler(const std::shared_ptr<IProfiler>& profiler) { profiler_ = profiler; }
 
   const Argument& GetNetworkArgument() { return argument_; }
 
@@ -232,8 +221,7 @@ class IMethod {
           ->Chain([this](const iexchange_sp& input) {
             INJECT_PROFILER("CallbackProcess", input->profiler);
             if (input->num_input == 0) {
-              std::dynamic_pointer_cast<
-                  ICallbackExchange<std::function<void()>>>(input)
+              std::dynamic_pointer_cast<ICallbackExchange<std::function<void()>>>(input)
                   ->callback_func();
               return input;
             }
@@ -269,18 +257,15 @@ class IMethod {
       if (profiler == nullptr && profiler_ != nullptr) {
         exchange->profiler = profiler_;
       } else {
-        exchange->profiler = std::make_shared<Profiler>(profiler != nullptr &&
-                                                        profiler->is_enable());
+        exchange->profiler =
+            std::make_shared<Profiler>(profiler != nullptr && profiler->is_enable());
       }
       runner_->FeedInput(exchange);
     }
 
     if (inputs.empty()) {
-      auto exchange =
-          std::make_shared<ICallbackExchange<std::function<void()>>>();
-      exchange->callback_func = [callback_func]() {
-        RunCallback<F>::Run(callback_func);
-      };
+      auto exchange = std::make_shared<ICallbackExchange<std::function<void()>>>();
+      exchange->callback_func = [callback_func]() { RunCallback<F>::Run(callback_func); };
       runner_->FeedInput(exchange);
     }
   }
@@ -293,17 +278,14 @@ class IMethod {
     auto in_type = GetNetworkInputTypes()[0];
     auto in_shape = GetNetworkInputShapes()[0];
 
-    auto num_data = std::accumulate(in_shape.begin() + 1, in_shape.end(), 1,
-                                    std::multiplies<>()) *
+    auto num_data = std::accumulate(in_shape.begin() + 1, in_shape.end(), 1, std::multiplies<>()) *
                     GetElementSize(in_type);
 
     auto in_data = AllocateData<std::uint8_t>(exchange->batch_size * num_data);
 
     for (int n = 0; n < exchange->im_mats.size(); ++n) {
       worker_->enqueue(
-          [this](const cv::Mat& im_mat, void* data) {
-            ocv_pipeline_->Run({&im_mat}, {data});
-          },
+          [this](const cv::Mat& im_mat, void* data) { ocv_pipeline_->Run({&im_mat}, {data}); },
           *exchange->im_mats[n], in_data.get() + n * num_data);
     }
 
@@ -336,8 +318,7 @@ class IMethod {
   template <typename T>
   std::shared_ptr<T> AllocateData(size_t size) {
     return std::shared_ptr<T>(
-        static_cast<T*>(
-            context_->allocator()->memory_pool()->malloc(size * sizeof(T))),
+        static_cast<T*>(context_->allocator()->memory_pool()->malloc(size * sizeof(T))),
         [this](void* ptr) {
           if (ptr != nullptr) {
             context_->allocator()->memory_pool()->free(ptr);
@@ -375,8 +356,7 @@ class IMethod {
       const std::map<std::string, void*>& data_map) {
     std::map<std::string, std::shared_ptr<void>> _data_map;
     for (const auto& data_blob : data_map) {
-      _data_map.insert({data_blob.first,
-                        std::shared_ptr<void>(data_blob.second, [](void*) {})});
+      _data_map.insert({data_blob.first, std::shared_ptr<void>(data_blob.second, [](void*) {})});
     }
     return _data_map;
   }
@@ -399,11 +379,9 @@ std::shared_ptr<IMethod> CreateMethod(const std::string& module_name,
                                       const tron::MetaNetParam& meta_net_param,
                                       const Argument& argument);
 
-ALGORITHM_DECLARE_REGISTRY(MethodRegistry, IMethod, const tron::MetaNetParam&,
-                           const Argument&);
+ALGORITHM_DECLARE_REGISTRY(MethodRegistry, IMethod, const tron::MetaNetParam&, const Argument&);
 
-#define REGISTER_METHOD(name, ...) \
-  ALGORITHM_REGISTER_CLASS(MethodRegistry, name, __VA_ARGS__)
+#define REGISTER_METHOD(name, ...) ALGORITHM_REGISTER_CLASS(MethodRegistry, name, __VA_ARGS__)
 
 }  // namespace Algorithm
 
@@ -412,8 +390,8 @@ namespace Algorithm {
 class IModule {
  public:
   explicit IModule(const Argument& argument) {
-    profiler_ = std::make_shared<Profiler>(
-        argument.GetSingleArgument<bool>("enable_profiler", false));
+    profiler_ =
+        std::make_shared<Profiler>(argument.GetSingleArgument<bool>("enable_profiler", false));
   }
   virtual ~IModule() = default;
 
@@ -423,103 +401,86 @@ class IModule {
   std::shared_ptr<IProfiler> profiler_ = nullptr;
 };
 
-#define INSTANTIATE_MODULE(M)                                              \
-  template <>                                                              \
-  ModuleHandle<M>::ModuleHandle(const void* meta_net_data,                 \
-                                int meta_net_data_size,                    \
-                                const Argument& argument) {                \
-    tron::MetaNetParam meta_net_param;                                     \
-    CHECK(IO::ReadProtoFromArray(meta_net_data, meta_net_data_size,        \
-                                 &meta_net_param));                        \
-    impl_ = std::make_shared<M>(meta_net_param, argument);                 \
-  }                                                                        \
-  template <>                                                              \
-  template <typename... Args>                                              \
-  void ModuleHandle<M>::Run(Args&&... args) {                              \
-    INJECT_PROFILER(#M, impl_->GetProfiler());                             \
-    impl_->Run(std::forward<Args>(args)...);                               \
-  }                                                                        \
-  template <>                                                              \
-  template <>                                                              \
-  void ModuleHandle<M>::Run(const std::string& name,                       \
-                            const std::shared_ptr<IPipeLine>& pipeline) {  \
-    CHECK_EQ(name, "SetPipeLine");                                         \
-    impl_->SetOpenCVPipeLine(pipeline);                                    \
-  }                                                                        \
-  template <>                                                              \
-  template <>                                                              \
-  void ModuleHandle<M>::Run(const std::string& name,                       \
-                            const std::shared_ptr<IProfiler>& profiler) {  \
-    CHECK_EQ(name, "SetProfiler");                                         \
-    impl_->SetProfiler(profiler);                                          \
-  }                                                                        \
-  template <>                                                              \
-  template <>                                                              \
-  void ModuleHandle<M>::Run(const std::string& name,                       \
-                            Argument& network_argument) {                  \
-    CHECK_EQ(name, "GetNetworkArgument");                                  \
-    network_argument = impl_->GetNetworkArgument();                        \
-  }                                                                        \
-  template <>                                                              \
-  template <>                                                              \
-  void ModuleHandle<M>::Run(const std::string& name,                       \
-                            VecString& network_input_infos) {              \
-    if (name == "GetNetworkInputNames") {                                  \
-      network_input_infos = impl_->GetNetworkInputNames();                 \
-    } else if (name == "GetNetworkInputTypes") {                           \
-      network_input_infos = impl_->GetNetworkInputTypes();                 \
-    } else {                                                               \
-      LOG(FATAL) << "Unsupported function: " << name;                      \
-    }                                                                      \
-  }                                                                        \
-  template <>                                                              \
-  template <>                                                              \
-  void ModuleHandle<M>::Run(const std::string& name,                       \
-                            std::vector<VecInt>& network_input_shapes) {   \
-    CHECK_EQ(name, "GetNetworkInputShapes");                               \
-    network_input_shapes = impl_->GetNetworkInputShapes();                 \
-  }                                                                        \
-  template <>                                                              \
-  template <>                                                              \
-  void ModuleHandle<M>::Run(const std::string& name, std::string& stats) { \
-    CHECK_EQ(name, "GetStats");                                            \
-    auto profiler = dynamic_cast<Profiler*>(impl_->GetProfiler().get());   \
-    if (profiler != nullptr) {                                             \
-      stats = profiler->get_stats_str();                                   \
-    }                                                                      \
+#define INSTANTIATE_MODULE(M)                                                                      \
+  template <>                                                                                      \
+  ModuleHandle<M>::ModuleHandle(const void* meta_net_data, int meta_net_data_size,                 \
+                                const Argument& argument) {                                        \
+    tron::MetaNetParam meta_net_param;                                                             \
+    CHECK(IO::ReadProtoFromArray(meta_net_data, meta_net_data_size, &meta_net_param));             \
+    impl_ = std::make_shared<M>(meta_net_param, argument);                                         \
+  }                                                                                                \
+  template <>                                                                                      \
+  template <typename... Args>                                                                      \
+  void ModuleHandle<M>::Run(Args&&... args) {                                                      \
+    INJECT_PROFILER(#M, impl_->GetProfiler());                                                     \
+    impl_->Run(std::forward<Args>(args)...);                                                       \
+  }                                                                                                \
+  template <>                                                                                      \
+  template <>                                                                                      \
+  void ModuleHandle<M>::Run(const std::string& name, const std::shared_ptr<IPipeLine>& pipeline) { \
+    CHECK_EQ(name, "SetPipeLine");                                                                 \
+    impl_->SetOpenCVPipeLine(pipeline);                                                            \
+  }                                                                                                \
+  template <>                                                                                      \
+  template <>                                                                                      \
+  void ModuleHandle<M>::Run(const std::string& name, const std::shared_ptr<IProfiler>& profiler) { \
+    CHECK_EQ(name, "SetProfiler");                                                                 \
+    impl_->SetProfiler(profiler);                                                                  \
+  }                                                                                                \
+  template <>                                                                                      \
+  template <>                                                                                      \
+  void ModuleHandle<M>::Run(const std::string& name, Argument& network_argument) {                 \
+    CHECK_EQ(name, "GetNetworkArgument");                                                          \
+    network_argument = impl_->GetNetworkArgument();                                                \
+  }                                                                                                \
+  template <>                                                                                      \
+  template <>                                                                                      \
+  void ModuleHandle<M>::Run(const std::string& name, VecString& network_input_infos) {             \
+    if (name == "GetNetworkInputNames") {                                                          \
+      network_input_infos = impl_->GetNetworkInputNames();                                         \
+    } else if (name == "GetNetworkInputTypes") {                                                   \
+      network_input_infos = impl_->GetNetworkInputTypes();                                         \
+    } else {                                                                                       \
+      LOG(FATAL) << "Unsupported function: " << name;                                              \
+    }                                                                                              \
+  }                                                                                                \
+  template <>                                                                                      \
+  template <>                                                                                      \
+  void ModuleHandle<M>::Run(const std::string& name, std::vector<VecInt>& network_input_shapes) {  \
+    CHECK_EQ(name, "GetNetworkInputShapes");                                                       \
+    network_input_shapes = impl_->GetNetworkInputShapes();                                         \
+  }                                                                                                \
+  template <>                                                                                      \
+  template <>                                                                                      \
+  void ModuleHandle<M>::Run(const std::string& name, std::string& stats) {                         \
+    CHECK_EQ(name, "GetStats");                                                                    \
+    auto profiler = dynamic_cast<Profiler*>(impl_->GetProfiler().get());                           \
+    if (profiler != nullptr) {                                                                     \
+      stats = profiler->get_stats_str();                                                           \
+    }                                                                                              \
   }
 
-#define DEFINE_MODULE_COMMON_FIELD(Type)                               \
-  Type##Module(const tron::MetaNetParam& meta_net_param,               \
-               const Argument& argument)                               \
-      : IModule(argument) {                                            \
-    method_ = std::dynamic_pointer_cast<I##Type##Method>(              \
-        CreateMethod(#Type, meta_net_param, argument));                \
-    CHECK_NOTNULL(method_);                                            \
-    method_->SetProfiler(GetProfiler());                               \
-  }                                                                    \
-  ~Type##Module() { method_->StopRunner(); }                           \
-  void SetOpenCVPipeLine(const std::shared_ptr<IPipeLine>& pipeline) { \
-    CHECK(method_->SupportExternalPipeLine())                          \
-        << "External pipeline is not supported";                       \
-    method_->SetOpenCVPipeLine(pipeline);                              \
-  }                                                                    \
-  void SetProfiler(const std::shared_ptr<IProfiler>& profiler) {       \
-    profiler_ = profiler;                                              \
-    method_->SetProfiler(std::move(profiler));                         \
-  }                                                                    \
-  Argument GetNetworkArgument() const {                                \
-    return method_->GetNetworkArgument();                              \
-  }                                                                    \
-  VecString GetNetworkInputNames() const {                             \
-    return method_->GetNetworkInputNames();                            \
-  }                                                                    \
-  VecString GetNetworkInputTypes() const {                             \
-    return method_->GetNetworkInputTypes();                            \
-  }                                                                    \
-  std::vector<VecInt> GetNetworkInputShapes() const {                  \
-    return method_->GetNetworkInputShapes();                           \
-  }
+#define DEFINE_MODULE_COMMON_FIELD(Type)                                                           \
+  Type##Module(const tron::MetaNetParam& meta_net_param, const Argument& argument)                 \
+      : IModule(argument) {                                                                        \
+    method_ =                                                                                      \
+        std::dynamic_pointer_cast<I##Type##Method>(CreateMethod(#Type, meta_net_param, argument)); \
+    CHECK_NOTNULL(method_);                                                                        \
+    method_->SetProfiler(GetProfiler());                                                           \
+  }                                                                                                \
+  ~Type##Module() { method_->StopRunner(); }                                                       \
+  void SetOpenCVPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {                             \
+    CHECK(method_->SupportExternalPipeLine()) << "External pipeline is not supported";             \
+    method_->SetOpenCVPipeLine(pipeline);                                                          \
+  }                                                                                                \
+  void SetProfiler(const std::shared_ptr<IProfiler>& profiler) {                                   \
+    profiler_ = profiler;                                                                          \
+    method_->SetProfiler(std::move(profiler));                                                     \
+  }                                                                                                \
+  Argument GetNetworkArgument() const { return method_->GetNetworkArgument(); }                    \
+  VecString GetNetworkInputNames() const { return method_->GetNetworkInputNames(); }               \
+  VecString GetNetworkInputTypes() const { return method_->GetNetworkInputTypes(); }               \
+  std::vector<VecInt> GetNetworkInputShapes() const { return method_->GetNetworkInputShapes(); }
 
 #define DECLARE_MODULE_RUN_FUNCTION(...) void Run(__VA_ARGS__)
 

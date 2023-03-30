@@ -4,11 +4,9 @@
 
 namespace Algorithm {
 
-LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param,
-                           const Argument& argument)
+LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param, const Argument& argument)
     : ILandmarkMethod(argument) {
-  net_.LoadXModel(ParamToBuffer(meta_net_param.network(0)),
-                  GetArgument(argument));
+  net_.LoadXModel(ParamToBuffer(meta_net_param.network(0)), GetArgument(argument));
 
   const auto& inputs = net_.Inputs();
   CHECK_EQ(inputs.size(), 1);
@@ -29,8 +27,7 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param,
 
   argument_ = Argument(net_.GetArgument());
 
-  heatmap_peak_threshold_ =
-      argument_.GetRepeatedArgument<float>("heatmap_peak_thresh", {});
+  heatmap_peak_threshold_ = argument_.GetRepeatedArgument<float>("heatmap_peak_thresh", {});
   use_keypoint_ = argument_.GetSingleArgument<bool>("use_keypoint", false);
   box_threshold_ = argument_.GetSingleArgument<float>("box_threshold", 0.2f);
   mean_threshold_ = argument_.GetSingleArgument<float>("mean_threshold", 0.1f);
@@ -49,8 +46,7 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 #if defined(USE_SMCV)
-  pipeline_argument.AddSingleArgument<std::string>("pipeline_info",
-                                                   pipeline_info_);
+  pipeline_argument.AddSingleArgument<std::string>("pipeline_info", pipeline_info_);
   SetSMCVPipeLine(CreatePipeLine(pipeline_type_, pipeline_argument));
 #endif
 }
@@ -63,9 +59,7 @@ void LandmarkEAST::Predict(const std::vector<cv::Mat>& im_mats,
   for (int n = 0; n < im_mats.size(); ++n) {
     const auto& im_mat = im_mats[n];
     worker_->enqueue(
-        [this](const cv::Mat& im_mat, void* data) {
-          ocv_pipeline_->Run({&im_mat}, {data});
-        },
+        [this](const cv::Mat& im_mat, void* data) { ocv_pipeline_->Run({&im_mat}, {data}); },
         im_mat, in_data.get() + n * num_data_);
     im_sizes.emplace_back(im_mat.cols, im_mat.rows);
   }
@@ -74,8 +68,7 @@ void LandmarkEAST::Predict(const std::vector<cv::Mat>& im_mats,
   while (count < im_mats.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     std::vector<VecPolygonF> Bpolygons;
-    Process({{in_str_, in_data.get() + count * num_data_}},
-            {{in_str_, in_shape_}}, &Bpolygons);
+    Process({{in_str_, in_data.get() + count * num_data_}}, {{in_str_, in_shape_}}, &Bpolygons);
     Gpolygons->insert(Gpolygons->end(), Bpolygons.begin(), Bpolygons.end());
     count += in_shape_[0];
   }
@@ -88,8 +81,7 @@ void LandmarkEAST::Predict(const std::vector<cv::Mat>& im_mats,
 #if defined(USE_SMCV)
 void LandmarkEAST::Predict(const std::vector<sm_image>& im_srcs,
                            std::vector<VecPolygonF>* Gpolygons) {
-  int num_data =
-      num_data_ / (im_srcs.empty() ? 1 : get_data_length_div(im_srcs.back()));
+  int num_data = num_data_ / (im_srcs.empty() ? 1 : get_data_length_div(im_srcs.back()));
 
   auto in_data = AllocateData<std::uint8_t>(im_srcs.size() * num_data);
 
@@ -108,8 +100,7 @@ void LandmarkEAST::Predict(const std::vector<sm_image>& im_srcs,
   while (count < im_srcs.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     std::vector<VecPolygonF> Bpolygons;
-    Process({{in_str_, in_data.get() + count * num_data}},
-            {{in_str_, in_shape_}}, &Bpolygons);
+    Process({{in_str_, in_data.get() + count * num_data}}, {{in_str_, in_shape_}}, &Bpolygons);
     Gpolygons->insert(Gpolygons->end(), Bpolygons.begin(), Bpolygons.end());
     count += in_shape_[0];
   }
@@ -124,8 +115,7 @@ namespace {
 
 #define MUTILFACTOR 10000.0f
 
-void polys2floats(const std::vector<lanms::Polygon>& polys,
-                  std::vector<float>& boxes) {
+void polys2floats(const std::vector<lanms::Polygon>& polys, std::vector<float>& boxes) {
   boxes.clear();
   for (const auto& p : polys) {
     const auto& poly = p.poly;
@@ -141,9 +131,8 @@ void polys2floats(const std::vector<lanms::Polygon>& polys,
   }
 }
 
-void east_post_process(const float* data, int out_h, int out_w,
-                       float box_threshold, float mean_threshold,
-                       VecPolygonF* polygons) {
+void east_post_process(const float* data, int out_h, int out_w, float box_threshold,
+                       float mean_threshold, VecPolygonF* polygons) {
   polygons->clear();
 
   cv::Mat score_map(out_h, out_w, CV_32F);
@@ -224,8 +213,7 @@ void east_post_process(const float* data, int out_h, int out_w,
     }
   }
 
-  const auto& polys =
-      lanms::merge_quadrangle_n9(boxes.data(), boxes.size() / 9, 0.2f);
+  const auto& polys = lanms::merge_quadrangle_n9(boxes.data(), boxes.size() / 9, 0.2f);
 
   polys2floats(polys, boxes);
 
@@ -253,24 +241,20 @@ void east_post_process(const float* data, int out_h, int out_w,
 }
 
 void keypoint_post_process(const float* data, int out_c, int out_h, int out_w,
-                           std::vector<float> heatmap_peak_thresh,
-                           VecPolygonF* polygons) {
+                           std::vector<float> heatmap_peak_thresh, VecPolygonF* polygons) {
   polygons->clear();
   VecPolygonF peaks;
   for (int n = 0; n < out_c; n++) {
-    cv::Mat heatmap(out_h, out_w, CV_32FC1,
-                    (unsigned char*)(data + n * out_h * out_w));
+    cv::Mat heatmap(out_h, out_w, CV_32FC1, (unsigned char*)(data + n * out_h * out_w));
     cv::GaussianBlur(heatmap, heatmap, cv::Size(15, 15), 2.5, 2.5);
 
     for (int y = 1; y < out_h - 1; y++) {
       float* value = heatmap.ptr<float>(y) + 1;
       float* value_top = heatmap.ptr<float>(y - 1) + 1;
       float* value_bottom = heatmap.ptr<float>(y + 1) + 1;
-      for (int x = 1; x < out_w - 1;
-           x++, value++, value_top++, value_bottom++) {
-        if (*(value) > heatmap_peak_thresh[n] && *value > *(value - 1) &&
-            *value > *(value + 1) && *value > *value_top &&
-            *value > *value_bottom) {
+      for (int x = 1; x < out_w - 1; x++, value++, value_top++, value_bottom++) {
+        if (*(value) > heatmap_peak_thresh[n] && *value > *(value - 1) && *value > *(value + 1) &&
+            *value > *value_top && *value > *value_bottom) {
           auto peak = PolygonF({PointF(x, y, *value)});
           peak.label = n;
           peaks.push_back(peak);
@@ -282,8 +266,8 @@ void keypoint_post_process(const float* data, int out_c, int out_h, int out_w,
     bool flag = true;
     for (int n = 0; n < out_c; n++) {
       if (peak.points[0].score <
-          *(data + n * out_h * out_w + int(peak.points[0].y) * out_w +
-            int(peak.points[0].x))) {
+          *(data + n * out_h * out_w + static_cast<int>(peak.points[0].y) * out_w +
+            static_cast<int>(peak.points[0].x))) {
         flag = false;
         break;
       }
@@ -308,19 +292,17 @@ void LandmarkEAST::Process(const std::map<std::string, void*>& data_map,
   const auto* out_data = net_.GetBlobDataByName<float>(out_str_);
   const auto& out_shape = net_.GetBlobShapeByName(out_str_);
 
-  int batch = out_shape[0],
-      out_offset = out_shape[1] * out_shape[2] * out_shape[3];
+  int batch = out_shape[0], out_offset = out_shape[1] * out_shape[2] * out_shape[3];
 
   Bpolygons->resize(batch);
 
   auto func = [&](int b) {
     if (use_keypoint_) {
-      keypoint_post_process(out_data + b * out_offset, out_shape[1],
-                            out_shape[2], out_shape[3], heatmap_peak_threshold_,
-                            &Bpolygons->at(b));
+      keypoint_post_process(out_data + b * out_offset, out_shape[1], out_shape[2], out_shape[3],
+                            heatmap_peak_threshold_, &Bpolygons->at(b));
     } else {
-      east_post_process(out_data + b * out_offset, out_shape[1], out_shape[2],
-                        box_threshold_, mean_threshold_, &Bpolygons->at(b));
+      east_post_process(out_data + b * out_offset, out_shape[1], out_shape[2], box_threshold_,
+                        mean_threshold_, &Bpolygons->at(b));
     }
   };
 
@@ -334,10 +316,9 @@ void LandmarkEAST::AmendPolygons(const VecSizeI& im_sizes,
   for (int n = 0; n < im_sizes.size(); ++n) {
     const auto& im_size = im_sizes[n];
     if (keep_ratio_) {
-      float r = std::max(static_cast<float>(im_size.h) / in_h_,
-                         static_cast<float>(im_size.w) / in_w_);
-      int im_r_h = static_cast<int>(im_size.h / r),
-          im_r_w = static_cast<int>(im_size.w / r);
+      float r =
+          std::max(static_cast<float>(im_size.h) / in_h_, static_cast<float>(im_size.w) / in_w_);
+      int im_r_h = static_cast<int>(im_size.h / r), im_r_w = static_cast<int>(im_size.w / r);
       int pad_h = in_h_ - im_r_h, pad_w = in_w_ - im_r_w;
       int top = align_center_ ? (pad_h - pad_h / 2) : 0,
           left = align_center_ ? (pad_w - pad_w / 2) : 0;
@@ -367,8 +348,7 @@ iexchange_sp LandmarkEAST::ForwardProcess(const iexchange_sp& exchange) {
   net_.Run(exchange->in_data_map, exchange->in_shape_map);
 
   const auto& shape = net_.GetBlobShapeByName(out_str_);
-  auto count =
-      std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
+  auto count = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
   auto data = net_.GetBlobDataByName<float>(out_str_);
   exchange->out_data_map.insert({out_str_, VecFloat(data, data + count)});
   exchange->out_shape_map.insert({out_str_, shape});
@@ -386,24 +366,20 @@ iexchange_sp LandmarkEAST::PostProcess(const iexchange_sp& exchange) {
 
   int out_offset = out_shape[1] * out_shape[2] * out_shape[3];
 
-  auto callback_exchange =
-      std::dynamic_pointer_cast<CallbackExchange>(exchange);
+  auto callback_exchange = std::dynamic_pointer_cast<CallbackExchange>(exchange);
   CHECK_NOTNULL(callback_exchange);
 
-  auto landmark_exchange =
-      std::make_shared<LandmarkExchange>(callback_exchange);
+  auto landmark_exchange = std::make_shared<LandmarkExchange>(callback_exchange);
 
   landmark_exchange->results.resize(landmark_exchange->batch_size);
 
   auto func = [&](int b) {
     if (use_keypoint_) {
-      keypoint_post_process(out_data + b * out_offset, out_shape[1],
-                            out_shape[2], out_shape[3], heatmap_peak_threshold_,
-                            &landmark_exchange->results[b]);
+      keypoint_post_process(out_data + b * out_offset, out_shape[1], out_shape[2], out_shape[3],
+                            heatmap_peak_threshold_, &landmark_exchange->results[b]);
     } else {
-      east_post_process(out_data + b * out_offset, out_shape[1], out_shape[2],
-                        box_threshold_, mean_threshold_,
-                        &landmark_exchange->results[b]);
+      east_post_process(out_data + b * out_offset, out_shape[1], out_shape[2], box_threshold_,
+                        mean_threshold_, &landmark_exchange->results[b]);
     }
   };
 

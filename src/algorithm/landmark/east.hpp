@@ -7,32 +7,25 @@ namespace Algorithm {
 
 class LandmarkEAST final : public ILandmarkMethod {
  public:
-  LandmarkEAST(const tron::MetaNetParam& meta_net_param,
-               const Argument& argument);
+  LandmarkEAST(const tron::MetaNetParam& meta_net_param, const Argument& argument);
 
   VecString GetNetworkInputNames() const override { return {in_str_}; }
 
   VecString GetNetworkInputTypes() const override { return {in_type_}; }
 
-  std::vector<VecInt> GetNetworkInputShapes() const override {
-    return {in_shape_};
-  }
+  std::vector<VecInt> GetNetworkInputShapes() const override { return {in_shape_}; }
 
-  void Predict(const std::vector<cv::Mat>& im_mats,
-               std::vector<VecPolygonF>* Gpolygons) override;
+  void Predict(const std::vector<cv::Mat>& im_mats, std::vector<VecPolygonF>* Gpolygons) override;
 
 #if defined(USE_SMCV)
-  void Predict(const std::vector<sm_image>& im_srcs,
-               std::vector<VecPolygonF>* Gpolygons) override;
+  void Predict(const std::vector<sm_image>& im_srcs, std::vector<VecPolygonF>* Gpolygons) override;
 #endif
 
  private:
   void Process(const std::map<std::string, void*>& data_map,
-               const std::map<std::string, VecInt>& shape_map,
-               std::vector<VecPolygonF>* Bpolygons);
+               const std::map<std::string, VecInt>& shape_map, std::vector<VecPolygonF>* Bpolygons);
 
-  void AmendPolygons(const VecSizeI& im_sizes,
-                     std::vector<VecPolygonF>* Gpolygons) const;
+  void AmendPolygons(const VecSizeI& im_sizes, std::vector<VecPolygonF>* Gpolygons) const;
 
   iexchange_sp ForwardProcess(const iexchange_sp& exchange) override;
   iexchange_sp PostProcess(const iexchange_sp& exchange) override;

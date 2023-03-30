@@ -9,8 +9,8 @@ namespace Algorithm {
 namespace {
 
 template <typename T>
-__global__ void kernel_gray_to_gray(int count, int width, int stride,
-                                    const std::uint8_t* gray_src, T* gray_dst) {
+__global__ void kernel_gray_to_gray(int count, int width, int stride, const std::uint8_t* gray_src,
+                                    T* gray_dst) {
   CUDA_KERNEL_LOOP(globalid, count) {
     int w_out = globalid % width;
     int h_out = globalid / width;
@@ -21,8 +21,8 @@ __global__ void kernel_gray_to_gray(int count, int width, int stride,
 
 template <typename T>
 __global__ void kernel_bgr_888_to_bgr(int count, int width, int stride,
-                                      const std::uint8_t* bgr_data, T* b_data,
-                                      T* g_data, T* r_data) {
+                                      const std::uint8_t* bgr_data, T* b_data, T* g_data,
+                                      T* r_data) {
   CUDA_KERNEL_LOOP(globalid, count) {
     int w_out = globalid % width;
     int h_out = globalid / width;
@@ -39,8 +39,7 @@ __global__ void kernel_bgr_888_to_bgr(int count, int width, int stride,
 
 class SMCVResizeGPUPipeLine : public ISMCVResizePipeLine {
  public:
-  explicit SMCVResizeGPUPipeLine(const Argument& argument)
-      : ISMCVResizePipeLine(argument) {
+  explicit SMCVResizeGPUPipeLine(const Argument& argument) : ISMCVResizePipeLine(argument) {
     if (keep_ratio_) {
       crop_resize_pad_ = std::make_shared<AutoSMCV>(
           R"({"module_name": "CropResizePad", "device_type": "GPU", "acc_type": "Npp", "use_memory_pool": true})",
@@ -54,8 +53,7 @@ class SMCVResizeGPUPipeLine : public ISMCVResizePipeLine {
 
   std::string Name() const override { return "SMCVResizeGPUPipeLine"; }
 
-  void ConvertData(const std::shared_ptr<sm_image>& src, void* dst,
-                   void* ctx) override {
+  void ConvertData(const std::shared_ptr<sm_image>& src, void* dst, void* ctx) override {
     auto* context = static_cast<IContext*>(ctx);
 
     if (src->format == sm_image_format_gray) {
@@ -89,8 +87,7 @@ class SMCVResizeGPUPipeLine : public ISMCVResizePipeLine {
                            const IContext* context) {
     auto* dst_data = static_cast<T*>(dst);
     int count = src->height * src->width;
-    kernel_gray_to_gray<<<GetBlocks(count), NumThreads, 0,
-                          cudaStream_t(context->stream())>>>(
+    kernel_gray_to_gray<<<GetBlocks(count), NumThreads, 0, cudaStream_t(context->stream())>>>(
         count, src->width, src->stride, src->data[0], dst_data);
     CUDA_CHECK(cudaPeekAtLastError());
   }
@@ -104,10 +101,8 @@ class SMCVResizeGPUPipeLine : public ISMCVResizePipeLine {
     dst_data[1] = dst_data[b_idx] + spatial_dim;
     dst_data[2 - b_idx] = dst_data[b_idx] + (spatial_dim << 1);
     int count = src->height * src->width;
-    kernel_bgr_888_to_bgr<<<GetBlocks(count), NumThreads, 0,
-                            cudaStream_t(context->stream())>>>(
-        count, src->width, src->stride, src->data[0], dst_data[0], dst_data[1],
-        dst_data[2]);
+    kernel_bgr_888_to_bgr<<<GetBlocks(count), NumThreads, 0, cudaStream_t(context->stream())>>>(
+        count, src->width, src->stride, src->data[0], dst_data[0], dst_data[1], dst_data[2]);
     CUDA_CHECK(cudaPeekAtLastError());
   }
 };

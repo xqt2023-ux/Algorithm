@@ -12,8 +12,7 @@
 
 namespace Algorithm {
 
-bool ReadBinaryFile(const std::string& binary_file,
-                    std::vector<char>* binary_data) {
+bool ReadBinaryFile(const std::string& binary_file, std::vector<char>* binary_data) {
   std::ifstream ifs(binary_file, std::ios::binary);
   if (ifs.is_open()) {
     ifs.seekg(0, std::ios::end);
@@ -44,9 +43,7 @@ template std::vector<char> ParamToBuffer(const tron::NetParam&);
 
 namespace Algorithm {
 
-using ArgumentImpl = struct Argument::Impl : public Shadow::Argument {
-  using Argument::Argument;
-};
+using ArgumentImpl = struct Argument::Impl : public Shadow::Argument { using Argument::Argument; };
 
 Argument::Argument() : impl_(std::make_shared<ArgumentImpl>()) {}
 
@@ -67,30 +64,25 @@ Argument::Argument(const Shadow::Argument& def) {
   impl_ = std::make_shared<ArgumentImpl>(static_cast<const ArgumentImpl&>(def));
 }
 
-bool Argument::HasArgument(const std::string& name) const {
-  return impl_->HasArgument(name);
-}
+bool Argument::HasArgument(const std::string& name) const { return impl_->HasArgument(name); }
 
-#define INSTANTIATE_GET_ADD_ARGUMENT(T)                                     \
-  template <>                                                               \
-  T Argument::GetSingleArgument<T>(const std::string& name,                 \
-                                   const T& default_value) const {          \
-    return impl_->GetSingleArgument<T>(name, default_value);                \
-  }                                                                         \
-  template <>                                                               \
-  std::vector<T> Argument::GetRepeatedArgument<T>(                          \
-      const std::string& name, const std::vector<T>& default_value) const { \
-    return impl_->GetRepeatedArgument<T>(name, default_value);              \
-  }                                                                         \
-  template <>                                                               \
-  void Argument::AddSingleArgument<T>(const std::string& name,              \
-                                      const T& value) {                     \
-    return impl_->AddSingleArgument<T>(name, value);                        \
-  }                                                                         \
-  template <>                                                               \
-  void Argument::AddRepeatedArgument<T>(const std::string& name,            \
-                                        const std::vector<T>& value) {      \
-    return impl_->AddRepeatedArgument<T>(name, value);                      \
+#define INSTANTIATE_GET_ADD_ARGUMENT(T)                                                         \
+  template <>                                                                                   \
+  T Argument::GetSingleArgument<T>(const std::string& name, const T& default_value) const {     \
+    return impl_->GetSingleArgument<T>(name, default_value);                                    \
+  }                                                                                             \
+  template <>                                                                                   \
+  std::vector<T> Argument::GetRepeatedArgument<T>(const std::string& name,                      \
+                                                  const std::vector<T>& default_value) const {  \
+    return impl_->GetRepeatedArgument<T>(name, default_value);                                  \
+  }                                                                                             \
+  template <>                                                                                   \
+  void Argument::AddSingleArgument<T>(const std::string& name, const T& value) {                \
+    return impl_->AddSingleArgument<T>(name, value);                                            \
+  }                                                                                             \
+  template <>                                                                                   \
+  void Argument::AddRepeatedArgument<T>(const std::string& name, const std::vector<T>& value) { \
+    return impl_->AddRepeatedArgument<T>(name, value);                                          \
   }
 
 INSTANTIATE_GET_ADD_ARGUMENT(float);

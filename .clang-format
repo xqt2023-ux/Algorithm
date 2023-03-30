@@ -1,9 +1,10 @@
 BasedOnStyle: Google
 ---
 Language: Cpp
+ColumnLimit: 100
 DerivePointerAlignment: false
-PointerAlignment: Left
 IncludeBlocks: Preserve
+PointerAlignment: Left
 ---
 Language: Proto
 DisableFormat: true

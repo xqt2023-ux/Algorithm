@@ -46,15 +46,13 @@ DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
   }
 }
 
-DEFINE_LANDMARK_MODULE_RUN_FUNCTION(
-    const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
-    const CallbackFunc& callback_func) {
+DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
+                                    const CallbackFunc& callback_func) {
   method_->PredictAsync(im_mats, callback_func);
 }
 
 #if defined(USE_SMCV)
-DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const sm_image& im_src,
-                                    const VecBoxF& boxes,
+DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const sm_image& im_src, const VecBoxF& boxes,
                                     std::vector<VecPolygonF>& Gpolygons) {
   Gpolygons.clear();
 
@@ -95,9 +93,8 @@ DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
   }
 }
 
-DEFINE_LANDMARK_MODULE_RUN_FUNCTION(
-    const std::vector<std::shared_ptr<sm_image>>& im_srcs,
-    const CallbackFunc& callback_func) {
+DEFINE_LANDMARK_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<sm_image>>& im_srcs,
+                                    const CallbackFunc& callback_func) {
   method_->PredictAsync(im_srcs, callback_func);
 }
 #endif

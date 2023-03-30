@@ -66,26 +66,25 @@ bool Argument::HasArgument(const std::string&) const {
   return false;
 }
 
-#define INSTANTIATE_GET_ADD_ARGUMENT(T)                                  \
-  template <>                                                            \
-  T Argument::GetSingleArgument<T>(const std::string&, const T&) const { \
-    ALGORITHM_STUB_IMPL;                                                 \
-    return T{};                                                          \
-  }                                                                      \
-  template <>                                                            \
-  std::vector<T> Argument::GetRepeatedArgument<T>(                       \
-      const std::string&, const std::vector<T>&) const {                 \
-    ALGORITHM_STUB_IMPL;                                                 \
-    return std::vector<T>{};                                             \
-  }                                                                      \
-  template <>                                                            \
-  void Argument::AddSingleArgument<T>(const std::string&, const T&) {    \
-    ALGORITHM_STUB_IMPL;                                                 \
-  }                                                                      \
-  template <>                                                            \
-  void Argument::AddRepeatedArgument<T>(const std::string&,              \
-                                        const std::vector<T>&) {         \
-    ALGORITHM_STUB_IMPL;                                                 \
+#define INSTANTIATE_GET_ADD_ARGUMENT(T)                                                      \
+  template <>                                                                                \
+  T Argument::GetSingleArgument<T>(const std::string&, const T&) const {                     \
+    ALGORITHM_STUB_IMPL;                                                                     \
+    return T{};                                                                              \
+  }                                                                                          \
+  template <>                                                                                \
+  std::vector<T> Argument::GetRepeatedArgument<T>(const std::string&, const std::vector<T>&) \
+      const {                                                                                \
+    ALGORITHM_STUB_IMPL;                                                                     \
+    return std::vector<T>{};                                                                 \
+  }                                                                                          \
+  template <>                                                                                \
+  void Argument::AddSingleArgument<T>(const std::string&, const T&) {                        \
+    ALGORITHM_STUB_IMPL;                                                                     \
+  }                                                                                          \
+  template <>                                                                                \
+  void Argument::AddRepeatedArgument<T>(const std::string&, const std::vector<T>&) {         \
+    ALGORITHM_STUB_IMPL;                                                                     \
   }
 
 INSTANTIATE_GET_ADD_ARGUMENT(float);
@@ -102,42 +101,40 @@ std::ostream& operator<<(std::ostream& os, const Argument&) {
 
 namespace Algorithm {
 
-#define INSTANTIATE_MODULE(M)                                           \
-  template <>                                                           \
-  ModuleHandle<M>::ModuleHandle(const void*, int, const Argument&) {    \
-    ALGORITHM_STUB_IMPL;                                                \
-  }                                                                     \
-  template <>                                                           \
-  template <>                                                           \
-  void ModuleHandle<M>::Run(const std::string&,                         \
-                            const std::shared_ptr<IPipeLine>&) {        \
-    ALGORITHM_STUB_IMPL;                                                \
-  }                                                                     \
-  template <>                                                           \
-  template <>                                                           \
-  void ModuleHandle<M>::Run(const std::string&,                         \
-                            const std::shared_ptr<IProfiler>&) {        \
-    ALGORITHM_STUB_IMPL;                                                \
-  }                                                                     \
-  template <>                                                           \
-  template <>                                                           \
-  void ModuleHandle<M>::Run(const std::string&, Argument&) {            \
-    ALGORITHM_STUB_IMPL;                                                \
-  }                                                                     \
-  template <>                                                           \
-  template <>                                                           \
-  void ModuleHandle<M>::Run(const std::string&, VecString&) {           \
-    ALGORITHM_STUB_IMPL;                                                \
-  }                                                                     \
-  template <>                                                           \
-  template <>                                                           \
-  void ModuleHandle<M>::Run(const std::string&, std::vector<VecInt>&) { \
-    ALGORITHM_STUB_IMPL;                                                \
-  }                                                                     \
-  template <>                                                           \
-  template <>                                                           \
-  void ModuleHandle<M>::Run(const std::string&, std::string&) {         \
-    ALGORITHM_STUB_IMPL;                                                \
+#define INSTANTIATE_MODULE(M)                                                        \
+  template <>                                                                        \
+  ModuleHandle<M>::ModuleHandle(const void*, int, const Argument&) {                 \
+    ALGORITHM_STUB_IMPL;                                                             \
+  }                                                                                  \
+  template <>                                                                        \
+  template <>                                                                        \
+  void ModuleHandle<M>::Run(const std::string&, const std::shared_ptr<IPipeLine>&) { \
+    ALGORITHM_STUB_IMPL;                                                             \
+  }                                                                                  \
+  template <>                                                                        \
+  template <>                                                                        \
+  void ModuleHandle<M>::Run(const std::string&, const std::shared_ptr<IProfiler>&) { \
+    ALGORITHM_STUB_IMPL;                                                             \
+  }                                                                                  \
+  template <>                                                                        \
+  template <>                                                                        \
+  void ModuleHandle<M>::Run(const std::string&, Argument&) {                         \
+    ALGORITHM_STUB_IMPL;                                                             \
+  }                                                                                  \
+  template <>                                                                        \
+  template <>                                                                        \
+  void ModuleHandle<M>::Run(const std::string&, VecString&) {                        \
+    ALGORITHM_STUB_IMPL;                                                             \
+  }                                                                                  \
+  template <>                                                                        \
+  template <>                                                                        \
+  void ModuleHandle<M>::Run(const std::string&, std::vector<VecInt>&) {              \
+    ALGORITHM_STUB_IMPL;                                                             \
+  }                                                                                  \
+  template <>                                                                        \
+  template <>                                                                        \
+  void ModuleHandle<M>::Run(const std::string&, std::string&) {                      \
+    ALGORITHM_STUB_IMPL;                                                             \
   }
 
 #define INSTANTIATE_MODULE_RUN(M, ...)     \
@@ -147,63 +144,49 @@ namespace Algorithm {
     ALGORITHM_STUB_IMPL;                   \
   }
 
-#define INSTANTIATE_DETECT_MODULE_RUN(IN, ...)                 \
-  INSTANTIATE_MODULE_RUN(DetectModule, const std::vector<IN>&, \
-                         std::vector<VecBoxF>&);               \
-  INSTANTIATE_MODULE_RUN(                                      \
-      DetectModule, const std::vector<std::shared_ptr<IN>>&,   \
-      const std::function<void(const std::vector<VecBoxF>&)>&);
+#define INSTANTIATE_DETECT_MODULE_RUN(IN, ...)                                         \
+  INSTANTIATE_MODULE_RUN(DetectModule, const std::vector<IN>&, std::vector<VecBoxF>&); \
+  INSTANTIATE_MODULE_RUN(DetectModule, const std::vector<std::shared_ptr<IN>>&,        \
+                         const std::function<void(const std::vector<VecBoxF>&)>&);
 
-#define INSTANTIATE_EXTRACT_MODULE_RUN(IN, ...)                         \
-  INSTANTIATE_MODULE_RUN(ExtractModule, const IN&, const VecBoxF&,      \
-                         std::vector<std::map<std::string, VecFloat>>&, \
-                         std::vector<std::map<std::string, VecInt>>&);  \
-  INSTANTIATE_MODULE_RUN(ExtractModule, const std::vector<IN>&,         \
-                         std::vector<std::map<std::string, VecFloat>>&, \
-                         std::vector<std::map<std::string, VecInt>>&);  \
-  INSTANTIATE_MODULE_RUN(                                               \
-      ExtractModule, const std::vector<std::shared_ptr<IN>>&,           \
-      const std::function<void(                                         \
-          const std::vector<std::map<std::string, VecFloat>>&,          \
-          const std::vector<std::map<std::string, VecInt>>&)>&);
+#define INSTANTIATE_EXTRACT_MODULE_RUN(IN, ...)                                     \
+  INSTANTIATE_MODULE_RUN(ExtractModule, const IN&, const VecBoxF&,                  \
+                         std::vector<std::map<std::string, VecFloat>>&,             \
+                         std::vector<std::map<std::string, VecInt>>&);              \
+  INSTANTIATE_MODULE_RUN(ExtractModule, const std::vector<IN>&,                     \
+                         std::vector<std::map<std::string, VecFloat>>&,             \
+                         std::vector<std::map<std::string, VecInt>>&);              \
+  INSTANTIATE_MODULE_RUN(                                                           \
+      ExtractModule, const std::vector<std::shared_ptr<IN>>&,                       \
+      const std::function<void(const std::vector<std::map<std::string, VecFloat>>&, \
+                               const std::vector<std::map<std::string, VecInt>>&)>&);
 
-#define INSTANTIATE_HOI_MODULE_RUN(IN, ...)                 \
-  INSTANTIATE_MODULE_RUN(HoiModule, const std::vector<IN>&, \
-                         std::vector<VecRelF>&);            \
-  INSTANTIATE_MODULE_RUN(                                   \
-      HoiModule, const std::vector<std::shared_ptr<IN>>&,   \
-      const std::function<void(const std::vector<VecRelF>&)>&);
+#define INSTANTIATE_HOI_MODULE_RUN(IN, ...)                                         \
+  INSTANTIATE_MODULE_RUN(HoiModule, const std::vector<IN>&, std::vector<VecRelF>&); \
+  INSTANTIATE_MODULE_RUN(HoiModule, const std::vector<std::shared_ptr<IN>>&,        \
+                         const std::function<void(const std::vector<VecRelF>&)>&);
 
-#define INSTANTIATE_LANDMARK_MODULE_RUN(IN, ...)                    \
-  INSTANTIATE_MODULE_RUN(LandmarkModule, const IN&, const VecBoxF&, \
-                         std::vector<VecPolygonF>&);                \
-  INSTANTIATE_MODULE_RUN(LandmarkModule, const std::vector<IN>&,    \
-                         std::vector<VecPolygonF>&);                \
-  INSTANTIATE_MODULE_RUN(                                           \
-      LandmarkModule, const std::vector<std::shared_ptr<IN>>&,      \
-      const std::function<void(const std::vector<VecPolygonF>&)>&);
+#define INSTANTIATE_LANDMARK_MODULE_RUN(IN, ...)                                                \
+  INSTANTIATE_MODULE_RUN(LandmarkModule, const IN&, const VecBoxF&, std::vector<VecPolygonF>&); \
+  INSTANTIATE_MODULE_RUN(LandmarkModule, const std::vector<IN>&, std::vector<VecPolygonF>&);    \
+  INSTANTIATE_MODULE_RUN(LandmarkModule, const std::vector<std::shared_ptr<IN>>&,               \
+                         const std::function<void(const std::vector<VecPolygonF>&)>&);
 
-#define INSTANTIATE_MAP_MODULE_RUN(IN, ...)                    \
-  INSTANTIATE_MODULE_RUN(MapModule, const IN&, const VecBoxF&, \
-                         std::vector<cv::Mat>&);               \
-  INSTANTIATE_MODULE_RUN(MapModule, const std::vector<IN>&,    \
-                         std::vector<cv::Mat>&);               \
-  INSTANTIATE_MODULE_RUN(                                      \
-      MapModule, const std::vector<std::shared_ptr<IN>>&,      \
-      const std::function<void(const std::vector<cv::Mat>&)>&);
+#define INSTANTIATE_MAP_MODULE_RUN(IN, ...)                                            \
+  INSTANTIATE_MODULE_RUN(MapModule, const IN&, const VecBoxF&, std::vector<cv::Mat>&); \
+  INSTANTIATE_MODULE_RUN(MapModule, const std::vector<IN>&, std::vector<cv::Mat>&);    \
+  INSTANTIATE_MODULE_RUN(MapModule, const std::vector<std::shared_ptr<IN>>&,           \
+                         const std::function<void(const std::vector<cv::Mat>&)>&);
 
-#define INSTANTIATE_OCR_MODULE_RUN(IN, ...)                                \
-  INSTANTIATE_MODULE_RUN(OCRModule, const IN&, const VecBoxF&, VecString&, \
-                         std::vector<VecFloat>&,                           \
-                         std::vector<std::map<std::string, VecFloat>>&);   \
-  INSTANTIATE_MODULE_RUN(OCRModule, const std::vector<IN>&, VecString&,    \
-                         std::vector<VecFloat>&,                           \
-                         std::vector<std::map<std::string, VecFloat>>&);   \
-  INSTANTIATE_MODULE_RUN(                                                  \
-      OCRModule, const std::vector<std::shared_ptr<IN>>&,                  \
-      const std::function<void(                                            \
-          const VecString&, const std::vector<VecFloat>&,                  \
-          const std::vector<std::map<std::string, VecFloat>>&)>&);
+#define INSTANTIATE_OCR_MODULE_RUN(IN, ...)                                                        \
+  INSTANTIATE_MODULE_RUN(OCRModule, const IN&, const VecBoxF&, VecString&, std::vector<VecFloat>&, \
+                         std::vector<std::map<std::string, VecFloat>>&);                           \
+  INSTANTIATE_MODULE_RUN(OCRModule, const std::vector<IN>&, VecString&, std::vector<VecFloat>&,    \
+                         std::vector<std::map<std::string, VecFloat>>&);                           \
+  INSTANTIATE_MODULE_RUN(                                                                          \
+      OCRModule, const std::vector<std::shared_ptr<IN>>&,                                          \
+      const std::function<void(const VecString&, const std::vector<VecFloat>&,                     \
+                               const std::vector<std::map<std::string, VecFloat>>&)>&);
 
 INSTANTIATE_MODULE(DetectModule);
 INSTANTIATE_DETECT_MODULE_RUN(cv::Mat);

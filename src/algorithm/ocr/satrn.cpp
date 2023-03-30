@@ -2,11 +2,9 @@
 
 namespace Algorithm {
 
-OCRSATRN::OCRSATRN(const tron::MetaNetParam& meta_net_param,
-                   const Argument& argument)
+OCRSATRN::OCRSATRN(const tron::MetaNetParam& meta_net_param, const Argument& argument)
     : IOCRMethod(argument) {
-  net_.LoadXModel(ParamToBuffer(meta_net_param.network(0)),
-                  GetArgument(argument));
+  net_.LoadXModel(ParamToBuffer(meta_net_param.network(0)), GetArgument(argument));
 
   const auto& inputs = net_.Inputs();
   CHECK_EQ(inputs.size(), 1);
@@ -37,21 +35,17 @@ OCRSATRN::OCRSATRN(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 #if defined(USE_SMCV)
-  pipeline_argument.AddSingleArgument<std::string>("pipeline_info",
-                                                   pipeline_info_);
+  pipeline_argument.AddSingleArgument<std::string>("pipeline_info", pipeline_info_);
   SetSMCVPipeLine(CreatePipeLine(pipeline_type_, pipeline_argument));
 #endif
 }
 
-void OCRSATRN::Predict(const std::vector<cv::Mat>& im_mats,
-                       std::vector<OCRObject>* Gobjects) {
+void OCRSATRN::Predict(const std::vector<cv::Mat>& im_mats, std::vector<OCRObject>* Gobjects) {
   auto in_data = AllocateData<std::uint8_t>(im_mats.size() * num_data_);
 
   for (int n = 0; n < im_mats.size(); ++n) {
     worker_->enqueue(
-        [this](const cv::Mat& im_mat, void* data) {
-          ocv_pipeline_->Run({&im_mat}, {data});
-        },
+        [this](const cv::Mat& im_mat, void* data) { ocv_pipeline_->Run({&im_mat}, {data}); },
         im_mats[n], in_data.get() + n * num_data_);
   }
 
@@ -59,8 +53,7 @@ void OCRSATRN::Predict(const std::vector<cv::Mat>& im_mats,
   while (count < im_mats.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     std::vector<OCRObject> Bobjects;
-    Process({{in_str_, in_data.get() + count * num_data_}},
-            {{in_str_, in_shape_}}, &Bobjects);
+    Process({{in_str_, in_data.get() + count * num_data_}}, {{in_str_, in_shape_}}, &Bobjects);
     Gobjects->insert(Gobjects->end(), Bobjects.begin(), Bobjects.end());
     count += in_shape_[0];
   }
@@ -69,18 +62,14 @@ void OCRSATRN::Predict(const std::vector<cv::Mat>& im_mats,
 }
 
 #if defined(USE_SMCV)
-void OCRSATRN::Predict(const std::vector<sm_image>& im_srcs,
-                       std::vector<OCRObject>* Gobjects) {
-  int num_data =
-      num_data_ / (im_srcs.empty() ? 1 : get_data_length_div(im_srcs.back()));
+void OCRSATRN::Predict(const std::vector<sm_image>& im_srcs, std::vector<OCRObject>* Gobjects) {
+  int num_data = num_data_ / (im_srcs.empty() ? 1 : get_data_length_div(im_srcs.back()));
 
   auto in_data = AllocateData<std::uint8_t>(im_srcs.size() * num_data);
 
   for (int n = 0; n < im_srcs.size(); ++n) {
     worker_->enqueue(
-        [this](const sm_image& im_src, void* data) {
-          smcv_pipeline_->Run({&im_src}, {data});
-        },
+        [this](const sm_image& im_src, void* data) { smcv_pipeline_->Run({&im_src}, {data}); },
         im_srcs[n], in_data.get() + n * num_data);
   }
 
@@ -88,8 +77,7 @@ void OCRSATRN::Predict(const std::vector<sm_image>& im_srcs,
   while (count < im_srcs.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     std::vector<OCRObject> Bobjects;
-    Process({{in_str_, in_data.get() + count * num_data}},
-            {{in_str_, in_shape_}}, &Bobjects);
+    Process({{in_str_, in_data.get() + count * num_data}}, {{in_str_, in_shape_}}, &Bobjects);
     Gobjects->insert(Gobjects->end(), Bobjects.begin(), Bobjects.end());
     count += in_shape_[0];
   }
@@ -126,8 +114,7 @@ void OCRSATRN::Process(const std::map<std::string, void*>& data_map,
     VecFloat seq_score(out_c);
     const auto* out_data_ptr = out_data[0] + b * out_c * num_classes;
     for (int c = 0; c < out_c; ++c, out_data_ptr += num_classes) {
-      const float* max_score =
-          std::max_element(out_data_ptr, out_data_ptr + num_classes);
+      const float* max_score = std::max_element(out_data_ptr, out_data_ptr + num_classes);
       seq[c] = static_cast<int>(std::distance(out_data_ptr, max_score));
       seq_score[c] = *max_score;
     }
@@ -144,11 +131,9 @@ void OCRSATRN::Process(const std::map<std::string, void*>& data_map,
       const auto& shape = out_shape[n];
       CHECK_GE(shape.size(), 2);
       CHECK_EQ(shape[0], in_shape_[0]);
-      int out_num = std::accumulate(shape.begin() + 1, shape.end(), 1,
-                                    std::multiplies<>());
+      int out_num = std::accumulate(shape.begin() + 1, shape.end(), 1, std::multiplies<>());
       const auto* fea_ptr = out_data[n] + b * out_num;
-      object.values.insert(
-          {categories_[n - 1], VecFloat(fea_ptr, fea_ptr + out_num)});
+      object.values.insert({categories_[n - 1], VecFloat(fea_ptr, fea_ptr + out_num)});
     }
   };
 
@@ -162,8 +147,7 @@ iexchange_sp OCRSATRN::ForwardProcess(const iexchange_sp& exchange) {
 
   for (const auto& out_str : out_str_) {
     const auto& shape = net_.GetBlobShapeByName(out_str);
-    auto count =
-        std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
+    auto count = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
     auto data = net_.GetBlobDataByName<float>(out_str);
     exchange->out_data_map.insert({out_str, VecFloat(data, data + count)});
     exchange->out_shape_map.insert({out_str, shape});
@@ -182,8 +166,7 @@ iexchange_sp OCRSATRN::PostProcess(const iexchange_sp& exchange) {
     out_shape.push_back(exchange->out_shape_map[out_str]);
   }
 
-  auto callback_exchange =
-      std::dynamic_pointer_cast<CallbackExchange>(exchange);
+  auto callback_exchange = std::dynamic_pointer_cast<CallbackExchange>(exchange);
   CHECK_NOTNULL(callback_exchange);
 
   auto ocr_exchange = std::make_shared<OCRExchange>(callback_exchange);
@@ -200,8 +183,7 @@ iexchange_sp OCRSATRN::PostProcess(const iexchange_sp& exchange) {
     VecFloat seq_score(out_c);
     const auto* out_data_ptr = out_data[0] + b * out_c * num_classes;
     for (int c = 0; c < out_c; ++c, out_data_ptr += num_classes) {
-      const float* max_score =
-          std::max_element(out_data_ptr, out_data_ptr + num_classes);
+      const float* max_score = std::max_element(out_data_ptr, out_data_ptr + num_classes);
       seq[c] = static_cast<int>(std::distance(out_data_ptr, max_score));
       seq_score[c] = *max_score;
     }
@@ -218,11 +200,9 @@ iexchange_sp OCRSATRN::PostProcess(const iexchange_sp& exchange) {
       const auto& shape = out_shape[n];
       CHECK_GE(shape.size(), 2);
       CHECK_EQ(shape[0], ocr_exchange->batch_size);
-      int out_num = std::accumulate(shape.begin() + 1, shape.end(), 1,
-                                    std::multiplies<>());
+      int out_num = std::accumulate(shape.begin() + 1, shape.end(), 1, std::multiplies<>());
       const auto* fea_ptr = out_data[n] + b * out_num;
-      object.values.insert(
-          {categories_[n - 1], VecFloat(fea_ptr, fea_ptr + out_num)});
+      object.values.insert({categories_[n - 1], VecFloat(fea_ptr, fea_ptr + out_num)});
     }
   };
 

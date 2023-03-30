@@ -4,11 +4,9 @@
 
 namespace Algorithm {
 
-LandmarkDBNET::LandmarkDBNET(const tron::MetaNetParam& meta_net_param,
-                             const Argument& argument)
+LandmarkDBNET::LandmarkDBNET(const tron::MetaNetParam& meta_net_param, const Argument& argument)
     : ILandmarkMethod(argument) {
-  net_.LoadXModel(ParamToBuffer(meta_net_param.network(0)),
-                  GetArgument(argument));
+  net_.LoadXModel(ParamToBuffer(meta_net_param.network(0)), GetArgument(argument));
 
   const auto& inputs = net_.Inputs();
   CHECK_EQ(inputs.size(), 1);
@@ -30,15 +28,13 @@ LandmarkDBNET::LandmarkDBNET(const tron::MetaNetParam& meta_net_param,
   argument_ = Argument(net_.GetArgument());
 
   box_threshold_ = argument_.GetSingleArgument<float>("box_threshold", 0.5f);
-  pixel_threshold_ =
-      argument_.GetSingleArgument<float>("pixel_threshold", 0.3f);
+  pixel_threshold_ = argument_.GetSingleArgument<float>("pixel_threshold", 0.3f);
   unclip_ratio_ = argument_.GetSingleArgument<float>("unclip_ratio", 1.8f);
   min_size_ = argument_.GetSingleArgument<int>("min_size", 3);
   is_bgr_ = argument_.GetSingleArgument<bool>("is_bgr", true);
   keep_ratio_ = argument_.GetSingleArgument<bool>("keep_ratio", true);
   align_center_ = argument_.GetSingleArgument<bool>("align_center", true);
-  padding_value_ = argument_.GetRepeatedArgument<float>(
-      "padding_value", {255.0f, 255.0f, 255.0f});
+  padding_value_ = argument_.GetRepeatedArgument<float>("padding_value", {255.0f, 255.0f, 255.0f});
 
   left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 1);
 
@@ -52,8 +48,7 @@ LandmarkDBNET::LandmarkDBNET(const tron::MetaNetParam& meta_net_param,
   pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 #if defined(USE_SMCV)
-  pipeline_argument.AddSingleArgument<std::string>("pipeline_info",
-                                                   pipeline_info_);
+  pipeline_argument.AddSingleArgument<std::string>("pipeline_info", pipeline_info_);
   SetSMCVPipeLine(CreatePipeLine(pipeline_type_, pipeline_argument));
 #endif
 }
@@ -66,9 +61,7 @@ void LandmarkDBNET::Predict(const std::vector<cv::Mat>& im_mats,
   for (int n = 0; n < im_mats.size(); ++n) {
     const auto& im_mat = im_mats[n];
     worker_->enqueue(
-        [this](const cv::Mat& im_mat, void* data) {
-          ocv_pipeline_->Run({&im_mat}, {data});
-        },
+        [this](const cv::Mat& im_mat, void* data) { ocv_pipeline_->Run({&im_mat}, {data}); },
         im_mat, in_data.get() + n * num_data_);
     im_sizes.emplace_back(im_mat.cols, im_mat.rows);
   }
@@ -77,8 +70,7 @@ void LandmarkDBNET::Predict(const std::vector<cv::Mat>& im_mats,
   while (count < im_mats.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     std::vector<VecPolygonF> Bpolygons;
-    Process({{in_str_, in_data.get() + count * num_data_}},
-            {{in_str_, in_shape_}}, &Bpolygons);
+    Process({{in_str_, in_data.get() + count * num_data_}}, {{in_str_, in_shape_}}, &Bpolygons);
     Gpolygons->insert(Gpolygons->end(), Bpolygons.begin(), Bpolygons.end());
     count += in_shape_[0];
   }
@@ -91,8 +83,7 @@ void LandmarkDBNET::Predict(const std::vector<cv::Mat>& im_mats,
 #if defined(USE_SMCV)
 void LandmarkDBNET::Predict(const std::vector<sm_image>& im_srcs,
                             std::vector<VecPolygonF>* Gpolygons) {
-  int num_data =
-      num_data_ / (im_srcs.empty() ? 1 : get_data_length_div(im_srcs.back()));
+  int num_data = num_data_ / (im_srcs.empty() ? 1 : get_data_length_div(im_srcs.back()));
 
   auto in_data = AllocateData<std::uint8_t>(im_srcs.size() * num_data);
 
@@ -111,8 +102,7 @@ void LandmarkDBNET::Predict(const std::vector<sm_image>& im_srcs,
   while (count < im_srcs.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     std::vector<VecPolygonF> Bpolygons;
-    Process({{in_str_, in_data.get() + count * num_data}},
-            {{in_str_, in_shape_}}, &Bpolygons);
+    Process({{in_str_, in_data.get() + count * num_data}}, {{in_str_, in_shape_}}, &Bpolygons);
     Gpolygons->insert(Gpolygons->end(), Bpolygons.begin(), Bpolygons.end());
     count += in_shape_[0];
   }
@@ -127,14 +117,13 @@ namespace {
 
 #define MUTILFACTOR 10000.0f
 
-void post_process(const float* data, int out_h, int out_w, int categories_num,
-                  float box_threshold, float pixel_threshold,
-                  float unclip_ratio, int min_size, VecPolygonF* polygons) {
+void post_process(const float* data, int out_h, int out_w, int categories_num, float box_threshold,
+                  float pixel_threshold, float unclip_ratio, int min_size, VecPolygonF* polygons) {
   polygons->clear();
   for (int cate_id = 1; cate_id <= categories_num; cate_id++) {
-    cv::Mat pred_map(out_h, out_w, CV_32FC1,
-                     const_cast<void*>(static_cast<const void*>(
-                         data + (cate_id - 1) * out_h * out_w)));
+    cv::Mat pred_map(
+        out_h, out_w, CV_32FC1,
+        const_cast<void*>(static_cast<const void*>(data + (cate_id - 1) * out_h * out_w)));
     cv::Mat bit_map;
     cv::threshold(pred_map, bit_map, pixel_threshold, 1, cv::THRESH_BINARY);
     bit_map.convertTo(bit_map, CV_8UC1, 255);
@@ -166,17 +155,15 @@ void post_process(const float* data, int out_h, int out_w, int categories_num,
       cv::Mat mask(rect_h, rect_w, CV_8U, cv::Scalar(0));
 
       cv::fillPoly(mask, points_tmp, cv::Scalar(1));
-      const auto& score_mean_v =
-          cv::mean(pred_map(cv::Rect(x_min, y_min, rect_w, rect_h)), mask);
+      const auto& score_mean_v = cv::mean(pred_map(cv::Rect(x_min, y_min, rect_w, rect_h)), mask);
       float score_mean = score_mean_v[0];
       if (score_mean < box_threshold) continue;
 
       auto minRect = cv::minAreaRect(contour);
       std::vector<cv::Point2f> boxPts(4);
       minRect.points(boxPts.data());
-      int sside = minRect.size.width < minRect.size.height
-                      ? minRect.size.width
-                      : minRect.size.height;
+      int sside =
+          minRect.size.width < minRect.size.height ? minRect.size.width : minRect.size.height;
       if (sside < min_size) continue;
       if (boxPts.size() != 4) continue;
       std::sort(boxPts.begin(), boxPts.end(),
@@ -261,9 +248,8 @@ void LandmarkDBNET::Process(const std::map<std::string, void*>& data_map,
   Bpolygons->resize(batch);
 
   auto func = [&](int b) {
-    post_process(out_data + b * out_offset, mask_h, mask_w, categories_num,
-                 box_threshold_, pixel_threshold_, unclip_ratio_, min_size_,
-                 &Bpolygons->at(b));
+    post_process(out_data + b * out_offset, mask_h, mask_w, categories_num, box_threshold_,
+                 pixel_threshold_, unclip_ratio_, min_size_, &Bpolygons->at(b));
   };
 
   parallel_->Run(0, batch, 1, func);
@@ -276,10 +262,9 @@ void LandmarkDBNET::AmendPolygons(const VecSizeI& im_sizes,
   for (int n = 0; n < im_sizes.size(); ++n) {
     const auto& im_size = im_sizes[n];
     if (keep_ratio_) {
-      float r = std::max(static_cast<float>(im_size.h) / in_h_,
-                         static_cast<float>(im_size.w) / in_w_);
-      int im_r_h = static_cast<int>(im_size.h / r),
-          im_r_w = static_cast<int>(im_size.w / r);
+      float r =
+          std::max(static_cast<float>(im_size.h) / in_h_, static_cast<float>(im_size.w) / in_w_);
+      int im_r_h = static_cast<int>(im_size.h / r), im_r_w = static_cast<int>(im_size.w / r);
       int pad_h = in_h_ - im_r_h, pad_w = in_w_ - im_r_w;
       int top = align_center_ ? (pad_h - pad_h / 2) : 0,
           left = align_center_ ? (pad_w - pad_w / 2) : 0;
@@ -309,8 +294,7 @@ iexchange_sp LandmarkDBNET::ForwardProcess(const iexchange_sp& exchange) {
   net_.Run(exchange->in_data_map, exchange->in_shape_map);
 
   const auto& shape = net_.GetBlobShapeByName(out_str_);
-  auto count =
-      std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
+  auto count = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
   auto data = net_.GetBlobDataByName<float>(out_str_);
   exchange->out_data_map.insert({out_str_, VecFloat(data, data + count)});
   exchange->out_shape_map.insert({out_str_, shape});
@@ -334,19 +318,16 @@ iexchange_sp LandmarkDBNET::PostProcess(const iexchange_sp& exchange) {
   mask_w = out_shape[out_dim_size - 1];
   out_offset = categories_num * mask_h * mask_w;
 
-  auto callback_exchange =
-      std::dynamic_pointer_cast<CallbackExchange>(exchange);
+  auto callback_exchange = std::dynamic_pointer_cast<CallbackExchange>(exchange);
   CHECK_NOTNULL(callback_exchange);
 
-  auto landmark_exchange =
-      std::make_shared<LandmarkExchange>(callback_exchange);
+  auto landmark_exchange = std::make_shared<LandmarkExchange>(callback_exchange);
 
   landmark_exchange->results.resize(landmark_exchange->batch_size);
 
   auto func = [&](int b) {
-    post_process(out_data + b * out_offset, mask_h, mask_w, categories_num,
-                 box_threshold_, pixel_threshold_, unclip_ratio_, min_size_,
-                 &landmark_exchange->results[b]);
+    post_process(out_data + b * out_offset, mask_h, mask_w, categories_num, box_threshold_,
+                 pixel_threshold_, unclip_ratio_, min_size_, &landmark_exchange->results[b]);
   };
 
   parallel_->Run(0, landmark_exchange->batch_size, 1, func);

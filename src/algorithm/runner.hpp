@@ -15,8 +15,7 @@ class Runner {
  public:
   explicit Runner(const Argument& argument) {
     queue_sizes_ = argument.GetRepeatedArgument<int>("queue_sizes");
-    queues_ = {
-        std::make_shared<Queue<T>>(queue_sizes_.empty() ? 0 : queue_sizes_[0])};
+    queues_ = {std::make_shared<Queue<T>>(queue_sizes_.empty() ? 0 : queue_sizes_[0])};
   }
 
   ~Runner() {
@@ -40,10 +39,8 @@ class Runner {
     CHECK(!is_ready_);
     static_assert(std::is_same<typename std::result_of<F(T)>::type, T>::value,
                   "func must have same input output type");
-    auto queue_size =
-        queue_sizes_.size() > queues_.size() ? queue_sizes_[queues_.size()] : 2;
-    auto input = queues_.back(),
-         output = std::make_shared<Queue<T>>(queue_size);
+    auto queue_size = queue_sizes_.size() > queues_.size() ? queue_sizes_[queues_.size()] : 2;
+    auto input = queues_.back(), output = std::make_shared<Queue<T>>(queue_size);
     futures_.push_back(std::async([this, func, input, output]() noexcept {
       while (!stop_.load()) {
         const auto& value = input->pop();

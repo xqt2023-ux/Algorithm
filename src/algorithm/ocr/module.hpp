@@ -11,9 +11,8 @@ struct OCRObject {
   std::map<std::string, VecFloat> values;
 };
 
-using CallbackFunc =
-    std::function<void(const VecString&, const std::vector<VecFloat>&,
-                       const std::vector<std::map<std::string, VecFloat>>&)>;
+using CallbackFunc = std::function<void(const VecString&, const std::vector<VecFloat>&,
+                                        const std::vector<std::map<std::string, VecFloat>>&)>;
 using CallbackExchange = ICallbackExchange<CallbackFunc>;
 using OCRExchange = IMethodExchange<CallbackFunc, OCRObject>;
 
@@ -21,12 +20,10 @@ class IOCRMethod : public IMethod {
  public:
   explicit IOCRMethod(const Argument& argument) : IMethod(argument) {}
 
-  virtual void Predict(const std::vector<cv::Mat>& im_mats,
-                       std::vector<OCRObject>* Gobjects) = 0;
+  virtual void Predict(const std::vector<cv::Mat>& im_mats, std::vector<OCRObject>* Gobjects) = 0;
 
 #if defined(USE_SMCV)
-  virtual void Predict(const std::vector<sm_image>& im_srcs,
-                       std::vector<OCRObject>* Gobjects) = 0;
+  virtual void Predict(const std::vector<sm_image>& im_srcs, std::vector<OCRObject>* Gobjects) = 0;
 #endif
 
  private:
@@ -34,8 +31,7 @@ class IOCRMethod : public IMethod {
     auto ocr_exchange = std::dynamic_pointer_cast<OCRExchange>(exchange);
     CHECK_NOTNULL(ocr_exchange);
 
-    objects_.insert(objects_.end(), ocr_exchange->results.begin(),
-                    ocr_exchange->results.end());
+    objects_.insert(objects_.end(), ocr_exchange->results.begin(), ocr_exchange->results.end());
 
     if (ocr_exchange->callback_func) {
       CHECK_EQ(objects_.size(), ocr_exchange->num_input);
@@ -63,42 +59,35 @@ class OCRModule : public IModule {
  public:
   DEFINE_MODULE_COMMON_FIELD(OCR);
 
-  DECLARE_MODULE_RUN_FUNCTION(
-      const cv::Mat& im_mat, const VecBoxF& boxes, VecString& Gcontents,
-      std::vector<VecFloat>& Gscores,
-      std::vector<std::map<std::string, VecFloat>>& Gvalues);
+  DECLARE_MODULE_RUN_FUNCTION(const cv::Mat& im_mat, const VecBoxF& boxes, VecString& Gcontents,
+                              std::vector<VecFloat>& Gscores,
+                              std::vector<std::map<std::string, VecFloat>>& Gvalues);
 
-  DECLARE_MODULE_RUN_FUNCTION(
-      const std::vector<cv::Mat>& im_mats, VecString& Gcontents,
-      std::vector<VecFloat>& Gscores,
-      std::vector<std::map<std::string, VecFloat>>& Gvalues);
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats, VecString& Gcontents,
+                              std::vector<VecFloat>& Gscores,
+                              std::vector<std::map<std::string, VecFloat>>& Gvalues);
 
-  DECLARE_MODULE_RUN_FUNCTION(
-      const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
-      const CallbackFunc& callback_func);
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
+                              const CallbackFunc& callback_func);
 
 #if defined(USE_SMCV)
-  DECLARE_MODULE_RUN_FUNCTION(
-      const sm_image& im_src, const VecBoxF& boxes, VecString& Gcontents,
-      std::vector<VecFloat>& Gscores,
-      std::vector<std::map<std::string, VecFloat>>& Gvalues);
+  DECLARE_MODULE_RUN_FUNCTION(const sm_image& im_src, const VecBoxF& boxes, VecString& Gcontents,
+                              std::vector<VecFloat>& Gscores,
+                              std::vector<std::map<std::string, VecFloat>>& Gvalues);
 
-  DECLARE_MODULE_RUN_FUNCTION(
-      const std::vector<sm_image>& im_srcs, VecString& Gcontents,
-      std::vector<VecFloat>& Gscores,
-      std::vector<std::map<std::string, VecFloat>>& Gvalues);
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs, VecString& Gcontents,
+                              std::vector<VecFloat>& Gscores,
+                              std::vector<std::map<std::string, VecFloat>>& Gvalues);
 
-  DECLARE_MODULE_RUN_FUNCTION(
-      const std::vector<std::shared_ptr<sm_image>>& im_srcs,
-      const CallbackFunc& callback_func);
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<sm_image>>& im_srcs,
+                              const CallbackFunc& callback_func);
 #endif
 
  private:
   std::shared_ptr<IOCRMethod> method_ = nullptr;
 };
 
-#define DEFINE_OCR_MODULE_RUN_FUNCTION(...) \
-  DEFINE_MODULE_RUN_FUNCTION(OCRModule, __VA_ARGS__)
+#define DEFINE_OCR_MODULE_RUN_FUNCTION(...) DEFINE_MODULE_RUN_FUNCTION(OCRModule, __VA_ARGS__)
 
 }  // namespace Algorithm
 

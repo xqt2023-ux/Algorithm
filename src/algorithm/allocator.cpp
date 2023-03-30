@@ -21,8 +21,7 @@ T* align_ptr(T* ptr, int n = sizeof(T)) {
 
 void* fast_malloc(size_t size) {
   auto* u_data = new unsigned char[size + sizeof(void*) + MemoryAlignment]();
-  unsigned char** a_data =
-      align_ptr((unsigned char**)u_data + 1, MemoryAlignment);
+  unsigned char** a_data = align_ptr((unsigned char**)u_data + 1, MemoryAlignment);
   a_data[-1] = u_data;
   return a_data;
 }
@@ -44,17 +43,13 @@ class CPUAllocator : public IAllocator {
 
   void* malloc(size_t size) const override { return fast_malloc(size); }
 
-  void read(size_t size, const void* src, void* dst) const override {
-    std::memcpy(dst, src, size);
-  }
+  void read(size_t size, const void* src, void* dst) const override { std::memcpy(dst, src, size); }
 
   void write(size_t size, const void* src, void* dst) const override {
     std::memcpy(dst, src, size);
   }
 
-  void copy(size_t size, const void* src, void* dst) const override {
-    std::memcpy(dst, src, size);
-  }
+  void copy(size_t size, const void* src, void* dst) const override { std::memcpy(dst, src, size); }
 
   void free(void* ptr) const override { fast_free(ptr); }
 
@@ -69,8 +64,7 @@ class CPUAllocator : public IAllocator {
 }  // namespace
 
 template <>
-std::shared_ptr<IAllocator> CreateAllocator<DeviceType::kCPU>(
-    const Argument& argument) {
+std::shared_ptr<IAllocator> CreateAllocator<DeviceType::kCPU>(const Argument& argument) {
   return std::make_shared<CPUAllocator>(argument);
 }
 

@@ -4,12 +4,10 @@ namespace Algorithm {
 
 std::shared_ptr<IPipeLine> CreatePipeLine(const std::string& pipeline_type,
                                           const Argument& argument) {
-  auto pipeline = std::shared_ptr<IPipeLine>(
-      PipeLineRegistry()->Create(pipeline_type, argument));
+  auto pipeline = std::shared_ptr<IPipeLine>(PipeLineRegistry()->Create(pipeline_type, argument));
   CHECK_NOTNULL(pipeline) << "PipeLine: " << pipeline_type
                           << " is not registered, currently registered nodes: "
-                          << Util::format_vector(PipeLineRegistry()->Keys(),
-                                                 ", ", "[", "]");
+                          << Util::format_vector(PipeLineRegistry()->Keys(), ", ", "[", "]");
   return pipeline;
 }
 
@@ -35,16 +33,14 @@ std::shared_ptr<IMethod> CreateMethod(const std::string& module_name,
   }
   const auto& method_name = _meta_net_param.model_info().method();
   const auto& method_type = module_name + "(" + method_name + ")";
-  auto method = std::shared_ptr<IMethod>(
-      MethodRegistry()->Create(method_type, _meta_net_param, argument));
+  auto method =
+      std::shared_ptr<IMethod>(MethodRegistry()->Create(method_type, _meta_net_param, argument));
   CHECK_NOTNULL(method) << "Method: " << method_type
                         << " is not registered, currently registered methods: "
-                        << Util::format_vector(MethodRegistry()->Keys(), ", ",
-                                               "[", "]");
+                        << Util::format_vector(MethodRegistry()->Keys(), ", ", "[", "]");
   return method;
 }
 
-ALGORITHM_DEFINE_REGISTRY(MethodRegistry, IMethod, const tron::MetaNetParam&,
-                          const Argument&);
+ALGORITHM_DEFINE_REGISTRY(MethodRegistry, IMethod, const tron::MetaNetParam&, const Argument&);
 
 }  // namespace Algorithm

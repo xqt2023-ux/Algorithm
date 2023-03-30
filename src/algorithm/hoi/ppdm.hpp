@@ -13,22 +13,18 @@ class HOIPPDM final : public IHoiMethod {
 
   VecString GetNetworkInputTypes() const override { return {in_type_}; }
 
-  std::vector<VecInt> GetNetworkInputShapes() const override {
-    return {in_shape_};
-  }
+  std::vector<VecInt> GetNetworkInputShapes() const override { return {in_shape_}; }
 
-  void Predict(const std::vector<cv::Mat>& im_mats,
-               std::vector<VecRelF>* Grels) override;
+  void Predict(const std::vector<cv::Mat>& im_mats, std::vector<VecRelF>* Grels) override;
 
  private:
   void Process(const std::map<std::string, void*>& data_map,
-               const std::map<std::string, VecInt>& shape_map,
-               std::vector<VecRelF>* Grels);
+               const std::map<std::string, VecInt>& shape_map, std::vector<VecRelF>* Grels);
 
   void AmendBoxes(const VecSizeI& im_sizes, std::vector<VecRelF>* Grels) const;
 
-  void DecodePPDM(std::vector<const float*> out_datas,
-                  const std::vector<VecInt>& out_shapes, VecRelF& rels);
+  void DecodePPDM(std::vector<const float*> out_datas, const std::vector<VecInt>& out_shapes,
+                  VecRelF& rels);
 
   iexchange_sp ForwardProcess(const iexchange_sp& exchange) override;
   iexchange_sp PostProcess(const iexchange_sp& exchange) override;

@@ -31,8 +31,7 @@ class CPUContext : public IContext {
 }  // namespace
 
 template <>
-std::shared_ptr<IContext> CreateContext<DeviceType::kCPU>(
-    const Argument& argument) {
+std::shared_ptr<IContext> CreateContext<DeviceType::kCPU>(const Argument& argument) {
   return std::make_shared<CPUContext>(argument);
 }
 

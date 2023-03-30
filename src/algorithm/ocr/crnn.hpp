@@ -13,22 +13,17 @@ class OCRCRNN final : public IOCRMethod {
 
   VecString GetNetworkInputTypes() const override { return {in_type_}; }
 
-  std::vector<VecInt> GetNetworkInputShapes() const override {
-    return {in_shape_};
-  }
+  std::vector<VecInt> GetNetworkInputShapes() const override { return {in_shape_}; }
 
-  void Predict(const std::vector<cv::Mat>& im_mats,
-               std::vector<OCRObject>* Gobjects) override;
+  void Predict(const std::vector<cv::Mat>& im_mats, std::vector<OCRObject>* Gobjects) override;
 
 #if defined(USE_SMCV)
-  void Predict(const std::vector<sm_image>& im_srcs,
-               std::vector<OCRObject>* Gobjects) override;
+  void Predict(const std::vector<sm_image>& im_srcs, std::vector<OCRObject>* Gobjects) override;
 #endif
 
  private:
   void Process(const std::map<std::string, void*>& data_map,
-               const std::map<std::string, VecInt>& shape_map,
-               std::vector<OCRObject>* Bobjects);
+               const std::map<std::string, VecInt>& shape_map, std::vector<OCRObject>* Bobjects);
 
   iexchange_sp ForwardProcess(const iexchange_sp& exchange) override;
   iexchange_sp PostProcess(const iexchange_sp& exchange) override;

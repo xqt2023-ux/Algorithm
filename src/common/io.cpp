@@ -25,27 +25,23 @@ bool ReadProtoFromBinaryFile(const std::string& proto_file, Message* proto) {
 #else
   coded_input->SetTotalBytesLimit(std::numeric_limits<int>::max(), -1);
 #endif
-  return proto->ParseFromCodedStream(coded_input.get()) &&
-         coded_input->ConsumedEntireMessage();
+  return proto->ParseFromCodedStream(coded_input.get()) && coded_input->ConsumedEntireMessage();
 }
 
-bool ReadProtoFromArray(const void* proto_data, int proto_size,
-                        Message* proto) {
-  auto coded_input = std::make_shared<CodedInputStream>(
-      static_cast<const std::uint8_t*>(proto_data), proto_size);
+bool ReadProtoFromArray(const void* proto_data, int proto_size, Message* proto) {
+  auto coded_input =
+      std::make_shared<CodedInputStream>(static_cast<const std::uint8_t*>(proto_data), proto_size);
 #if GOOGLE_PROTOBUF_VERSION >= 3006000
   coded_input->SetTotalBytesLimit(std::numeric_limits<int>::max());
 #else
   coded_input->SetTotalBytesLimit(std::numeric_limits<int>::max(), -1);
 #endif
-  return proto->ParseFromCodedStream(coded_input.get()) &&
-         coded_input->ConsumedEntireMessage();
+  return proto->ParseFromCodedStream(coded_input.get()) && coded_input->ConsumedEntireMessage();
 }
 
 bool WriteProtoToArray(const Message& proto, void* proto_data) {
 #if GOOGLE_PROTOBUF_VERSION >= 3001000
-  return proto.SerializeToArray(proto_data,
-                                static_cast<int>(proto.ByteSizeLong()));
+  return proto.SerializeToArray(proto_data, static_cast<int>(proto.ByteSizeLong()));
 #else
   return proto.SerializeToArray(proto_data, proto.ByteSize());
 #endif

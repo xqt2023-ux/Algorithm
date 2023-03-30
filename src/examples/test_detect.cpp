@@ -13,8 +13,7 @@ int main(int argc, char const* argv[]) {
   const auto& meta_net_data = load_model(options);
   auto argument = get_common_argument(options);
 
-  Detect detect(meta_net_data.data(), static_cast<int>(meta_net_data.size()),
-                argument);
+  Detect detect(meta_net_data.data(), static_cast<int>(meta_net_data.size()), argument);
 
   const auto& im_mat = std::make_shared<cv::Mat>(cv::imread(im_file));
 
@@ -46,12 +45,10 @@ int main(int argc, char const* argv[]) {
     int color_b = (box.label * 100) % 255;
     int color_g = (color_b + 100) % 255;
     int color_r = (color_g + 100) % 255;
-    cv::rectangle(im_mat_show, cv::Point2f(box.xmin, box.ymin),
-                  cv::Point2f(box.xmax, box.ymax),
+    cv::rectangle(im_mat_show, cv::Point2f(box.xmin, box.ymin), cv::Point2f(box.xmax, box.ymax),
                   cv::Scalar(color_b, color_g, color_r), 2);
-    LOG(INFO) << "xmin = " << box.xmin << ", ymin = " << box.ymin
-              << ", xmax = " << box.xmax << ", ymax = " << box.ymax
-              << ", label = " << box.label << ", score = " << box.score;
+    LOG(INFO) << "xmin = " << box.xmin << ", ymin = " << box.ymin << ", xmax = " << box.xmax
+              << ", ymax = " << box.ymax << ", label = " << box.label << ", score = " << box.score;
   }
   cv::imwrite("result.jpg", im_mat_show);
 

@@ -4,15 +4,13 @@ namespace Algorithm {
 
 class OpenCVResizePipeLine : public IResizePipeLine {
  public:
-  explicit OpenCVResizePipeLine(const Argument& argument)
-      : IResizePipeLine(argument) {}
+  explicit OpenCVResizePipeLine(const Argument& argument) : IResizePipeLine(argument) {}
 
   std::string Name() const override { return "OpenCVResizePipeLine"; }
 
   int NumInput() const override { return 1; }
 
-  void Run(const std::vector<const void*> inputs,
-           std::vector<void*> outputs) override {
+  void Run(const std::vector<const void*> inputs, std::vector<void*> outputs) override {
     CHECK_EQ(inputs.size(), NumInput());
     CHECK_EQ(outputs.size(), NumOutput());
 
@@ -42,11 +40,9 @@ class OpenCVResizePipeLine : public IResizePipeLine {
         left = align_lo(left, left_alignment_);
 
         im_dst = cv::Mat(height_, width_, im_src.type(),
-                         cv::Scalar(padding_value_[0], padding_value_[1],
-                                    padding_value_[2]));
+                         cv::Scalar(padding_value_[0], padding_value_[1], padding_value_[2]));
 
-        cv::resize(im_src, im_dst(cv::Rect(left, top, im_r_w, im_r_h)),
-                   cv::Size(im_r_w, im_r_h));
+        cv::resize(im_src, im_dst(cv::Rect(left, top, im_r_w, im_r_h)), cv::Size(im_r_w, im_r_h));
       } else {
         cv::resize(im_src, im_dst, cv::Size(width_, height_));
       }
@@ -120,8 +116,7 @@ class OpenCVResizePipeLine : public IResizePipeLine {
     if (src.channels() * src.cols == src.step) {
       std::memcpy(dst, src.data, src.rows * src.step);
     } else {
-      for (int h = 0; h < src.rows;
-           ++h, dst_data += src.channels() * src.cols) {
+      for (int h = 0; h < src.rows; ++h, dst_data += src.channels() * src.cols) {
         std::memcpy(dst_data, src.ptr<uchar>(h), src.channels() * src.cols);
       }
     }
@@ -138,23 +133,19 @@ namespace Algorithm {
 
 class SMCVResizeCPUPipeLine : public ISMCVResizePipeLine {
  public:
-  explicit SMCVResizeCPUPipeLine(const Argument& argument)
-      : ISMCVResizePipeLine(argument) {
+  explicit SMCVResizeCPUPipeLine(const Argument& argument) : ISMCVResizePipeLine(argument) {
     if (keep_ratio_) {
       crop_resize_pad_ = std::make_shared<AutoSMCV>(
-          R"({"module_name": "CropResizePad", "use_memory_pool": true})",
-          pipeline_info_);
+          R"({"module_name": "CropResizePad", "use_memory_pool": true})", pipeline_info_);
     } else {
-      resize_ = std::make_shared<AutoSMCV>(
-          R"({"module_name": "Resize", "use_memory_pool": true})",
-          pipeline_info_);
+      resize_ = std::make_shared<AutoSMCV>(R"({"module_name": "Resize", "use_memory_pool": true})",
+                                           pipeline_info_);
     }
   }
 
   std::string Name() const override { return "SMCVResizeCPUPipeLine"; }
 
-  void ConvertData(const std::shared_ptr<sm_image>& src, void* dst,
-                   void* ctx) override {
+  void ConvertData(const std::shared_ptr<sm_image>& src, void* dst, void* ctx) override {
     if (src->format == sm_image_format_gray) {
       if (to_float_) {
         gray_to_gray_f32(src, dst);
@@ -181,8 +172,7 @@ class SMCVResizeCPUPipeLine : public ISMCVResizePipeLine {
   }
 
  private:
-  static void gray_to_gray_f32(const std::shared_ptr<sm_image>& src,
-                               void* dst) {
+  static void gray_to_gray_f32(const std::shared_ptr<sm_image>& src, void* dst) {
     auto* dst_data = static_cast<float*>(dst);
     for (int h = 0; h < src->height; ++h) {
       const auto* src_data = src->data[0] + h * src->stride;
@@ -198,16 +188,14 @@ class SMCVResizeCPUPipeLine : public ISMCVResizePipeLine {
       std::memcpy(dst_data, src->data[0], src->height * src->stride);
     } else {
       const auto* src_data = src->data[0];
-      for (int h = 0; h < src->height;
-           ++h, src_data += src->stride, dst_data += src->width) {
+      for (int h = 0; h < src->height; ++h, src_data += src->stride, dst_data += src->width) {
         std::memcpy(dst_data, src_data, src->width);
       }
     }
   }
 
   template <int b_idx>
-  static void bgr_888_to_bgr_f32(const std::shared_ptr<sm_image>& src,
-                                 void* dst) {
+  static void bgr_888_to_bgr_f32(const std::shared_ptr<sm_image>& src, void* dst) {
     int spatial_dim = src->height * src->width;
     float* dst_data[3];
     dst_data[b_idx] = static_cast<float*>(dst);
@@ -224,16 +212,15 @@ class SMCVResizeCPUPipeLine : public ISMCVResizePipeLine {
   }
 
   template <int b_idx>
-  static void bgr_888_to_bgr_u8(const std::shared_ptr<sm_image>& src,
-                                void* dst) {
+  static void bgr_888_to_bgr_u8(const std::shared_ptr<sm_image>& src, void* dst) {
     auto* dst_data = static_cast<std::uint8_t*>(dst);
     if (b_idx == 0) {
       if (src->channel * src->width == src->stride) {
         std::memcpy(dst_data, src->data[0], src->height * src->stride);
       } else {
         const auto* src_data = src->data[0];
-        for (int h = 0; h < src->height; ++h, src_data += src->stride,
-                 dst_data += src->channel * src->width) {
+        for (int h = 0; h < src->height;
+             ++h, src_data += src->stride, dst_data += src->channel * src->width) {
           std::memcpy(dst_data, src_data, src->channel * src->width);
         }
       }

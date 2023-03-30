@@ -11,12 +11,10 @@ class IParallel {
  public:
   virtual ~IParallel() = default;
 
-  virtual void Run(int begin, int end, int step,
-                   const std::function<void(int)>& func) = 0;
+  virtual void Run(int begin, int end, int step, const std::function<void(int)>& func) = 0;
 };
 
-std::shared_ptr<IParallel> CreateParallel(const std::string& parallel_type,
-                                          int num_threads);
+std::shared_ptr<IParallel> CreateParallel(const std::string& parallel_type, int num_threads);
 
 }  // namespace Algorithm
 

@@ -10,8 +10,7 @@ class GPUContext : public IContext {
  public:
   explicit GPUContext(const Argument& argument) {
     device_id_ = argument.GetSingleArgument<int>("device_id", 0);
-    default_cuda_stream_ =
-        argument.GetSingleArgument<bool>("default_cuda_stream", false);
+    default_cuda_stream_ = argument.GetSingleArgument<bool>("default_cuda_stream", false);
 
     check_device(device_id_, argument.GetSingleArgument<bool>("debug", false));
 
@@ -43,9 +42,7 @@ class GPUContext : public IContext {
 
   void switch_device() override { CUDA_CHECK(cudaSetDevice(device_id_)); }
 
-  void synchronize() override {
-    CUDA_CHECK(cudaStreamSynchronize(cuda_stream_));
-  }
+  void synchronize() override { CUDA_CHECK(cudaStreamSynchronize(cuda_stream_)); }
 
   void* stream() const override {
     CHECK_NOTNULL(cuda_stream_);
@@ -78,8 +75,7 @@ class GPUContext : public IContext {
 }  // namespace
 
 template <>
-std::shared_ptr<IContext> CreateContext<DeviceType::kGPU>(
-    const Argument& argument) {
+std::shared_ptr<IContext> CreateContext<DeviceType::kGPU>(const Argument& argument) {
   return std::make_shared<GPUContext>(argument);
 }
 

@@ -20,8 +20,7 @@ class Queue {
 
   void push(T item) {
     std::unique_lock<std::mutex> lock{lock_};
-    cond_full_.wait(lock,
-                    [&]() { return queue_.size() < max_size_ || interrupt_; });
+    cond_full_.wait(lock, [&]() { return queue_.size() < max_size_ || interrupt_; });
     if (interrupt_) {
       return;
     }

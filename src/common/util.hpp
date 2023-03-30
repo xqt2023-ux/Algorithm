@@ -45,8 +45,7 @@ inline int round(T x) {
 }
 
 inline float rand_uniform(float min, float max) {
-  static std::default_random_engine generator(
-      static_cast<std::uint_fast32_t>(time(nullptr)));
+  static std::default_random_engine generator(static_cast<std::uint_fast32_t>(time(nullptr)));
   std::uniform_real_distribution<float> distribute(min, max);
   return distribute(generator);
 }
@@ -58,28 +57,23 @@ inline T constrain(T min, T max, T value) {
   return value;
 }
 
-inline bool pair_ascend(const std::pair<float, int>& lhs,
-                        const std::pair<float, int>& rhs) {
+inline bool pair_ascend(const std::pair<float, int>& lhs, const std::pair<float, int>& rhs) {
   return lhs.first < rhs.first;
 }
 
-inline bool pair_descend(const std::pair<float, int>& lhs,
-                         const std::pair<float, int>& rhs) {
+inline bool pair_descend(const std::pair<float, int>& lhs, const std::pair<float, int>& rhs) {
   return lhs.first > rhs.first;
 }
 
-inline std::vector<int> top_k(const std::vector<float>& v, int K,
-                              bool descend = true) {
+inline std::vector<int> top_k(const std::vector<float>& v, int K, bool descend = true) {
   std::vector<std::pair<float, int>> pairs;
   for (int i = 0; i < v.size(); ++i) {
     pairs.emplace_back(v[i], i);
   }
   if (descend) {
-    std::partial_sort(pairs.begin(), pairs.begin() + K, pairs.end(),
-                      pair_descend);
+    std::partial_sort(pairs.begin(), pairs.begin() + K, pairs.end(), pair_descend);
   } else {
-    std::partial_sort(pairs.begin(), pairs.begin() + K, pairs.end(),
-                      pair_ascend);
+    std::partial_sort(pairs.begin(), pairs.begin() + K, pairs.end(), pair_ascend);
   }
   std::vector<int> result;
   for (int k = 0; k < K; ++k) {
@@ -123,10 +117,8 @@ inline std::string format_process(int current, int total) {
 }
 
 template <typename T>
-inline std::string format_vector(const std::vector<T>& vector,
-                                 const std::string& split = ",",
-                                 const std::string& prefix = "",
-                                 const std::string& postfix = "") {
+inline std::string format_vector(const std::vector<T>& vector, const std::string& split = ",",
+                                 const std::string& prefix = "", const std::string& postfix = "") {
   std::stringstream ss;
   ss << prefix;
   if (!vector.empty()) {
@@ -141,8 +133,7 @@ inline std::string format_vector(const std::vector<T>& vector,
   return ss.str();
 }
 
-inline std::string find_replace(const std::string& str,
-                                const std::string& old_str,
+inline std::string find_replace(const std::string& str, const std::string& old_str,
                                 const std::string& new_str) {
   std::string origin(str);
   size_t pos = 0;
@@ -153,8 +144,7 @@ inline std::string find_replace(const std::string& str,
   return origin;
 }
 
-inline std::string find_replace(const std::string& str,
-                                const std::vector<std::string>& old_strs,
+inline std::string find_replace(const std::string& str, const std::vector<std::string>& old_strs,
                                 const std::string& new_str) {
   std::string origin(str);
   for (const auto& old_str : old_strs) {
@@ -167,8 +157,7 @@ inline std::string find_replace(const std::string& str,
   return origin;
 }
 
-inline std::string find_replace_last(const std::string& str,
-                                     const std::string& old_str,
+inline std::string find_replace_last(const std::string& str, const std::string& old_str,
                                      const std::string& new_str) {
   std::string origin(str);
   auto pos = origin.find_last_of(old_str);
@@ -176,16 +165,14 @@ inline std::string find_replace_last(const std::string& str,
   return origin;
 }
 
-inline std::string change_extension(const std::string& str,
-                                    const std::string& new_ext) {
+inline std::string change_extension(const std::string& str, const std::string& new_ext) {
   std::string origin(str);
   auto pos = origin.find_last_of('.');
   origin.replace(pos, origin.length(), new_ext);
   return origin;
 }
 
-inline std::vector<std::string> tokenize(const std::string& str,
-                                         const std::string& split) {
+inline std::vector<std::string> tokenize(const std::string& str, const std::string& split) {
   std::string::size_type last_pos = 0;
   auto pos = str.find_first_of(split, last_pos);
   std::vector<std::string> tokens;
@@ -202,18 +189,16 @@ inline std::vector<std::string> tokenize(const std::string& str,
 
 inline std::string ltrim(const std::string& str) {
   std::string origin(str);
-  origin.erase(origin.begin(),
-               std::find_if(origin.begin(), origin.end(),
-                            [](int ch) { return !std::isspace(ch); }));
+  origin.erase(origin.begin(), std::find_if(origin.begin(), origin.end(),
+                                            [](int ch) { return !std::isspace(ch); }));
   return origin;
 }
 
 inline std::string rtrim(const std::string& str) {
   std::string origin(str);
-  origin.erase(std::find_if(origin.rbegin(), origin.rend(),
-                            [](int ch) { return !std::isspace(ch); })
-                   .base(),
-               origin.end());
+  origin.erase(
+      std::find_if(origin.rbegin(), origin.rend(), [](int ch) { return !std::isspace(ch); }).base(),
+      origin.end());
   return origin;
 }
 
@@ -287,8 +272,7 @@ class Path {
     return S_ISDIR(sb.st_mode);
 #elif defined(_WIN32)
     DWORD attr = GetFileAttributesW(wstr().c_str());
-    return attr != INVALID_FILE_ATTRIBUTES &&
-           (attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
+    return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) != 0;
 #endif
   }
 
@@ -299,8 +283,7 @@ class Path {
     return S_ISREG(sb.st_mode);
 #elif defined(_WIN32)
     DWORD attr = GetFileAttributesW(wstr().c_str());
-    return attr != INVALID_FILE_ATTRIBUTES &&
-           (attr & FILE_ATTRIBUTE_DIRECTORY) == 0;
+    return attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY) == 0;
 #endif
   }
 
@@ -310,16 +293,14 @@ class Path {
 #if defined(__linux__) || defined(__APPLE__)
     char temp[PATH_MAX];
     if (realpath(str().c_str(), temp) == nullptr) {
-      throw std::runtime_error("Error in make_absolute(): " +
-                               Util::to_string(strerror(errno)));
+      throw std::runtime_error("Error in make_absolute(): " + Util::to_string(strerror(errno)));
     }
     return Path(temp);
 #elif defined(_WIN32)
     std::wstring value = wstr(), out(MAX_PATH, '\0');
     DWORD length = GetFullPathNameW(value.c_str(), MAX_PATH, &out[0], NULL);
     if (length == 0) {
-      throw std::runtime_error("Error in make_absolute(): " +
-                               Util::to_string(GetLastError()));
+      throw std::runtime_error("Error in make_absolute(): " + Util::to_string(GetLastError()));
     }
     std::wstring temp = out.substr(0, length);
     return Path(std::string(temp.begin(), temp.end()));
@@ -430,8 +411,8 @@ class Path {
 #if defined(__linux__) || defined(__APPLE__)
     return ::truncate(str().c_str(), (off_t)target_length) == 0;
 #elif defined(_WIN32)
-    HANDLE handle = CreateFileW(wstr().c_str(), GENERIC_WRITE, 0, nullptr, 0,
-                                FILE_ATTRIBUTE_NORMAL, nullptr);
+    HANDLE handle =
+        CreateFileW(wstr().c_str(), GENERIC_WRITE, 0, nullptr, 0, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (handle == INVALID_HANDLE_VALUE) return false;
     LARGE_INTEGER size;
     size.QuadPart = (LONGLONG)target_length;
@@ -452,15 +433,13 @@ class Path {
 #if defined(__linux__) || defined(__APPLE__)
     char temp[PATH_MAX];
     if (::getcwd(temp, PATH_MAX) == nullptr) {
-      throw std::runtime_error("Error in cwd(): " +
-                               Util::to_string(strerror(errno)));
+      throw std::runtime_error("Error in cwd(): " + Util::to_string(strerror(errno)));
     }
     return Path(temp);
 #elif defined(_WIN32)
     std::wstring temp(MAX_PATH, '\0');
     if (!_wgetcwd(&temp[0], MAX_PATH)) {
-      throw std::runtime_error("Error in cwd(): " +
-                               Util::to_string(GetLastError()));
+      throw std::runtime_error("Error in cwd(): " + Util::to_string(GetLastError()));
     }
     return Path(std::string(temp.begin(), temp.end()));
 #endif
@@ -473,8 +452,7 @@ class Path {
       throw std::runtime_error("Error in operator/: expected a relative path!");
     }
     if (type_ != other.type_) {
-      throw std::runtime_error(
-          "Error in operator/: expected a path of the same type!");
+      throw std::runtime_error("Error in operator/: expected a path of the same type!");
     }
     Path result(*this);
     for (const auto& path : other.path_) {
@@ -487,8 +465,7 @@ class Path {
       throw std::runtime_error("Error in operator+: expected a relative path!");
     }
     if (type_ != other.type_) {
-      throw std::runtime_error(
-          "Error in operator+: expected a path of the same type!");
+      throw std::runtime_error("Error in operator+: expected a path of the same type!");
     }
     Path result(*this);
     for (const auto& path : other.path_) {
@@ -521,9 +498,7 @@ inline bool make_directory(const Path& path) {
 #endif
 }
 
-inline bool make_directory(const std::string& path) {
-  return make_directory(Path(path));
-}
+inline bool make_directory(const std::string& path) { return make_directory(Path(path)); }
 
 }  // namespace Util
 
@@ -549,13 +524,10 @@ class Timer {
   double get_microsecond() {
 #if defined(__linux__) || defined(__APPLE__)
     tend_ = std::chrono::system_clock::now();
-    return std::chrono::duration_cast<std::chrono::microseconds>(tend_ -
-                                                                 tstart_)
-        .count();
+    return std::chrono::duration_cast<std::chrono::microseconds>(tend_ - tstart_).count();
 #elif defined(_WIN32)
     QueryPerformanceCounter(&tend_);
-    return 1000000.0 * (tend_.QuadPart - tstart_.QuadPart) /
-           tfrequency_.QuadPart;
+    return 1000000.0 * (tend_.QuadPart - tstart_.QuadPart) / tfrequency_.QuadPart;
 #endif
   }
   double get_millisecond() { return 0.001 * get_microsecond(); }
@@ -641,21 +613,18 @@ class ProcessBar {
       *os << "(" << current + 1 << "/" << total_ << ")";
     }
     if (time_start_) {
-      auto left = static_cast<int>(timer_.get_millisecond() *
-                                   (total_ - current) / current);
+      auto left = static_cast<int>(timer_.get_millisecond() * (total_ - current) / current);
       int left_sec = left / 1000, sec = left_sec % 60;
       int left_min = left_sec / 60, min = left_min % 60;
       int hour = left_min / 60;
-      *os << " eta: " << Util::format_int(hour, 2, '0') << ":"
-          << Util::format_int(min, 2, '0') << ":"
-          << Util::format_int(sec, 2, '0');
+      *os << " eta: " << Util::format_int(hour, 2, '0') << ":" << Util::format_int(min, 2, '0')
+          << ":" << Util::format_int(sec, 2, '0');
       left = static_cast<int>(timer_.get_millisecond());
       left_sec = left / 1000, sec = left_sec % 60;
       left_min = left_sec / 60, min = left_min % 60;
       hour = left_min / 60;
-      *os << ", cost: " << Util::format_int(hour, 2, '0') << ":"
-          << Util::format_int(min, 2, '0') << ":"
-          << Util::format_int(sec, 2, '0');
+      *os << ", cost: " << Util::format_int(hour, 2, '0') << ":" << Util::format_int(min, 2, '0')
+          << ":" << Util::format_int(sec, 2, '0');
     } else {
       timer_.start();
       time_start_ = true;
