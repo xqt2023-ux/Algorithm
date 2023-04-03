@@ -4,8 +4,8 @@ set -e
 
 if [ -x "$(command -v clang-format)" ]; then
   CLANG_FORMAT_BIN="clang-format"
-elif [ -x "$(command -v clang-format-10)" ]; then
-  CLANG_FORMAT_BIN="clang-format-10"
+elif [ -x "$(command -v clang-format-12)" ]; then
+  CLANG_FORMAT_BIN="clang-format-12"
 else
   echo "Can not find clang-format executable"
   exit 1
@@ -13,13 +13,13 @@ fi
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/../" && pwd)"
 
-filelist=$(find "$PROJECT_ROOT/src" \( -name "*.[ch]pp" -or -name "*.cu" \) ! -name "clipper.[ch]pp" -type f)
-
-for f in $filelist; do
-  ${CLANG_FORMAT_BIN} -style=file -i "$f"
-  changed=$(git status --porcelain -- "$f" | grep '^ M' | cut -c4-)
-  if [[ -n $changed ]]; then
-    changelist+=("${changed}")
+for f in $(git ls-files $PROJECT_ROOT); do
+  if [[ "$f" =~ .*\.([ch]pp|cu)$ ]] && [[ ! "$f" =~ .*clipper\.[ch]pp$ ]]; then
+    ${CLANG_FORMAT_BIN} -style=file -i "$PROJECT_ROOT/$f"
+    changed=$(git ls-files -m "$PROJECT_ROOT/$f")
+    if [[ -n $changed ]]; then
+      changelist+=("${changed}")
+    fi
   fi
 done
 

@@ -1,5 +1,3 @@
-image: ubuntu:18.04
-
 stages:
   - lint
   - check
@@ -8,12 +6,13 @@ before_script:
   - sed -i s/archive.ubuntu.com/mirrors.bfsu.edu.cn/g /etc/apt/sources.list
   - sed -i s/security.ubuntu.com/mirrors.bfsu.edu.cn/g /etc/apt/sources.list
   - export DEBIAN_FRONTEND=noninteractive
-  - apt update -y -qq && apt install -y -qq --no-install-recommends git
+  - apt update -y -qq && apt install -y -qq --no-install-recommends git ca-certificates
 
 clang-format:
   stage: lint
+  image: ubuntu:20.04
   script:
-    - apt install -y -qq --no-install-recommends ca-certificates clang-format-10
+    - apt install -y -qq --no-install-recommends clang-format-12
     - ./scripts/lint_shell.sh
 
 build:
@@ -23,5 +22,5 @@ build:
     - master
   image: nvidia/cuda:11.0.3-cudnn8-devel-ubuntu18.04
   script:
-    - apt install -y -qq --no-install-recommends ca-certificates cmake protobuf-compiler libprotobuf-dev libopencv-dev
+    - apt install -y -qq --no-install-recommends cmake protobuf-compiler libprotobuf-dev libopencv-dev
     - ./scripts/build_shell.sh
