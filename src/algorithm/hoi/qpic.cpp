@@ -81,13 +81,13 @@ void map_top_k(float* map_data, int data_size, std::vector<VecFloat>& top_k_v, i
       }
     }
     map_data[index] = 0;
-    if (max_obj < threshold)
-      break;
-    else {
+    if (max_obj > threshold) {
       float x = index % width;
       float y = std::floor((index % (width * height)) / width);
       float cls = std::floor(index / (width * height));
       top_k_v.push_back({x, y, cls, max_obj});
+    } else {
+      break;
     }
   }
 }
@@ -252,7 +252,7 @@ iexchange_sp HOIQPIC::ForwardProcess(const iexchange_sp& exchange) {
   for (const auto& out_str : out_str_) {
     const auto& shape = net_.GetBlobShapeByName(out_str);
     auto count = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
-    auto data = net_.GetBlobDataByName<float>(out_str);
+    const auto* data = net_.GetBlobDataByName<float>(out_str);
     exchange->out_data_map.insert({out_str, VecFloat(data, data + count)});
     exchange->out_shape_map.insert({out_str, shape});
   }

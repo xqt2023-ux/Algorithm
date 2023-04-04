@@ -272,7 +272,7 @@ void ConvertBoxes(int version, const float* data, const float* biases, int class
       box.ymax = Util::constrain(0.f, 1.f, y + h / 2);
       box.score = max_score;
       box.label = max_index;
-      boxes->push_back(std::move(box));
+      boxes->push_back(box);
     }
   }
 }
@@ -294,7 +294,7 @@ iexchange_sp DetectYOLO::ForwardProcess(const iexchange_sp& exchange) {
   for (const auto& out_str : out_str_) {
     const auto& shape = net_.GetBlobShapeByName(out_str);
     auto count = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
-    auto data = net_.GetBlobDataByName<float>(out_str);
+    const auto* data = net_.GetBlobDataByName<float>(out_str);
     exchange->out_data_map.insert({out_str, VecFloat(data, data + count)});
     exchange->out_shape_map.insert({out_str, shape});
   }

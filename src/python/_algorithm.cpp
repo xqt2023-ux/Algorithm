@@ -12,7 +12,7 @@ Argument parse_params(const py::kwargs& params, const std::set<std::string>& ign
   for (const auto& param : params) {
     const auto& key = param.first.cast<std::string>();
     const auto& val = param.second;
-    if (ignored_keys.count(key)) continue;
+    if (ignored_keys.count(key) > 0) continue;
     if (val.is_none()) continue;
     if (py::isinstance<py::bool_>(val)) {
       argument.AddSingleArgument<bool>(key, val.cast<bool>());
@@ -72,12 +72,13 @@ cv::Mat convert_array_to_mat(const py::array_t<T>& im_array) {
   } else {
     LOG(FATAL) << "Invalid template typename " << typeid(T).name();
   }
-  return cv::Mat();
+  return {};
 }
 
 template <typename T>
 std::vector<cv::Mat> convert_array_to_mat(const std::vector<py::array_t<T>>& im_arrays) {
   std::vector<cv::Mat> im_mats;
+  im_mats.reserve(im_arrays.size());
   for (const auto& im_array : im_arrays) {
     im_mats.push_back(convert_array_to_mat<T>(im_array));
   }
@@ -103,6 +104,7 @@ py::array_t<T> convert_mat_to_array(const cv::Mat& im_mat) {
 template <typename T>
 std::vector<py::array_t<T>> convert_mat_to_array(const std::vector<cv::Mat>& im_mats) {
   std::vector<py::array_t<T>> im_arrays;
+  im_arrays.reserve(im_mats.size());
   for (const auto& im_mat : im_mats) {
     im_arrays.push_back(convert_mat_to_array<T>(im_mat));
   }
@@ -219,7 +221,7 @@ class PyExtractModule : public PyBaseModule<Extract> {
       const auto& shapes = Gshapes[n];
       std::map<std::string, py::array_t<float>> results;
       for (const auto& it : Gvalues[n]) {
-        if (shapes.count(it.first)) {
+        if (shapes.count(it.first) > 0) {
           results.insert({it.first, py::array_t<float>(shapes.at(it.first), it.second.data())});
         } else {
           results.insert({it.first, py::array_t<float>(it.second.size(), it.second.data())});

@@ -16,19 +16,19 @@ const int MemoryAlignment = 32;
 
 template <typename T>
 T* align_ptr(T* ptr, int n = sizeof(T)) {
-  return reinterpret_cast<T*>(((size_t)ptr + n - 1) & -n);
+  return reinterpret_cast<T*>((reinterpret_cast<size_t>(ptr) + n - 1) & -n);
 }
 
 void* fast_malloc(size_t size) {
-  auto* u_data = new unsigned char[size + sizeof(void*) + MemoryAlignment]();
-  unsigned char** a_data = align_ptr((unsigned char**)u_data + 1, MemoryAlignment);
-  a_data[-1] = u_data;
+  void* u_data = new unsigned char[size + sizeof(void*) + MemoryAlignment]();
+  unsigned char** a_data = align_ptr(static_cast<unsigned char**>(u_data) + 1, MemoryAlignment);
+  a_data[-1] = static_cast<unsigned char*>(u_data);
   return a_data;
 }
 
 void fast_free(void* ptr) {
   if (ptr != nullptr) {
-    unsigned char* u_data = ((unsigned char**)ptr)[-1];
+    unsigned char* u_data = (static_cast<unsigned char**>(ptr))[-1];
     delete[] u_data;
   }
 }

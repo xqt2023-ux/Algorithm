@@ -85,7 +85,7 @@ class GPUAllocator : public IAllocator {
     }
   }
 
-  void set_stream(void* stream) override { cuda_stream_ = cudaStream_t(stream); }
+  void set_stream(void* stream) override { cuda_stream_ = static_cast<cudaStream_t>(stream); }
 
   std::shared_ptr<IMemoryPool> memory_pool() override { return memory_pool_; }
 

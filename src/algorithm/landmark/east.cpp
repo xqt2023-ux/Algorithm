@@ -245,7 +245,7 @@ void keypoint_post_process(const float* data, int out_c, int out_h, int out_w,
   polygons->clear();
   VecPolygonF peaks;
   for (int n = 0; n < out_c; n++) {
-    cv::Mat heatmap(out_h, out_w, CV_32FC1, (unsigned char*)(data + n * out_h * out_w));
+    cv::Mat heatmap(out_h, out_w, CV_32FC1, const_cast<float*>(data + n * out_h * out_w));
     cv::GaussianBlur(heatmap, heatmap, cv::Size(15, 15), 2.5, 2.5);
 
     for (int y = 1; y < out_h - 1; y++) {
@@ -349,7 +349,7 @@ iexchange_sp LandmarkEAST::ForwardProcess(const iexchange_sp& exchange) {
 
   const auto& shape = net_.GetBlobShapeByName(out_str_);
   auto count = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
-  auto data = net_.GetBlobDataByName<float>(out_str_);
+  const auto* data = net_.GetBlobDataByName<float>(out_str_);
   exchange->out_data_map.insert({out_str_, VecFloat(data, data + count)});
   exchange->out_shape_map.insert({out_str_, shape});
 

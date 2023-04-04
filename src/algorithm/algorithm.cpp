@@ -21,9 +21,8 @@ bool ReadBinaryFile(const std::string& binary_file, std::vector<char>* binary_da
     binary_data->resize(binary_size, 0);
     ifs.read(binary_data->data(), binary_size);
     return true;
-  } else {
-    return false;
   }
+  return false;
 }
 
 template <typename T>

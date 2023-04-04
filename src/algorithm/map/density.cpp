@@ -90,7 +90,7 @@ iexchange_sp MapDensity::ForwardProcess(const iexchange_sp& exchange) {
 
   const auto& shape = net_.GetBlobShapeByName(out_str_);
   auto count = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
-  auto data = net_.GetBlobDataByName<float>(out_str_);
+  const auto* data = net_.GetBlobDataByName<float>(out_str_);
   exchange->out_data_map.insert({out_str_, VecFloat(data, data + count)});
   exchange->out_shape_map.insert({out_str_, shape});
 

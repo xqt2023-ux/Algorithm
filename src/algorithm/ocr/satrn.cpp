@@ -148,7 +148,7 @@ iexchange_sp OCRSATRN::ForwardProcess(const iexchange_sp& exchange) {
   for (const auto& out_str : out_str_) {
     const auto& shape = net_.GetBlobShapeByName(out_str);
     auto count = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
-    auto data = net_.GetBlobDataByName<float>(out_str);
+    const auto* data = net_.GetBlobDataByName<float>(out_str);
     exchange->out_data_map.insert({out_str, VecFloat(data, data + count)});
     exchange->out_shape_map.insert({out_str, shape});
   }

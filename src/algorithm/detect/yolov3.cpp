@@ -149,7 +149,7 @@ void DetectYOLOV3::Process(const std::map<std::string, void*>& data_map,
           box.ymin = Util::constrain(0.f, 1.f, y - h / 2);
           box.xmax = Util::constrain(0.f, 1.f, x + w / 2);
           box.ymax = Util::constrain(0.f, 1.f, y + h / 2);
-          boxes.push_back(std::move(box));
+          boxes.push_back(box);
         }
       } else {
         float x = out_data_ptr[0], y = out_data_ptr[1], w = out_data_ptr[2] / in_w_,
@@ -164,7 +164,7 @@ void DetectYOLOV3::Process(const std::map<std::string, void*>& data_map,
             box.ymin = Util::constrain(0.f, 1.f, y - h / 2);
             box.xmax = Util::constrain(0.f, 1.f, x + w / 2);
             box.ymax = Util::constrain(0.f, 1.f, y + h / 2);
-            boxes.push_back(std::move(box));
+            boxes.push_back(box);
           }
         }
       }
@@ -212,7 +212,7 @@ iexchange_sp DetectYOLOV3::ForwardProcess(const iexchange_sp& exchange) {
 
   const auto& shape = net_.GetBlobShapeByName(out_str_);
   auto count = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
-  auto data = net_.GetBlobDataByName<float>(out_str_);
+  const auto* data = net_.GetBlobDataByName<float>(out_str_);
   exchange->out_data_map.insert({out_str_, VecFloat(data, data + count)});
   exchange->out_shape_map.insert({out_str_, shape});
 
@@ -254,7 +254,7 @@ iexchange_sp DetectYOLOV3::PostProcess(const iexchange_sp& exchange) {
           box.ymin = Util::constrain(0.f, 1.f, y - h / 2);
           box.xmax = Util::constrain(0.f, 1.f, x + w / 2);
           box.ymax = Util::constrain(0.f, 1.f, y + h / 2);
-          boxes.push_back(std::move(box));
+          boxes.push_back(box);
         }
       } else {
         float x = out_data_ptr[0], y = out_data_ptr[1], w = out_data_ptr[2] / in_w_,
@@ -269,7 +269,7 @@ iexchange_sp DetectYOLOV3::PostProcess(const iexchange_sp& exchange) {
             box.ymin = Util::constrain(0.f, 1.f, y - h / 2);
             box.xmax = Util::constrain(0.f, 1.f, x + w / 2);
             box.ymax = Util::constrain(0.f, 1.f, y + h / 2);
-            boxes.push_back(std::move(box));
+            boxes.push_back(box);
           }
         }
       }

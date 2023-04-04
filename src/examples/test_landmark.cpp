@@ -46,6 +46,7 @@ int main(int argc, char const* argv[]) {
     int color_g = (color_b + 100) % 255;
     int color_r = (color_g + 100) % 255;
     std::vector<cv::Point> points;
+    points.reserve(polygon.points.size());
     for (const auto& point : polygon.points) {
       points.emplace_back(static_cast<int>(point.x), static_cast<int>(point.y));
     }

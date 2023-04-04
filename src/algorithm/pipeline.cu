@@ -87,7 +87,8 @@ class SMCVResizeGPUPipeLine : public ISMCVResizePipeLine {
                            const IContext* context) {
     auto* dst_data = static_cast<T*>(dst);
     int count = src->height * src->width;
-    kernel_gray_to_gray<<<GetBlocks(count), NumThreads, 0, cudaStream_t(context->stream())>>>(
+    kernel_gray_to_gray<<<GetBlocks(count), NumThreads, 0,
+                          static_cast<cudaStream_t>(context->stream())>>>(
         count, src->width, src->stride, src->data[0], dst_data);
     CUDA_CHECK(cudaPeekAtLastError());
   }
@@ -101,7 +102,8 @@ class SMCVResizeGPUPipeLine : public ISMCVResizePipeLine {
     dst_data[1] = dst_data[b_idx] + spatial_dim;
     dst_data[2 - b_idx] = dst_data[b_idx] + (spatial_dim << 1);
     int count = src->height * src->width;
-    kernel_bgr_888_to_bgr<<<GetBlocks(count), NumThreads, 0, cudaStream_t(context->stream())>>>(
+    kernel_bgr_888_to_bgr<<<GetBlocks(count), NumThreads, 0,
+                            static_cast<cudaStream_t>(context->stream())>>>(
         count, src->width, src->stride, src->data[0], dst_data[0], dst_data[1], dst_data[2]);
     CUDA_CHECK(cudaPeekAtLastError());
   }

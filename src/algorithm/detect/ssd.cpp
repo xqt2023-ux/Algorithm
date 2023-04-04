@@ -143,7 +143,7 @@ void DetectSSD::Process(const std::map<std::string, void*>& data_map,
       if (output_max_score_) {
         int label = static_cast<int>(out_data_ptr[0]);
         if (label == background_label_id_) continue;
-        if (!selected_labels_.empty() && !selected_labels_.count(label)) continue;
+        if (!selected_labels_.empty() && selected_labels_.count(label) == 0) continue;
         float score = out_data_ptr[1];
         if (score > threshold_[label]) {
           BoxF box{};
@@ -153,12 +153,12 @@ void DetectSSD::Process(const std::map<std::string, void*>& data_map,
           box.ymin = out_data_ptr[3];
           box.xmax = out_data_ptr[4];
           box.ymax = out_data_ptr[5];
-          boxes.push_back(std::move(box));
+          boxes.push_back(box);
         }
       } else {
         for (int c = 0; c < num_classes_; ++c) {
           if (c == background_label_id_) continue;
-          if (!selected_labels_.empty() && !selected_labels_.count(c)) continue;
+          if (!selected_labels_.empty() && selected_labels_.count(c) == 0) continue;
           float score = out_data_ptr[4 + c];
           if (score > threshold_[c]) {
             BoxF box{};
@@ -168,7 +168,7 @@ void DetectSSD::Process(const std::map<std::string, void*>& data_map,
             box.ymin = out_data_ptr[1];
             box.xmax = out_data_ptr[2];
             box.ymax = out_data_ptr[3];
-            boxes.push_back(std::move(box));
+            boxes.push_back(box);
           }
         }
       }
@@ -227,7 +227,7 @@ iexchange_sp DetectSSD::ForwardProcess(const iexchange_sp& exchange) {
 
   const auto& shape = net_.GetBlobShapeByName(out_str_);
   auto count = std::accumulate(shape.begin(), shape.end(), 1, std::multiplies<>());
-  auto data = net_.GetBlobDataByName<float>(out_str_);
+  const auto* data = net_.GetBlobDataByName<float>(out_str_);
   exchange->out_data_map.insert({out_str_, VecFloat(data, data + count)});
   exchange->out_shape_map.insert({out_str_, shape});
 
@@ -259,7 +259,7 @@ iexchange_sp DetectSSD::PostProcess(const iexchange_sp& exchange) {
       if (output_max_score_) {
         int label = static_cast<int>(out_data_ptr[0]);
         if (label == background_label_id_) continue;
-        if (!selected_labels_.empty() && !selected_labels_.count(label)) continue;
+        if (!selected_labels_.empty() && selected_labels_.count(label) == 0) continue;
         float score = out_data_ptr[1];
         if (score > threshold_[label]) {
           BoxF box{};
@@ -269,12 +269,12 @@ iexchange_sp DetectSSD::PostProcess(const iexchange_sp& exchange) {
           box.ymin = out_data_ptr[3];
           box.xmax = out_data_ptr[4];
           box.ymax = out_data_ptr[5];
-          boxes.push_back(std::move(box));
+          boxes.push_back(box);
         }
       } else {
         for (int c = 0; c < num_classes_; ++c) {
           if (c == background_label_id_) continue;
-          if (!selected_labels_.empty() && !selected_labels_.count(c)) continue;
+          if (!selected_labels_.empty() && selected_labels_.count(c) == 0) continue;
           float score = out_data_ptr[4 + c];
           if (score > threshold_[c]) {
             BoxF box{};
@@ -284,7 +284,7 @@ iexchange_sp DetectSSD::PostProcess(const iexchange_sp& exchange) {
             box.ymin = out_data_ptr[1];
             box.xmax = out_data_ptr[2];
             box.ymax = out_data_ptr[3];
-            boxes.push_back(std::move(box));
+            boxes.push_back(box);
           }
         }
       }
