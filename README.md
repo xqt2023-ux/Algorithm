@@ -13,14 +13,13 @@
 ## 代码结构
 
  - 对外头文件为 `src/algorithm/algorithm.hpp`
- - 公共组件位于 `src/common` 目录下，实现了 `helper`, `io`, `log`, `registry`, `thread_pool`, `util` 等组件
- - python模块位于 `src/python` 目录下，实现了 `pyalgorithm` 绑定
  - 检测模块位于 `src/algorithm/detect` 目录下，实现了 `fcos`, `ssd`, `yolo`, `yolov3` 等算法
  - 提取模块位于 `src/algorithm/extract` 目录下，实现了 `feature` 等算法
  - Hoi模块位于 `src/algorithm/hoi` 目录下，实现了 `ppdm`, `qpic` 等算法
- - 关键点模块位于 `src/algorithm/landmark` 目录下，实现了 `east` 等算法
+ - 关键点模块位于 `src/algorithm/landmark` 目录下，实现了 `dbnet`, `east` 等算法
  - 特征图模块位于 `src/algorithm/map` 目录下，实现了 `density` 等算法
- - OCR模块位于 `src/algorithm/ocr` 目录下，实现了 `crnn` 等算法
+ - OCR模块位于 `src/algorithm/ocr` 目录下，实现了 `crnn`, `satrn` 等算法
+ - python模块位于 `src/python` 目录下，实现了 `pyalgorithm` 绑定
 
 ## 类定义
 
@@ -89,8 +88,7 @@ template <typename T>
 class Rel {
  public:
   Rel() = default;
-  Rel(Box<T> box_sub_t, Box<T> box_obj_t)
-      : box_sub(box_sub_t), box_obj(box_obj_t) {}
+  Rel(Box<T> box_sub_t, Box<T> box_obj_t) : box_sub(box_sub_t), box_obj(box_obj_t) {}
 
   Box<T> box_sub, box_obj;
   float score = 0;
@@ -146,25 +144,22 @@ class Argument {
   template <typename T>
   explicit Argument(const T& def);
 
-  Argument(const void* meta_net_data, int meta_net_data_size);
-
   bool HasArgument(const std::string& name) const;
 
   template <typename T>
   T GetSingleArgument(const std::string& name, const T& default_value) const;
   template <typename T>
-  std::vector<T> GetRepeatedArgument(
-      const std::string& name,
-      const std::vector<T>& default_value = std::vector<T>()) const;
+  std::vector<T> GetRepeatedArgument(const std::string& name,
+                                     const std::vector<T>& default_value = std::vector<T>()) const;
 
   template <typename T>
   void AddSingleArgument(const std::string& name, const T& value);
   template <typename T>
-  void AddRepeatedArgument(const std::string& name,
-                           const std::vector<T>& value);
+  void AddRepeatedArgument(const std::string& name, const std::vector<T>& value);
 
   friend std::ostream& operator<<(std::ostream& os, const Argument& argument);
 
+ private:
   struct Impl;
   std::shared_ptr<Impl> impl_ = nullptr;
 };
@@ -182,10 +177,21 @@ class IPipeLine {
   virtual int NumInput() const = 0;
   virtual int NumOutput() const = 0;
 
-  virtual void Run(const std::vector<const void*> inputs,
-                   std::vector<void*> outputs) = 0;
+  virtual void Run(const std::vector<const void*> inputs, std::vector<void*> outputs) = 0;
 
   virtual bool CanRunAsync() const { return true; }
+};
+```
+
+### 性能分析接口
+
+```c++
+class IProfiler {
+ public:
+  virtual ~IProfiler() = default;
+
+  virtual void tic(const std::string& profile_name) = 0;
+  virtual void toc(const std::string& profile_name) = 0;
 };
 ```
 
@@ -194,8 +200,14 @@ class IPipeLine {
 ### 二进制数据读取
 
 ```c++
-bool ReadBinaryFile(const std::string& binary_file,
-                    std::vector<char>* binary_data);
+bool ReadBinaryFile(const std::string& binary_file, std::vector<char>* binary_data);
+```
+
+### 网络参数序列化
+
+```c++
+template <typename T>
+std::vector<char> ParamToBuffer(const T& param);
 ```
 
 ## 模块入口
@@ -204,8 +216,7 @@ bool ReadBinaryFile(const std::string& binary_file,
 template <typename Impl>
 class ModuleHandle {
  public:
-  ModuleHandle(const void* meta_net_data, int meta_net_data_size,
-               const Argument& argument);
+  ModuleHandle(const void* meta_net_data, int meta_net_data_size, const Argument& argument);
 
   template <typename... Args>
   void Run(Args&&... args);
@@ -230,11 +241,14 @@ using OCR = ModuleHandle<OCRModule>;
 ```
 
  - `ModuleHandle` 为模板类，通过 `IMPL` 方法隐藏具体实现
- - 调用者需要使用 `DetectModule`, `ExtractModule`, `LandmarkModule`, `MapModule`, `OCRModule` 等实现类作为 `ModuleHandle` 的模板参数来实例化对应的模块
+ - 调用者需要使用 `DetectModule`, `ExtractModule`, `HoiModule`, `LandmarkModule`, `MapModule`, `OCRModule` 等实现类作为 `ModuleHandle` 的模板参数来实例化对应的模块
  - 所有调用入口为 `ModuleHandle` 中的 `Run` 函数，该函数为不定长模板函数，每个模块支持的模板参数个数及类型都不相同
  - 所有模块均支持如下的 `Run` 函数:
    - `Run<const std::string&, const std::shared_ptr<IPipeLine>&>("SetPipeLine", pipeline)`
+   - `Run<const std::string&, const std::shared_ptr<IProfiler>&>("SetProfiler", profiler)`
    - `Run<const std::string&, Argument&>("GetNetworkArgument", network_argument)`
+   - `Run<const std::string&, VecString&>("GetNetworkInputNames", network_input_names)`
+   - `Run<const std::string&, VecString&>("GetNetworkInputTypes", network_input_types)`
    - `Run<const std::string&, std::vector<VecInt>&>("GetNetworkInputShapes", network_input_shapes)`
    - `Run<const std::string&, std::string&>("GetStats", stats)`
 
@@ -248,8 +262,10 @@ using OCR = ModuleHandle<OCRModule>;
 
  - 使用 `ModuleHandle<ExtractModule>` 来实例化
  - `Run` 函数接受如下类型的入参:
-    - `Run<const cv::Mat&, const VecBoxF&, std::vector<std::map<std::string, VecFloat>>&>`
-    - `Run<const std::vector<cv::Mat>&, std::vector<std::map<std::string, VecFloat>>&>`
+    - `Run<const cv::Mat&, const VecBoxF&,
+           std::vector<std::map<std::string, VecFloat>>&, std::vector<std::map<std::string, VecInt>>&>`
+    - `Run<const std::vector<cv::Mat>&,
+           std::vector<std::map<std::string, VecFloat>>&, std::vector<std::map<std::string, VecInt>>&>`
 
 ### Hoi模块
 
@@ -275,49 +291,18 @@ using OCR = ModuleHandle<OCRModule>;
 
  - 使用 `ModuleHandle<OCRModule>` 来实例化
  - `Run` 函数接受如下类型的入参:
-    - `Run<const cv::Mat&, const VecBoxF&, VecString&, std::vector<VecFloat>&>`
-    - `Run<const std::vector<cv::Mat>&, VecString&, std::vector<VecFloat>&>`
+    - `Run<const cv::Mat&, const VecBoxF&,
+           VecString&, std::vector<VecFloat>&, std::vector<std::map<std::string, VecFloat>>&>`
+    - `Run<const std::vector<cv::Mat>&,
+           VecString&, std::vector<VecFloat>&, std::vector<std::map<std::string, VecFloat>>&>`
 
 ## 自定义预处理
 
  - 调用者实现的预处理方法必须继承于 `IPipeLine` 基类，并实现 `IPipeLine` 中的纯虚函数
- - `IPipeLine` 中的 `Run` 函数输入、输出向量中的指针必须为 `cv::Mat` 类型，并且其数值类型为 `CV_8UC1` 或者 `CV_8UC3`
+ - `IPipeLine` 中的 `Run` 函数输入向量中的指针必须为 `cv::Mat` 类型，并且其数值类型为 `CV_8UC1` 或者 `CV_8UC3`
+ - `IPipeLine` 中的 `Run` 函数输出向量中的指针必须为 `void` 类型，并且其数值类型为网络输入需要的类型 `float` 或者 `uint8`
  - 如果自定义预处理不支持异步运行，则需要重载 `IPipeLine` 基类中的 `CanRunAsync` 函数，并使其返回 `false`
- - 使用 `ModuleHandle` 中的公共 `Run` 函数来设置自定义预处理实例，可以参考如下范例
-
-```c++
-class CustomPipeLine : public IPipeLine {
- public:
-  CustomPipeLine(int height, int width) : height_(height), width_(width) {}
-
-  std::string Name() const override { return "CustomPipeLine"; }
-
-  int NumInput() const override { return 1; }
-  int NumOutput() const override { return 1; }
-
-  void Run(const std::vector<const void*> inputs,
-           std::vector<void*> outputs) override {
-    CHECK_EQ(inputs.size(), NumInput());
-    CHECK_EQ(outputs.size(), NumOutput());
-
-    const auto& im_src = *static_cast<const cv::Mat*>(inputs[0]);
-    auto& im_dst = *static_cast<cv::Mat*>(outputs[0]);
-
-    CHECK(!im_src.empty());
-    CHECK(im_src.type() == CV_8UC1 || im_src.type() == CV_8UC3);
-
-    cv::resize(im_src, im_dst, cv::Size(width_, height_));
-  }
-
- private:
-  int height_, width_;
-};
-
-Extract extract(meta_net_data.data(), meta_net_data.size(), argument);
-
-extract.Run<const std::string&, const std::shared_ptr<IPipeLine>&>(
-    "SetPipeLine", std::make_shared<CustomPipeLine>(224, 224));
-```
+ - 使用 `ModuleHandle` 中的公共 `Run` 函数来设置自定义预处理实例
 
 ## PyAlgorithm
 
@@ -362,14 +347,14 @@ module = module_handle.load_extract(
 ```python
 class PipelineClass:
     def __call__(self, img):
-        return cv2.resize(np.asarray(img, dtype=np.uint8), (224, 224))
+        return cv2.resize(img, (224, 224)).transpose(2, 0, 1).astype(np.float32)
 
 def pipeline_func(img):
-    return cv2.resize(np.asarray(img, dtype=np.uint8), (224, 224))
+    return cv2.resize(img, (224, 224)).transpose(2, 0, 1).astype(np.float32)
 
 module.set_pipeline(pipeline=PipelineClass()) # callable 对象
 module.set_pipeline(pipeline=pipeline_func) # callable 函数
-module.set_pipeline(pipeline=lambda img: cv2.resize(np.asarray(img, dtype=np.uint8), (224, 224))) # callable lambda 表达式
+module.set_pipeline(pipeline=lambda img: cv2.resize(img, (224, 224)).transpose(2, 0, 1).astype(np.float32)) # callable lambda 表达式
 ```
 
 ### 推理
