@@ -36,7 +36,7 @@ void fast_free(void* ptr) {
 class CPUAllocator : public IAllocator {
  public:
   explicit CPUAllocator(const Argument& argument) {
-    memory_pool_ = std::make_shared<MemoryPool<fast_malloc, fast_free>>();
+    memory_pool_ = std::make_shared<MemoryPool>(fast_malloc, fast_free);
   }
 
   DataLocation data_location() const override { return DataLocation::kHost; }

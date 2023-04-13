@@ -39,9 +39,9 @@ class GPUAllocator : public IAllocator {
  public:
   explicit GPUAllocator(const Argument& argument) {
     if (argument.GetSingleArgument<bool>("device_input", false)) {
-      memory_pool_ = std::make_shared<MemoryPool<cuda_malloc_func, cuda_free_func>>();
+      memory_pool_ = std::make_shared<MemoryPool>(cuda_malloc_func, cuda_free_func);
     } else {
-      memory_pool_ = std::make_shared<MemoryPool<cuda_malloc_host_func, cuda_free_host_func>>();
+      memory_pool_ = std::make_shared<MemoryPool>(cuda_malloc_host_func, cuda_free_host_func);
     }
   }
 
