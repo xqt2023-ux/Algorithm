@@ -114,7 +114,7 @@ class OpenCVResizePipeLine : public IResizePipeLine {
   static void bgr_888_to_bgr_u8(const cv::Mat& src, void* dst) {
     auto* dst_data = static_cast<std::uint8_t*>(dst);
     if (src.channels() * src.cols == src.step) {
-      std::memcpy(dst, src.data, src.rows * src.step);
+      std::memcpy(dst_data, src.data, src.rows * src.step);
     } else {
       for (int h = 0; h < src.rows; ++h, dst_data += src.channels() * src.cols) {
         std::memcpy(dst_data, src.ptr<uchar>(h), src.channels() * src.cols);

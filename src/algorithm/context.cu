@@ -6,9 +6,9 @@ namespace Algorithm {
 
 namespace {
 
-class GPUContext : public IContext {
+class CUDAContext : public IContext {
  public:
-  explicit GPUContext(const Argument& argument) {
+  explicit CUDAContext(const Argument& argument) {
     device_id_ = argument.GetSingleArgument<int>("device_id", 0);
     default_cuda_stream_ = argument.GetSingleArgument<bool>("default_cuda_stream", false);
 
@@ -24,10 +24,10 @@ class GPUContext : public IContext {
 
     CHECK_NOTNULL(cuda_stream_);
 
-    allocator_ = CreateAllocator<DeviceType::kGPU>(argument);
+    allocator_ = CreateAllocator<DeviceType::kCUDA>(argument);
     allocator_->set_stream(cuda_stream_);
   }
-  ~GPUContext() override {
+  ~CUDAContext() override {
     if (cuda_stream_ != nullptr && !default_cuda_stream_) {
       CUDA_CHECK(cudaStreamDestroy(cuda_stream_));
       cuda_stream_ = nullptr;
@@ -36,7 +36,7 @@ class GPUContext : public IContext {
 
   IAllocator* allocator() const override { return allocator_.get(); }
 
-  DeviceType device_type() const override { return DeviceType::kGPU; }
+  DeviceType device_type() const override { return DeviceType::kCUDA; }
 
   int device_id() const override { return device_id_; }
 
@@ -57,7 +57,7 @@ class GPUContext : public IContext {
     CHECK_LT(device_id, num_devices);
     cudaDeviceProp prop{};
     CUDA_CHECK(cudaGetDeviceProperties(&prop, device_id));
-    LOG_IF(INFO, debug) << "GPU ID: " << device_id << ", Type: " << prop.name
+    LOG_IF(INFO, debug) << "Device ID: " << device_id << ", Type: " << prop.name
                         << ", Capability: " << prop.major << "." << prop.minor
                         << ", MP: " << prop.multiProcessorCount
                         << ", Thread/Block: " << prop.maxThreadsPerBlock
@@ -75,8 +75,8 @@ class GPUContext : public IContext {
 }  // namespace
 
 template <>
-std::shared_ptr<IContext> CreateContext<DeviceType::kGPU>(const Argument& argument) {
-  return std::make_shared<GPUContext>(argument);
+std::shared_ptr<IContext> CreateContext<DeviceType::kCUDA>(const Argument& argument) {
+  return std::make_shared<CUDAContext>(argument);
 }
 
 }  // namespace Algorithm

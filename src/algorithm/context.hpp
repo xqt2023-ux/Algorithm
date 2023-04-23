@@ -2,12 +2,11 @@
 #define SRC_ALGORITHM_CONTEXT_HPP_
 
 #include "allocator.hpp"
+#include "enum.hpp"
 
 #include <memory>
 
 namespace Algorithm {
-
-enum class DeviceType { kCPU, kGPU };
 
 class IContext {
  public:

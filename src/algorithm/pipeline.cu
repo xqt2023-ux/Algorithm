@@ -37,21 +37,21 @@ __global__ void kernel_bgr_888_to_bgr(int count, int width, int stride,
 
 }  // namespace
 
-class SMCVResizeGPUPipeLine : public ISMCVResizePipeLine {
+class SMCVResizeCUDAPipeLine : public ISMCVResizePipeLine {
  public:
-  explicit SMCVResizeGPUPipeLine(const Argument& argument) : ISMCVResizePipeLine(argument) {
+  explicit SMCVResizeCUDAPipeLine(const Argument& argument) : ISMCVResizePipeLine(argument) {
     if (keep_ratio_) {
       crop_resize_pad_ = std::make_shared<AutoSMCV>(
-          R"({"module_name": "CropResizePad", "device_type": "GPU", "acc_type": "Npp", "use_memory_pool": true})",
+          R"({"module_name": "CropResizePad", "device_type": "CUDA", "acc_type": "Npp", "use_memory_pool": true})",
           pipeline_info_);
     } else {
       resize_ = std::make_shared<AutoSMCV>(
-          R"({"module_name": "Resize", "device_type": "GPU", "acc_type": "Npp", "use_memory_pool": true})",
+          R"({"module_name": "Resize", "device_type": "CUDA", "acc_type": "Npp", "use_memory_pool": true})",
           pipeline_info_);
     }
   }
 
-  std::string Name() const override { return "SMCVResizeGPUPipeLine"; }
+  std::string Name() const override { return "SMCVResizeCUDAPipeLine"; }
 
   void ConvertData(const std::shared_ptr<sm_image>& src, void* dst, void* ctx) override {
     auto* context = static_cast<IContext*>(ctx);
@@ -109,7 +109,7 @@ class SMCVResizeGPUPipeLine : public ISMCVResizePipeLine {
   }
 };
 
-REGISTER_PIPELINE(SMCVResizeGPUPipeLine, SMCVResizeGPUPipeLine);
+REGISTER_PIPELINE(SMCVResizeCUDAPipeLine, SMCVResizeCUDAPipeLine);
 
 #endif
 

@@ -32,7 +32,7 @@ class AutoSMCV {
   explicit AutoSMCV(const std::string& config_str, const std::string& config_extra_str = "") {
     auto _config_str = config_str;
     if (!config_extra_str.empty()) {
-      auto pos = _config_str.find_last_of("}");
+      auto pos = _config_str.find_last_of('}');
       _config_str.insert(pos, ", " + config_extra_str);
     }
     auto res = sm_create_handle(&sm_handle_, _config_str.c_str());
@@ -169,7 +169,7 @@ class IMethod {
         CreateParallel(argument.GetSingleArgument<std::string>("parallel_type", "ThreadPool"),
                        argument.GetSingleArgument<int>("max_parallel_thread", 0));
 #if defined(USE_CUDA)
-    context_ = CreateContext<DeviceType::kGPU>(argument);
+    context_ = CreateContext<DeviceType::kCUDA>(argument);
 #else
     context_ = CreateContext<DeviceType::kCPU>(argument);
 #endif
@@ -228,8 +228,8 @@ class IMethod {
             return CallbackProcess(input);
           })
           ->Done([this](const iexchange_sp& input) {
-            auto in_profiler = dynamic_cast<Profiler*>(input->profiler.get());
-            auto profiler = dynamic_cast<Profiler*>(profiler_.get());
+            auto* in_profiler = dynamic_cast<Profiler*>(input->profiler.get());
+            auto* profiler = dynamic_cast<Profiler*>(profiler_.get());
             if (in_profiler != nullptr && profiler != nullptr) {
               profiler->merge(*in_profiler);
             }
@@ -253,7 +253,7 @@ class IMethod {
       exchange->batch_size = batch;
       exchange->num_input = num_input;
       exchange->callback_func = count == num_input ? callback_func : nullptr;
-      auto profiler = dynamic_cast<Profiler*>(profiler_.get());
+      auto* profiler = dynamic_cast<Profiler*>(profiler_.get());
       if (profiler == nullptr && profiler_ != nullptr) {
         exchange->profiler = profiler_;
       } else {

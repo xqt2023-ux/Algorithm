@@ -35,9 +35,9 @@ void cuda_free_host_func(void* ptr) {
   }
 }
 
-class GPUAllocator : public IAllocator {
+class CUDAAllocator : public IAllocator {
  public:
-  explicit GPUAllocator(const Argument& argument) {
+  explicit CUDAAllocator(const Argument& argument) {
     if (argument.GetSingleArgument<bool>("device_input", false)) {
       memory_pool_ = std::make_shared<MemoryPool>(cuda_malloc_func, cuda_free_func);
     } else {
@@ -98,8 +98,8 @@ class GPUAllocator : public IAllocator {
 }  // namespace
 
 template <>
-std::shared_ptr<IAllocator> CreateAllocator<DeviceType::kGPU>(const Argument& argument) {
-  return std::make_shared<GPUAllocator>(argument);
+std::shared_ptr<IAllocator> CreateAllocator<DeviceType::kCUDA>(const Argument& argument) {
+  return std::make_shared<CUDAAllocator>(argument);
 }
 
 }  // namespace Algorithm

@@ -2,6 +2,7 @@
 #define SRC_ALGORITHM_ALLOCATOR_HPP_
 
 #include "algorithm.hpp"
+#include "enum.hpp"
 
 #include "common/log.hpp"
 
@@ -14,8 +15,6 @@
 #include <set>
 
 namespace Algorithm {
-
-enum class DataLocation { kHost, kDevice };
 
 class IMemoryPool {
  public:
@@ -185,8 +184,6 @@ class IAllocator {
 
   virtual std::shared_ptr<IMemoryPool> memory_pool() = 0;
 };
-
-enum class DeviceType;
 
 template <DeviceType D>
 std::shared_ptr<IAllocator> CreateAllocator(const Argument& argument);
