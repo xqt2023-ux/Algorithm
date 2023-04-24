@@ -1,37 +1,21 @@
-####################################################################
-# Command alias for debugging messages
-# Usage:
-#   dmsg(<message>)
 function (dmsg)
   message(STATUS ${ARGN})
 endfunction ()
 
-####################################################################
-# Removes duplicates from list(s)
-# Usage:
-#   list_unique(<list_variable> [<list_variable>] [...])
 macro (list_unique)
-  foreach (__lst ${ARGN})
-    if (${__lst})
-      list(REMOVE_DUPLICATES ${__lst})
+  foreach (__var ${ARGN})
+    if (${__var})
+      list(REMOVE_DUPLICATES ${__var})
     endif ()
   endforeach ()
 endmacro ()
 
-####################################################################
-# Clears variables from list
-# Usage:
-#   clear_vars(<variables_list>)
 macro (clear_vars)
-  foreach (_var ${ARGN})
-    unset(${_var})
+  foreach (__var ${ARGN})
+    unset(${__var})
   endforeach ()
 endmacro ()
 
-####################################################################
-# Removes duplicates from string
-# Usage:
-#   string_unique(<string_variable>)
 function (string_unique __string)
   if (${__string})
     set(__list ${${__string}})
@@ -44,62 +28,46 @@ function (string_unique __string)
   endif ()
 endfunction ()
 
-####################################################################
-# Prints list element per line
-# Usage:
-#   print_list(<list>)
 function (print_list)
-  foreach (e ${ARGN})
-    message(STATUS ${e})
+  foreach (__var ${ARGN})
+    message(STATUS ${__var})
   endforeach ()
 endfunction ()
 
-####################################################################
-# Reads set of version defines from the header file
-# Usage:
-#   parse_header(<file> <define1> <define2> <define3> ..)
-function (parse_header FILENAME)
-  set(vars_regex "")
-  foreach (name ${ARGN})
-    if (vars_regex)
-      set(vars_regex "${vars_regex}|${name}")
+function (parse_header filename)
+  set(__vars_regex "")
+  foreach (__var ${ARGN})
+    if (__vars_regex)
+      set(__vars_regex "${__vars_regex}|${__var}")
     else ()
-      set(vars_regex "${name}")
+      set(__vars_regex "${__var}")
     endif ()
   endforeach ()
-  set(HEADER_CONTENTS "")
-  if (EXISTS ${FILENAME})
-    file(STRINGS ${FILENAME} HEADER_CONTENTS REGEX "#define[ \t]+(${vars_regex})[ \t]+[0-9]+")
+  set(__header_contents "")
+  if (EXISTS ${filename})
+    file(STRINGS ${filename} __header_contents REGEX "#define[ \t]+(${__vars_regex})[ \t]+[0-9]+")
   endif ()
-  foreach (name ${ARGN})
-    if (HEADER_CONTENTS MATCHES "${name}[ \t]+([0-9]+)")
-      set(${name} ${CMAKE_MATCH_1} PARENT_SCOPE)
+  foreach (__var ${ARGN})
+    if (__header_contents MATCHES "${__var}[ \t]+([0-9]+)")
+      set(${__var} ${CMAKE_MATCH_1} PARENT_SCOPE)
     else ()
-      set(${name} "" PARENT_SCOPE)
+      set(${__var} "" PARENT_SCOPE)
     endif ()
   endforeach ()
 endfunction ()
 
-####################################################################
-# Reads set of version defines from the header file
-# Usage:
-#   parse_header_single_define(<file> <define> <regex>)
-function (parse_header_single_define FILENAME VARNAME REGEX)
-  set(HEADER_CONTENTS "")
-  if (EXISTS ${FILENAME})
-    file(STRINGS ${FILENAME} HEADER_CONTENTS REGEX "#define[ \t]+${VARNAME}[ \t]+\".+\"")
+function (parse_header_single_define filename var regex)
+  set(__header_contents "")
+  if (EXISTS ${filename})
+    file(STRINGS ${filename} __header_contents REGEX "#define[ \t]+${var}[ \t]+\".+\"")
   endif ()
-  if (HEADER_CONTENTS MATCHES "(${REGEX})")
-    set(${VARNAME} ${CMAKE_MATCH_1} PARENT_SCOPE)
+  if (__header_contents MATCHES "(${regex})")
+    set(${var} ${CMAKE_MATCH_1} PARENT_SCOPE)
   else ()
-    set(${VARNAME} "" PARENT_SCOPE)
+    set(${var} "" PARENT_SCOPE)
   endif ()
 endfunction ()
 
-####################################################################
-# Add whole archive when build static library
-# Usage:
-#   add_whole_archive_flag(<lib> <output_var>)
 function (add_whole_archive_flag lib output_var)
   if ("${CMAKE_CXX_COMPILER_ID}" MATCHES "MSVC")
     if (MSVC_VERSION GREATER 1900)
@@ -119,13 +87,7 @@ function (add_whole_archive_flag lib output_var)
   endif ()
 endfunction ()
 
-####################################################################
-# Find current os platform and architecture
-# Usage:
-#   find_os_arch(<platform_var> <arch_var>)
-function (find_os_arch platform_var arch_var)
-  set(${platform_var})
-  set(${arch_var})
+function (find_host_os_arch platform_var arch_var)
   if (MSVC)
     set(${platform_var} windows PARENT_SCOPE)
     set(${arch_var} x86_64 PARENT_SCOPE)
@@ -135,18 +97,18 @@ function (find_os_arch platform_var arch_var)
   elseif (APPLE)
     set(${platform_var} darwin PARENT_SCOPE)
     set(${arch_var} x86_64 PARENT_SCOPE)
-  elseif (UNIX AND NOT APPLE)
+  elseif (UNIX)
     set(${platform_var} linux PARENT_SCOPE)
-    set(${arch_var} x86_64 PARENT_SCOPE)
+    if (${CMAKE_HOST_SYSTEM_PROCESSOR} STREQUAL "x86_64")
+      set(${arch_var} x86_64 PARENT_SCOPE)
+    elseif (${CMAKE_HOST_SYSTEM_PROCESSOR} STREQUAL "aarch64")
+      set(${arch_var} arm64 PARENT_SCOPE)
+    endif ()
   endif ()
 endfunction ()
 
-####################################################################
-# Download external process
-# Usage:
-#   download_external(<download_config_file> <process_dir>)
 function (download_external download_config_file process_dir)
-  configure_file(${download_config_file} "${process_dir}/CMakeLists.txt")
+  configure_file(${download_config_file} "${process_dir}/CMakeLists.txt" @ONLY)
   execute_process(COMMAND "${CMAKE_COMMAND}" -G "${CMAKE_GENERATOR}" .
                   WORKING_DIRECTORY "${process_dir}")
   execute_process(COMMAND "${CMAKE_COMMAND}" --build .
