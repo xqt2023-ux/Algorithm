@@ -74,7 +74,7 @@ void ExtractFeature::Predict(const std::vector<sm_image>& im_srcs,
   for (int n = 0; n < im_srcs.size(); ++n) {
     worker_->enqueue(
         [this](const sm_image& im_src, void* data) {
-          smcv_pipeline_->Run({&im_src, context_.get()}, {data});
+          smcv_pipeline_->Run({&im_src, context_->stream()}, {data});
         },
         im_srcs[n], in_data.get() + n * num_data);
   }

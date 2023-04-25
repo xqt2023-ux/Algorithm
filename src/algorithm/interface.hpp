@@ -294,7 +294,7 @@ class IMethod {
       const auto& im_src = exchange->im_srcs[n];
       worker_->enqueue(
           [this](const sm_image& im_src, void* data) {
-            smcv_pipeline_->Run({&im_src, context_.get()}, {data});
+            smcv_pipeline_->Run({&im_src, context_->stream()}, {data});
           },
           *im_src, in_data.get() + n * num_data / get_data_length_div(*im_src));
     }
@@ -419,7 +419,7 @@ class IModule {
   template <>                                                                                      \
   void ModuleHandle<M>::Run(const std::string& name, const std::shared_ptr<IPipeLine>& pipeline) { \
     CHECK_EQ(name, "SetPipeLine");                                                                 \
-    impl_->SetOpenCVPipeLine(pipeline);                                                            \
+    impl_->SetPipeLine(pipeline);                                                                  \
   }                                                                                                \
   template <>                                                                                      \
   template <>                                                                                      \
@@ -454,7 +454,7 @@ class IModule {
   template <>                                                                                      \
   void ModuleHandle<M>::Run(const std::string& name, std::string& stats) {                         \
     CHECK_EQ(name, "GetStats");                                                                    \
-    auto profiler = dynamic_cast<Profiler*>(impl_->GetProfiler().get());                           \
+    auto* profiler = dynamic_cast<Profiler*>(impl_->GetProfiler().get());                          \
     if (profiler != nullptr) {                                                                     \
       stats = profiler->get_stats_str();                                                           \
     }                                                                                              \
@@ -469,9 +469,17 @@ class IModule {
     method_->SetProfiler(GetProfiler());                                                           \
   }                                                                                                \
   ~Type##Module() { method_->StopRunner(); }                                                       \
-  void SetOpenCVPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {                             \
+  void SetPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {                                   \
     CHECK(method_->SupportExternalPipeLine()) << "External pipeline is not supported";             \
-    method_->SetOpenCVPipeLine(pipeline);                                                          \
+    const auto& pipeline_name = pipeline->Name();                                                  \
+    if (pipeline_name.find("OpenCV") == std::string::npos) {                                       \
+      method_->SetOpenCVPipeLine(pipeline);                                                        \
+    } else if (pipeline_name.find("SMCV") == std::string::npos) {                                  \
+      method_->SetSMCVPipeLine(pipeline);                                                          \
+    } else {                                                                                       \
+      LOG(FATAL) << "Unsupported pipeline: " << pipeline_name                                      \
+                 << ", currently only support OpenCV or SMCV pipeline";                            \
+    }                                                                                              \
   }                                                                                                \
   void SetProfiler(const std::shared_ptr<IProfiler>& profiler) {                                   \
     profiler_ = profiler;                                                                          \

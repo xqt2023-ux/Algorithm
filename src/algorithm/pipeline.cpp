@@ -145,7 +145,7 @@ class SMCVResizeCPUPipeLine : public ISMCVResizePipeLine {
 
   std::string Name() const override { return "SMCVResizeCPUPipeLine"; }
 
-  void ConvertData(const std::shared_ptr<sm_image>& src, void* dst, void* ctx) override {
+  void ConvertData(const std::shared_ptr<sm_image>& src, void* dst, void* stream) override {
     if (src->format == sm_image_format_gray) {
       if (to_float_) {
         gray_to_gray_f32(src, dst);

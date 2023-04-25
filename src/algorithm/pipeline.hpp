@@ -113,7 +113,7 @@ class ISMCVResizePipeLine : public IResizePipeLine {
     ConvertData(im_dst, outputs[0], const_cast<void*>(inputs[1]));
   }
 
-  virtual void ConvertData(const std::shared_ptr<sm_image>& src, void* dst, void* ctx) = 0;
+  virtual void ConvertData(const std::shared_ptr<sm_image>& src, void* dst, void* stream) = 0;
 
  protected:
   std::string pipeline_info_;
