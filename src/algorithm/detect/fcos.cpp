@@ -84,8 +84,9 @@ void DetectFcos::Predict(const std::vector<cv::Mat>& im_mats, std::vector<VecBox
 #if defined(USE_SMCV)
 void DetectFcos::Predict(const std::vector<sm_image>& im_srcs, std::vector<VecBoxF>* Gboxes) {
   int num_data = num_data_ / (im_srcs.empty() ? 1 : get_data_length_div(im_srcs.back()));
+  auto data_location = im_srcs.empty() ? DataLocation::kHost : get_data_location(im_srcs.back());
 
-  auto in_data = AllocateData<std::uint8_t>(im_srcs.size() * num_data);
+  auto in_data = AllocateData<std::uint8_t>(im_srcs.size() * num_data, data_location);
 
   VecSizeI im_sizes;
   for (int n = 0; n < im_srcs.size(); ++n) {

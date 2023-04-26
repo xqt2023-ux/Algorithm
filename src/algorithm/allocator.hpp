@@ -182,7 +182,7 @@ class IAllocator {
 
   virtual void set_stream(void* stream) = 0;
 
-  virtual std::shared_ptr<IMemoryPool> memory_pool() = 0;
+  virtual std::shared_ptr<IMemoryPool> memory_pool(DataLocation data_location) = 0;
 };
 
 template <DeviceType D>

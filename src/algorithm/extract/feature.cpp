@@ -68,8 +68,9 @@ void ExtractFeature::Predict(const std::vector<sm_image>& im_srcs,
                              std::vector<std::map<std::string, VecFloat>>* Gvalues,
                              std::vector<std::map<std::string, VecInt>>* Gshapes) {
   int num_data = num_data_ / (im_srcs.empty() ? 1 : get_data_length_div(im_srcs.back()));
+  auto data_location = im_srcs.empty() ? DataLocation::kHost : get_data_location(im_srcs.back());
 
-  auto in_data = AllocateData<std::uint8_t>(im_srcs.size() * num_data);
+  auto in_data = AllocateData<std::uint8_t>(im_srcs.size() * num_data, data_location);
 
   for (int n = 0; n < im_srcs.size(); ++n) {
     worker_->enqueue(

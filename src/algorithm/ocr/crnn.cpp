@@ -63,8 +63,9 @@ void OCRCRNN::Predict(const std::vector<cv::Mat>& im_mats, std::vector<OCRObject
 #if defined(USE_SMCV)
 void OCRCRNN::Predict(const std::vector<sm_image>& im_srcs, std::vector<OCRObject>* Gobjects) {
   int num_data = num_data_ / (im_srcs.empty() ? 1 : get_data_length_div(im_srcs.back()));
+  auto data_location = im_srcs.empty() ? DataLocation::kHost : get_data_location(im_srcs.back());
 
-  auto in_data = AllocateData<std::uint8_t>(im_srcs.size() * num_data);
+  auto in_data = AllocateData<std::uint8_t>(im_srcs.size() * num_data, data_location);
 
   for (int n = 0; n < im_srcs.size(); ++n) {
     worker_->enqueue(

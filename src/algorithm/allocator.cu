@@ -1,6 +1,5 @@
 #include "allocator.hpp"
 
-#include "context.hpp"
 #include "external.hpp"
 
 namespace Algorithm {
@@ -38,11 +37,8 @@ void cuda_free_host_func(void* ptr) {
 class CUDAAllocator : public IAllocator {
  public:
   explicit CUDAAllocator(const Argument& argument) {
-    if (argument.GetSingleArgument<bool>("device_input", false)) {
-      memory_pool_ = std::make_shared<MemoryPool>(cuda_malloc_func, cuda_free_func);
-    } else {
-      memory_pool_ = std::make_shared<MemoryPool>(cuda_malloc_host_func, cuda_free_host_func);
-    }
+    device_memory_pool_ = std::make_shared<MemoryPool>(cuda_malloc_func, cuda_free_func);
+    host_memory_pool_ = std::make_shared<MemoryPool>(cuda_malloc_host_func, cuda_free_host_func);
   }
 
   DataLocation data_location() const override { return DataLocation::kDevice; }
@@ -87,10 +83,20 @@ class CUDAAllocator : public IAllocator {
 
   void set_stream(void* stream) override { cuda_stream_ = static_cast<cudaStream_t>(stream); }
 
-  std::shared_ptr<IMemoryPool> memory_pool() override { return memory_pool_; }
+  std::shared_ptr<IMemoryPool> memory_pool(DataLocation data_location) override {
+    switch (data_location) {
+      case DataLocation::kDevice:
+        return device_memory_pool_;
+      case DataLocation::kHost:
+        return host_memory_pool_;
+      default:
+        return nullptr;
+    }
+  }
 
  private:
-  std::shared_ptr<IMemoryPool> memory_pool_ = nullptr;
+  std::shared_ptr<IMemoryPool> device_memory_pool_ = nullptr;
+  std::shared_ptr<IMemoryPool> host_memory_pool_ = nullptr;
 
   cudaStream_t cuda_stream_ = nullptr;
 };

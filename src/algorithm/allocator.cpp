@@ -1,7 +1,5 @@
 #include "allocator.hpp"
 
-#include "context.hpp"
-
 #include <cstring>
 
 namespace Algorithm {
@@ -55,7 +53,9 @@ class CPUAllocator : public IAllocator {
 
   void set_stream(void* stream) override {}
 
-  std::shared_ptr<IMemoryPool> memory_pool() override { return memory_pool_; }
+  std::shared_ptr<IMemoryPool> memory_pool(DataLocation data_location) override {
+    return memory_pool_;
+  }
 
  private:
   std::shared_ptr<IMemoryPool> memory_pool_ = nullptr;

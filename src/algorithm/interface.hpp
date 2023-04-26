@@ -100,6 +100,15 @@ inline int get_data_length_div(const sm_image& src) {
   }
 }
 
+inline DataLocation get_data_location(const sm_image& src) {
+  switch (src.location) {
+    case sm_data_location_device:
+      return DataLocation::kDevice;
+    default:
+      return DataLocation::kHost;
+  }
+}
+
 #endif
 
 template <typename T>
@@ -281,24 +290,33 @@ class IMethod {
     auto num_data = std::accumulate(in_shape.begin() + 1, in_shape.end(), 1, std::multiplies<>()) *
                     GetElementSize(in_type);
 
-    auto in_data = AllocateData<std::uint8_t>(exchange->batch_size * num_data);
+    std::shared_ptr<std::uint8_t> in_data = nullptr;
 
-    for (int n = 0; n < exchange->im_mats.size(); ++n) {
-      worker_->enqueue(
-          [this](const cv::Mat& im_mat, void* data) { ocv_pipeline_->Run({&im_mat}, {data}); },
-          *exchange->im_mats[n], in_data.get() + n * num_data);
+    if (!exchange->im_mats.empty()) {
+      in_data = AllocateData<std::uint8_t>(exchange->batch_size * num_data, DataLocation::kHost);
+      for (int n = 0; n < exchange->im_mats.size(); ++n) {
+        worker_->enqueue(
+            [this](const cv::Mat& im_mat, void* data) { ocv_pipeline_->Run({&im_mat}, {data}); },
+            *exchange->im_mats[n], in_data.get() + n * num_data);
+      }
     }
 
 #if defined(USE_SMCV)
-    for (int n = 0; n < exchange->im_srcs.size(); ++n) {
-      const auto& im_src = exchange->im_srcs[n];
-      worker_->enqueue(
-          [this](const sm_image& im_src, void* data) {
-            smcv_pipeline_->Run({&im_src, context_->stream()}, {data});
-          },
-          *im_src, in_data.get() + n * num_data / get_data_length_div(*im_src));
+    if (!exchange->im_srcs.empty()) {
+      in_data = AllocateData<std::uint8_t>(exchange->batch_size * num_data,
+                                           get_data_location(*exchange->im_srcs.back()));
+      for (int n = 0; n < exchange->im_srcs.size(); ++n) {
+        const auto& im_src = exchange->im_srcs[n];
+        worker_->enqueue(
+            [this](const sm_image& im_src, void* data) {
+              smcv_pipeline_->Run({&im_src, context_->stream()}, {data});
+            },
+            *im_src, in_data.get() + n * num_data / get_data_length_div(*im_src));
+      }
     }
 #endif
+
+    CHECK_NOTNULL(in_data);
 
     CHECK_EQ(exchange->batch_size, worker_->sync(max_batch_size_));
     CHECK(worker_->empty());
@@ -316,14 +334,14 @@ class IMethod {
   virtual iexchange_sp CallbackProcess(const iexchange_sp& exchange) = 0;
 
   template <typename T>
-  std::shared_ptr<T> AllocateData(size_t size) {
-    return std::shared_ptr<T>(
-        static_cast<T*>(context_->allocator()->memory_pool()->malloc(size * sizeof(T))),
-        [this](void* ptr) {
-          if (ptr != nullptr) {
-            context_->allocator()->memory_pool()->free(ptr);
-          }
-        });
+  std::shared_ptr<T> AllocateData(size_t size, DataLocation data_location = DataLocation::kHost) {
+    auto memory_pool = context_->allocator()->memory_pool(data_location);
+    return std::shared_ptr<T>(static_cast<T*>(memory_pool->malloc(size * sizeof(T))),
+                              [memory_pool](void* ptr) {
+                                if (ptr != nullptr) {
+                                  memory_pool->free(ptr);
+                                }
+                              });
   }
 
   static int GetElementSize(const std::string& data_type) {
@@ -472,9 +490,9 @@ class IModule {
   void SetPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {                                   \
     CHECK(method_->SupportExternalPipeLine()) << "External pipeline is not supported";             \
     const auto& pipeline_name = pipeline->Name();                                                  \
-    if (pipeline_name.find("OpenCV") == std::string::npos) {                                       \
+    if (pipeline_name.find("OpenCV") != std::string::npos) {                                       \
       method_->SetOpenCVPipeLine(pipeline);                                                        \
-    } else if (pipeline_name.find("SMCV") == std::string::npos) {                                  \
+    } else if (pipeline_name.find("SMCV") != std::string::npos) {                                  \
       method_->SetSMCVPipeLine(pipeline);                                                          \
     } else {                                                                                       \
       LOG(FATAL) << "Unsupported pipeline: " << pipeline_name                                      \

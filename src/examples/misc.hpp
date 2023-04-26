@@ -89,7 +89,7 @@ inline std::shared_ptr<sm_image> cv_mat_to_sm_image(
     sm_image_format image_format = sm_image_format_bgr_888) {
   std::string config_extra_str;
   if (options["backend_type"].as<std::string>() == "CANN") {
-    config_extra_str = R"("device_type": "NPU")";
+    config_extra_str = R"("device_type": "CANN")";
   }
 
   static AutoSMCV auto_smcv(R"({"module_name": "Resize"})", config_extra_str);
