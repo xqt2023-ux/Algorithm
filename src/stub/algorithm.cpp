@@ -46,6 +46,11 @@ std::vector<char> ParamToBuffer(const T&) {
 
 template std::vector<char> ParamToBuffer(const tron::NetParam&);
 
+std::shared_ptr<void> BufferToParam(const std::vector<char>& buffer, const std::string& type) {
+  ALGORITHM_STUB_IMPL;
+  return nullptr;
+}
+
 }  // namespace Algorithm
 
 namespace Algorithm {

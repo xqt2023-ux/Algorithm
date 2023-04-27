@@ -38,6 +38,20 @@ std::vector<char> ParamToBuffer(const T& param) {
 
 template std::vector<char> ParamToBuffer(const tron::NetParam&);
 
+std::shared_ptr<void> BufferToParam(const std::vector<char>& buffer, const std::string& type) {
+  std::shared_ptr<void> param = nullptr;
+  if (type == "MetaNetParam") {
+    param = std::make_shared<tron::MetaNetParam>();
+  } else if (type == "NetParam") {
+    param = std::make_shared<tron::NetParam>();
+  } else {
+    LOG(FATAL) << "Unsupported param type: " << type;
+  }
+  CHECK(IO::ReadProtoFromArray(buffer.data(), buffer.size(),
+                               static_cast<google::protobuf::Message*>(param.get())));
+  return param;
+}
+
 }  // namespace Algorithm
 
 namespace Algorithm {

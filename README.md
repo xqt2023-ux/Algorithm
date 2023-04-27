@@ -210,6 +210,13 @@ template <typename T>
 std::vector<char> ParamToBuffer(const T& param);
 ```
 
+### 网络参数反序列化
+
+```c++
+template <typename T>
+std::shared_ptr<void> BufferToParam(const std::vector<char>& buffer, const std::string& type);
+```
+
 ## 模块入口
 
 ```c++

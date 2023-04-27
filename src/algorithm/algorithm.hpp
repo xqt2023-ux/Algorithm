@@ -138,6 +138,8 @@ bool ReadBinaryFile(const std::string& binary_file, std::vector<char>* binary_da
 template <typename T>
 std::vector<char> ParamToBuffer(const T& param);
 
+std::shared_ptr<void> BufferToParam(const std::vector<char>& buffer, const std::string& type);
+
 }  // namespace Algorithm
 
 namespace Algorithm {
