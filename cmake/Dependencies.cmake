@@ -36,6 +36,7 @@ if (${USE_SMCV})
           DESTINATION ${Algorithm_INSTALL_INCLUDE_PREFIX})
   if (NOT "${SMCV_USE_LIBS_TYPE}" STREQUAL "static")
     install(FILES ${SMCV_SHARED_LIBRARY} DESTINATION ${Algorithm_INSTALL_LIB_PREFIX})
+    install(FILES ${SMCV_STUB_LIBRARY} DESTINATION ${Algorithm_INSTALL_LIB_PREFIX}/stub)
   endif ()
 endif ()
 
