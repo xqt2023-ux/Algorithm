@@ -24,6 +24,7 @@ HOIQPIC::HOIQPIC(const tron::MetaNetParam& meta_net_param, const Argument& argum
 
   argument_ = Argument(net_.GetArgument());
 
+  in_format_ = argument_.GetSingleArgument<std::string>("in_format", "");
   threshold_ = argument_.GetSingleArgument<float>("threshold", 0.1f);
   rel_correct_ = {{{0}, {2}}, {{0}, {1}}, {{0}, {1}}, {{0}, {4}}, {{0}, {3}}};
   is_bgr_ = argument_.GetSingleArgument<bool>("is_bgr", false);
@@ -36,9 +37,10 @@ HOIQPIC::HOIQPIC(const tron::MetaNetParam& meta_net_param, const Argument& argum
 
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
-  pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
   pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
+  pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
+  pipeline_argument.AddSingleArgument<std::string>("in_format", in_format_);
   pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 }

@@ -27,6 +27,7 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param, const Argum
 
   argument_ = Argument(net_.GetArgument());
 
+  in_format_ = argument_.GetSingleArgument<std::string>("in_format", "");
   heatmap_peak_threshold_ = argument_.GetRepeatedArgument<float>("heatmap_peak_thresh", {});
   use_keypoint_ = argument_.GetSingleArgument<bool>("use_keypoint", false);
   box_threshold_ = argument_.GetSingleArgument<float>("box_threshold", 0.2f);
@@ -43,6 +44,7 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param, const Argum
   pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
   pipeline_argument.AddSingleArgument<bool>("align_center", align_center_);
   pipeline_argument.AddSingleArgument<int>("left_alignment", left_alignment_);
+  pipeline_argument.AddSingleArgument<std::string>("in_format", in_format_);
   pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 #if defined(USE_SMCV)

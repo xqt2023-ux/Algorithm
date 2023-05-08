@@ -27,6 +27,7 @@ LandmarkDBNET::LandmarkDBNET(const tron::MetaNetParam& meta_net_param, const Arg
 
   argument_ = Argument(net_.GetArgument());
 
+  in_format_ = argument_.GetSingleArgument<std::string>("in_format", "");
   box_threshold_ = argument_.GetSingleArgument<float>("box_threshold", 0.5f);
   pixel_threshold_ = argument_.GetSingleArgument<float>("pixel_threshold", 0.3f);
   unclip_ratio_ = argument_.GetSingleArgument<float>("unclip_ratio", 1.8f);
@@ -45,6 +46,7 @@ LandmarkDBNET::LandmarkDBNET(const tron::MetaNetParam& meta_net_param, const Arg
   pipeline_argument.AddSingleArgument<bool>("align_center", align_center_);
   pipeline_argument.AddSingleArgument<int>("left_alignment", left_alignment_);
   pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
+  pipeline_argument.AddSingleArgument<std::string>("in_format", in_format_);
   pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 #if defined(USE_SMCV)

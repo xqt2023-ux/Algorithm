@@ -10,19 +10,22 @@ class IResizePipeLine : public IPipeLine {
   explicit IResizePipeLine(const Argument& argument) {
     const auto& in_shape = argument.GetRepeatedArgument<int>("in_shape");
     height_ = in_shape[2], width_ = in_shape[3];
+    is_bgr_ = argument.GetSingleArgument<bool>("is_bgr", true);
     keep_ratio_ = argument.GetSingleArgument<bool>("keep_ratio", false);
     align_center_ = argument.GetSingleArgument<bool>("align_center", true);
     left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 1);
-    is_bgr_ = argument.GetSingleArgument<bool>("is_bgr", true);
-    to_float_ = argument.GetSingleArgument<bool>("to_float", true);
     padding_value_ = argument.GetRepeatedArgument<float>("padding_value", {0, 0, 0});
+    const auto& in_format = argument.GetSingleArgument<std::string>("in_format", "");
+    CHECK(!in_format.empty());
+    convert_layout_ = in_format.find("chw") != std::string::npos;
+    to_float_ = argument.GetSingleArgument<bool>("to_float", true);
   }
 
   int NumOutput() const override { return 1; }
 
  protected:
   int height_, width_, left_alignment_;
-  bool keep_ratio_, align_center_, is_bgr_, to_float_;
+  bool is_bgr_, keep_ratio_, align_center_, convert_layout_, to_float_;
   VecFloat padding_value_;
 };
 

@@ -64,10 +64,15 @@ class OpenCVResizePipeLine : public IResizePipeLine {
         gray_to_gray_u8(src, dst);
       }
     } else if (src.channels() == 3) {
-      if (to_float_) {
-        bgr_888_to_bgr_f32(src, dst);
+      if (convert_layout_) {
+        if (to_float_) {
+          bgr_888_to_bgr_p<float>(src, dst);
+        } else {
+          bgr_888_to_bgr_p<std::uint8_t>(src, dst);
+        }
       } else {
-        bgr_888_to_bgr_u8(src, dst);
+        CHECK(!to_float_);
+        bgr_888_to_bgr_888_u8(src, dst);
       }
     } else {
       LOG(FATAL) << "Unsupported input channel number: " << src.channels();
@@ -95,23 +100,24 @@ class OpenCVResizePipeLine : public IResizePipeLine {
     }
   }
 
-  static void bgr_888_to_bgr_f32(const cv::Mat& src, void* dst) {
+  template <typename T>
+  static void bgr_888_to_bgr_p(const cv::Mat& src, void* dst) {
     int spatial_dim = src.rows * src.cols;
-    float* dst_data[3];
-    dst_data[0] = static_cast<float*>(dst);
+    T* dst_data[3];
+    dst_data[0] = static_cast<T*>(dst);
     dst_data[1] = dst_data[0] + spatial_dim;
     dst_data[2] = dst_data[0] + (spatial_dim << 1);
     for (int h = 0; h < src.rows; ++h) {
       const auto* src_data = src.ptr<uchar>(h);
       for (int w = 0; w < src.cols; ++w) {
-        *dst_data[0]++ = static_cast<float>(*src_data++);
-        *dst_data[1]++ = static_cast<float>(*src_data++);
-        *dst_data[2]++ = static_cast<float>(*src_data++);
+        *dst_data[0]++ = static_cast<T>(*src_data++);
+        *dst_data[1]++ = static_cast<T>(*src_data++);
+        *dst_data[2]++ = static_cast<T>(*src_data++);
       }
     }
   }
 
-  static void bgr_888_to_bgr_u8(const cv::Mat& src, void* dst) {
+  static void bgr_888_to_bgr_888_u8(const cv::Mat& src, void* dst) {
     auto* dst_data = static_cast<std::uint8_t*>(dst);
     if (src.channels() * src.cols == src.step) {
       std::memcpy(dst_data, src.data, src.rows * src.step);
@@ -153,17 +159,26 @@ class SMCVResizeCPUPipeLine : public ISMCVResizePipeLine {
         gray_to_gray_u8(src, dst);
       }
     } else if (src->format == sm_image_format_bgr_888) {
-      if (to_float_) {
-        if (is_bgr_) {
-          bgr_888_to_bgr_f32<0>(src, dst);
+      if (convert_layout_) {
+        if (to_float_) {
+          if (is_bgr_) {
+            bgr_888_to_bgr_p<0, float>(src, dst);
+          } else {
+            bgr_888_to_bgr_p<2, float>(src, dst);
+          }
         } else {
-          bgr_888_to_bgr_f32<2>(src, dst);
+          if (is_bgr_) {
+            bgr_888_to_bgr_p<0, std::uint8_t>(src, dst);
+          } else {
+            bgr_888_to_bgr_p<2, std::uint8_t>(src, dst);
+          }
         }
       } else {
+        CHECK(!to_float_);
         if (is_bgr_) {
-          bgr_888_to_bgr_u8<0>(src, dst);
+          bgr_888_to_bgr_888_u8<0>(src, dst);
         } else {
-          bgr_888_to_bgr_u8<2>(src, dst);
+          bgr_888_to_bgr_888_u8<2>(src, dst);
         }
       }
     } else if (src->format == sm_image_format_nv12) {
@@ -194,25 +209,25 @@ class SMCVResizeCPUPipeLine : public ISMCVResizePipeLine {
     }
   }
 
-  template <int b_idx>
-  static void bgr_888_to_bgr_f32(const std::shared_ptr<sm_image>& src, void* dst) {
+  template <int b_idx, typename T>
+  static void bgr_888_to_bgr_p(const std::shared_ptr<sm_image>& src, void* dst) {
     int spatial_dim = src->height * src->width;
-    float* dst_data[3];
-    dst_data[b_idx] = static_cast<float*>(dst);
+    T* dst_data[3];
+    dst_data[b_idx] = static_cast<T*>(dst);
     dst_data[1] = dst_data[b_idx] + spatial_dim;
     dst_data[2 - b_idx] = dst_data[b_idx] + (spatial_dim << 1);
     for (int h = 0; h < src->height; ++h) {
       const auto* src_data = src->data[0] + h * src->stride;
       for (int w = 0; w < src->width; ++w) {
-        *dst_data[0]++ = static_cast<float>(*src_data++);
-        *dst_data[1]++ = static_cast<float>(*src_data++);
-        *dst_data[2]++ = static_cast<float>(*src_data++);
+        *dst_data[0]++ = static_cast<T>(*src_data++);
+        *dst_data[1]++ = static_cast<T>(*src_data++);
+        *dst_data[2]++ = static_cast<T>(*src_data++);
       }
     }
   }
 
   template <int b_idx>
-  static void bgr_888_to_bgr_u8(const std::shared_ptr<sm_image>& src, void* dst) {
+  static void bgr_888_to_bgr_888_u8(const std::shared_ptr<sm_image>& src, void* dst) {
     auto* dst_data = static_cast<std::uint8_t*>(dst);
     if (b_idx == 0) {
       if (src->channel * src->width == src->stride) {

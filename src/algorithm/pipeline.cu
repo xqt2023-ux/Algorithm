@@ -20,9 +20,9 @@ __global__ void kernel_gray_to_gray(int count, int width, int stride, const std:
 }
 
 template <typename T>
-__global__ void kernel_bgr_888_to_bgr(int count, int width, int stride,
-                                      const std::uint8_t* bgr_data, T* b_data, T* g_data,
-                                      T* r_data) {
+__global__ void kernel_bgr_888_to_bgr_p(int count, int width, int stride,
+                                        const std::uint8_t* bgr_data, T* b_data, T* g_data,
+                                        T* r_data) {
   CUDA_KERNEL_LOOP(globalid, count) {
     int w_out = globalid % width;
     int h_out = globalid / width;
@@ -32,6 +32,39 @@ __global__ void kernel_bgr_888_to_bgr(int count, int width, int stride,
     b_data[globalid] = static_cast<T>(bgr_data[0]);
     g_data[globalid] = static_cast<T>(bgr_data[1]);
     r_data[globalid] = static_cast<T>(bgr_data[2]);
+  }
+}
+
+template <int b_idx>
+__global__ void kernel_bgr_888_to_bgr_888_u8(int count, int width, int stride,
+                                             const std::uint8_t* bgr_src, std::uint8_t* bgr_dst) {
+  CUDA_KERNEL_LOOP(globalid, count) {
+    int w_out = globalid % width;
+    int h_out = globalid / width;
+
+    bgr_src += h_out * stride + 3 * w_out;
+    bgr_dst += h_out * width + 3 * w_out;
+
+    bgr_dst[b_idx] = bgr_src[0];
+    bgr_dst[1] = bgr_src[1];
+    bgr_dst[2 - b_idx] = bgr_src[2];
+  }
+}
+
+__global__ void kernel_nv12_to_nv12_u8(int count, int width, int height, int stride,
+                                       const std::uint8_t* y_src, const std::uint8_t* uv_src,
+                                       std::uint8_t* dst_data) {
+  CUDA_KERNEL_LOOP(globalid, count) {
+    int w_out = globalid % width;
+    int h_out = globalid / width;
+
+    dst_data += h_out * width + w_out;
+
+    if (h_out < height) {
+      dst_data[0] = y_src[h_out * stride + w_out];
+    } else {
+      dst_data[0] = uv_src[(h_out - height) * stride + w_out];
+    }
   }
 }
 
@@ -61,19 +94,30 @@ class SMCVResizeCUDAPipeLine : public ISMCVResizePipeLine {
         gray_to_gray<std::uint8_t>(src, dst, stream);
       }
     } else if (src->format == sm_image_format_bgr_888) {
-      if (to_float_) {
-        if (is_bgr_) {
-          bgr_888_to_bgr<0, float>(src, dst, stream);
+      if (convert_layout_) {
+        if (to_float_) {
+          if (is_bgr_) {
+            bgr_888_to_bgr_p<0, float>(src, dst, stream);
+          } else {
+            bgr_888_to_bgr_p<2, float>(src, dst, stream);
+          }
         } else {
-          bgr_888_to_bgr<2, float>(src, dst, stream);
+          if (is_bgr_) {
+            bgr_888_to_bgr_p<0, std::uint8_t>(src, dst, stream);
+          } else {
+            bgr_888_to_bgr_p<2, std::uint8_t>(src, dst, stream);
+          }
         }
       } else {
+        CHECK(!to_float_);
         if (is_bgr_) {
-          bgr_888_to_bgr<0, std::uint8_t>(src, dst, stream);
+          bgr_888_to_bgr_888_u8<0>(src, dst, stream);
         } else {
-          bgr_888_to_bgr<2, std::uint8_t>(src, dst, stream);
+          bgr_888_to_bgr_888_u8<2>(src, dst, stream);
         }
       }
+    } else if (src->format == sm_image_format_nv12) {
+      nv12_to_nv12_u8(src, dst, stream);
     }
 
     CUDA_CHECK(cudaStreamSynchronize(static_cast<cudaStream_t>(stream)));
@@ -82,23 +126,38 @@ class SMCVResizeCUDAPipeLine : public ISMCVResizePipeLine {
  private:
   template <typename T>
   static void gray_to_gray(const std::shared_ptr<sm_image>& src, void* dst, void* stream) {
-    auto* dst_data = static_cast<T*>(dst);
     int count = src->height * src->width;
     kernel_gray_to_gray<<<GetBlocks(count), NumThreads, 0, static_cast<cudaStream_t>(stream)>>>(
-        count, src->width, src->stride, src->data[0], dst_data);
+        count, src->width, src->stride, src->data[0], static_cast<T*>(dst));
     CUDA_CHECK(cudaPeekAtLastError());
   }
 
   template <int b_idx, typename T>
-  static void bgr_888_to_bgr(const std::shared_ptr<sm_image>& src, void* dst, void* stream) {
-    int spatial_dim = src->height * src->width;
+  static void bgr_888_to_bgr_p(const std::shared_ptr<sm_image>& src, void* dst, void* stream) {
+    int count = src->height * src->width;
     T* dst_data[3];
     dst_data[b_idx] = static_cast<T*>(dst);
-    dst_data[1] = dst_data[b_idx] + spatial_dim;
-    dst_data[2 - b_idx] = dst_data[b_idx] + (spatial_dim << 1);
-    int count = src->height * src->width;
-    kernel_bgr_888_to_bgr<<<GetBlocks(count), NumThreads, 0, static_cast<cudaStream_t>(stream)>>>(
+    dst_data[1] = dst_data[b_idx] + count;
+    dst_data[2 - b_idx] = dst_data[b_idx] + (count << 1);
+    kernel_bgr_888_to_bgr_p<<<GetBlocks(count), NumThreads, 0, static_cast<cudaStream_t>(stream)>>>(
         count, src->width, src->stride, src->data[0], dst_data[0], dst_data[1], dst_data[2]);
+    CUDA_CHECK(cudaPeekAtLastError());
+  }
+
+  template <int b_idx>
+  static void bgr_888_to_bgr_888_u8(const std::shared_ptr<sm_image>& src, void* dst, void* stream) {
+    int count = src->height * src->width;
+    kernel_bgr_888_to_bgr_888_u8<b_idx>
+        <<<GetBlocks(count), NumThreads, 0, static_cast<cudaStream_t>(stream)>>>(
+            count, src->width, src->stride, src->data[0], static_cast<std::uint8_t*>(dst));
+    CUDA_CHECK(cudaPeekAtLastError());
+  }
+
+  static void nv12_to_nv12_u8(const std::shared_ptr<sm_image>& src, void* dst, void* stream) {
+    int count = src->height * src->width * 3 / 2;
+    kernel_nv12_to_nv12_u8<<<GetBlocks(count), NumThreads, 0, static_cast<cudaStream_t>(stream)>>>(
+        count, src->width, src->height, src->stride, src->data[0], src->data[1],
+        static_cast<std::uint8_t*>(dst));
     CUDA_CHECK(cudaPeekAtLastError());
   }
 };

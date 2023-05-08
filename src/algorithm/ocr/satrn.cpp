@@ -24,6 +24,7 @@ OCRSATRN::OCRSATRN(const tron::MetaNetParam& meta_net_param, const Argument& arg
 
   argument_ = Argument(net_.GetArgument());
 
+  in_format_ = argument_.GetSingleArgument<std::string>("in_format", "");
   keys_ = argument_.GetRepeatedArgument<std::string>("keys");
   padding_ = argument_.GetSingleArgument<bool>("padding", false);
 
@@ -32,6 +33,7 @@ OCRSATRN::OCRSATRN(const tron::MetaNetParam& meta_net_param, const Argument& arg
 
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
+  pipeline_argument.AddSingleArgument<std::string>("in_format", in_format_);
   pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 #if defined(USE_SMCV)

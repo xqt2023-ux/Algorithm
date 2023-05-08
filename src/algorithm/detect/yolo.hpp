@@ -35,7 +35,7 @@ class DetectYOLO final : public IDetectMethod {
 
   Shadow::Network net_;
   VecInt in_shape_;
-  std::string in_str_, in_type_;
+  std::string in_str_, in_type_, in_format_;
   VecString out_str_;
   VecInt masks_;
   VecFloat threshold_, anchors_, padding_value_;

@@ -303,6 +303,7 @@ class IMethod {
 
 #if defined(USE_SMCV)
     if (!exchange->im_srcs.empty()) {
+      num_data /= get_data_length_div(*exchange->im_srcs.back());
       in_data = AllocateData<std::uint8_t>(exchange->batch_size * num_data,
                                            get_data_location(*exchange->im_srcs.back()));
       for (int n = 0; n < exchange->im_srcs.size(); ++n) {
@@ -311,7 +312,7 @@ class IMethod {
             [this](const sm_image& im_src, void* data) {
               smcv_pipeline_->Run({&im_src, context_->stream()}, {data});
             },
-            *im_src, in_data.get() + n * num_data / get_data_length_div(*im_src));
+            *im_src, in_data.get() + n * num_data);
       }
     }
 #endif

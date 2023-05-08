@@ -31,7 +31,7 @@ class OCRSATRN final : public IOCRMethod {
   Shadow::Network net_;
   VecInt in_shape_;
   VecString categories_;
-  std::string in_str_, in_type_;
+  std::string in_str_, in_type_, in_format_;
   VecString out_str_;
   std::vector<std::string> keys_;
   int in_c_, in_h_, in_w_, num_data_;

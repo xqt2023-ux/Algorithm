@@ -24,8 +24,8 @@ ExtractFeature::ExtractFeature(const tron::MetaNetParam& meta_net_param, const A
 
   argument_ = Argument(net_.GetArgument());
 
+  in_format_ = argument_.GetSingleArgument<std::string>("in_format", "");
   is_bgr_ = argument_.GetSingleArgument<bool>("is_bgr", true);
-  do_normalize_ = argument_.GetSingleArgument<bool>("do_normalize", false);
 
   categories_ = argument.GetRepeatedArgument<std::string>("categories");
   CHECK_EQ(out_str_.size(), categories_.size());
@@ -33,6 +33,7 @@ ExtractFeature::ExtractFeature(const tron::MetaNetParam& meta_net_param, const A
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
+  pipeline_argument.AddSingleArgument<std::string>("in_format", in_format_);
   pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 #if defined(USE_SMCV)
@@ -117,11 +118,7 @@ void ExtractFeature::Process(const std::map<std::string, void*>& data_map,
   for (int b = 0; b < in_shape_[0]; ++b) {
     std::map<std::string, VecFloat> fea_map;
     for (int n = 0; n < out_str_.size(); ++n) {
-      VecFloat feature(out_data[n], out_data[n] + out_num[n]);
-      if (do_normalize_) {
-        Helper::Normalize(feature);
-      }
-      fea_map.insert({categories_[n], std::move(feature)});
+      fea_map.insert({categories_[n], VecFloat(out_data[n], out_data[n] + out_num[n])});
       out_data[n] += out_num[n];
     }
     Gvalues->push_back(std::move(fea_map));
@@ -170,11 +167,7 @@ iexchange_sp ExtractFeature::PostProcess(const iexchange_sp& exchange) {
   for (int b = 0; b < extract_exchange->batch_size; ++b) {
     auto& object = extract_exchange->results[b];
     for (int n = 0; n < out_str_.size(); ++n) {
-      VecFloat feature(out_data[n], out_data[n] + out_num[n]);
-      if (do_normalize_) {
-        Helper::Normalize(feature);
-      }
-      object.values.insert({categories_[n], std::move(feature)});
+      object.values.insert({categories_[n], VecFloat(out_data[n], out_data[n] + out_num[n])});
       out_data[n] += out_num[n];
     }
     object.shapes = out_shape;

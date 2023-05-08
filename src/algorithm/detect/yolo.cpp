@@ -23,6 +23,7 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param, const Argument&
 
   argument_ = Argument(net_.GetArgument());
 
+  in_format_ = argument_.GetSingleArgument<std::string>("in_format", "");
   num_classes_ = argument_.GetSingleArgument<int>("num_classes", 80);
   threshold_ = argument_.GetRepeatedArgument<float>("threshold");
   if (threshold_.empty()) {
@@ -55,6 +56,7 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param, const Argument&
   pipeline_argument.AddSingleArgument<bool>("align_center", align_center_);
   pipeline_argument.AddSingleArgument<int>("left_alignment", left_alignment_);
   pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
+  pipeline_argument.AddSingleArgument<std::string>("in_format", in_format_);
   pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 #if defined(USE_SMCV)
