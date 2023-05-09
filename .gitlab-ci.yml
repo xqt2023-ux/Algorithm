@@ -20,7 +20,7 @@ build:
   retry: 2
   only:
     - master
-  image: nvidia/cuda:11.0.3-cudnn8-devel-ubuntu18.04
+  image: nvidia/cuda:11.0.3-cudnn8-devel-ubuntu20.04
   script:
     - apt install -y -qq --no-install-recommends cmake protobuf-compiler libprotobuf-dev libopencv-dev
     - ./scripts/build_shell.sh
