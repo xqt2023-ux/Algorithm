@@ -83,21 +83,13 @@ inline sm_image shallow_crop_sm_image(const sm_image& src, const RectI& roi) {
       dst.data[c] = src.data[c] + roi.y * src.stride + roi.x;
     }
   } else if (src.format == sm_image_format_nv12 || src.format == sm_image_format_nv21) {
-    dst.data[0] = src.data[0] + roi.y * src.stride + roi.x;
-    dst.data[1] = src.data[1] + roi.y / 2 * src.stride + roi.x;
+    dst.height -= dst.height % 2, dst.width -= dst.width % 2;
+    int x = roi.x - roi.x % 2, y = roi.y - roi.y % 2;
+    dst.data[0] = src.data[0] + y * src.stride + x;
+    dst.data[1] = src.data[1] + y / 2 * src.stride + x;
   }
 
   return dst;
-}
-
-inline int get_data_length_div(const sm_image& src) {
-  switch (src.format) {
-    case sm_image_format_nv12:
-    case sm_image_format_nv21:
-      return 2;
-    default:
-      return 1;
-  }
 }
 
 inline DataLocation get_data_location(const sm_image& src) {
@@ -110,6 +102,10 @@ inline DataLocation get_data_location(const sm_image& src) {
 }
 
 #endif
+
+inline int get_data_length_div(const std::string& format) {
+  return (format == "nv12" || format == "yuv420p") ? 2 : 1;
+}
 
 template <typename T>
 T align_lo(T size, size_t align) {
@@ -210,6 +206,8 @@ class IMethod {
 
   virtual VecString GetNetworkInputTypes() const = 0;
 
+  virtual VecString GetNetworkInputFormats() const = 0;
+
   virtual std::vector<VecInt> GetNetworkInputShapes() const = 0;
 
   void StartRunner() {
@@ -285,10 +283,11 @@ class IMethod {
 
     auto in_str = GetNetworkInputNames()[0];
     auto in_type = GetNetworkInputTypes()[0];
+    auto in_format = GetNetworkInputFormats()[0];
     auto in_shape = GetNetworkInputShapes()[0];
 
     auto num_data = std::accumulate(in_shape.begin() + 1, in_shape.end(), 1, std::multiplies<>()) *
-                    GetElementSize(in_type);
+                    GetElementSize(in_type) / get_data_length_div(in_format);
 
     std::shared_ptr<std::uint8_t> in_data = nullptr;
 
@@ -303,7 +302,6 @@ class IMethod {
 
 #if defined(USE_SMCV)
     if (!exchange->im_srcs.empty()) {
-      num_data /= get_data_length_div(*exchange->im_srcs.back());
       in_data = AllocateData<std::uint8_t>(exchange->batch_size * num_data,
                                            get_data_location(*exchange->im_srcs.back()));
       for (int n = 0; n < exchange->im_srcs.size(); ++n) {

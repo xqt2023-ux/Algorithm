@@ -30,6 +30,8 @@ OCRCRNN::OCRCRNN(const tron::MetaNetParam& meta_net_param, const Argument& argum
   categories_ = argument.GetRepeatedArgument<std::string>("categories");
   CHECK_EQ(out_str_.size(), categories_.size() + 1);
 
+  num_data_ /= get_data_length_div(in_format_);
+
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<std::string>("in_format", in_format_);
@@ -64,24 +66,22 @@ void OCRCRNN::Predict(const std::vector<cv::Mat>& im_mats, std::vector<OCRObject
 
 #if defined(USE_SMCV)
 void OCRCRNN::Predict(const std::vector<sm_image>& im_srcs, std::vector<OCRObject>* Gobjects) {
-  int num_data = num_data_ / (im_srcs.empty() ? 1 : get_data_length_div(im_srcs.back()));
   auto data_location = im_srcs.empty() ? DataLocation::kHost : get_data_location(im_srcs.back());
-
-  auto in_data = AllocateData<std::uint8_t>(im_srcs.size() * num_data, data_location);
+  auto in_data = AllocateData<std::uint8_t>(im_srcs.size() * num_data_, data_location);
 
   for (int n = 0; n < im_srcs.size(); ++n) {
     worker_->enqueue(
         [this](const sm_image& im_src, void* data) {
           smcv_pipeline_->Run({&im_src, context_->stream()}, {data});
         },
-        im_srcs[n], in_data.get() + n * num_data);
+        im_srcs[n], in_data.get() + n * num_data_);
   }
 
   int count = 0;
   while (count < im_srcs.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     std::vector<OCRObject> Bobjects;
-    Process({{in_str_, in_data.get() + count * num_data}}, {{in_str_, in_shape_}}, &Bobjects);
+    Process({{in_str_, in_data.get() + count * num_data_}}, {{in_str_, in_shape_}}, &Bobjects);
     Gobjects->insert(Gobjects->end(), Bobjects.begin(), Bobjects.end());
     count += in_shape_[0];
   }

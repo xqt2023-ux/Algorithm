@@ -28,6 +28,8 @@ MapDensity::MapDensity(const tron::MetaNetParam& meta_net_param, const Argument&
   in_format_ = argument_.GetSingleArgument<std::string>("in_format", "");
   is_bgr_ = argument_.GetSingleArgument<bool>("is_bgr", true);
 
+  num_data_ /= get_data_length_div(in_format_);
+
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);

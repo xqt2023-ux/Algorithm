@@ -64,15 +64,20 @@ class OpenCVResizePipeLine : public IResizePipeLine {
         gray_to_gray_u8(src, dst);
       }
     } else if (src.channels() == 3) {
-      if (convert_layout_) {
+      if (in_format_ == "bgr_chw") {
         if (to_float_) {
           bgr_888_to_bgr_p<float>(src, dst);
         } else {
           bgr_888_to_bgr_p<std::uint8_t>(src, dst);
         }
-      } else {
+      } else if (in_format_ == "bgr_hwc") {
         CHECK(!to_float_);
         bgr_888_to_bgr_888_u8(src, dst);
+      } else if (in_format_ == "nv12") {
+        CHECK(!to_float_);
+        bgr_888_to_nv12(src, dst);
+      } else {
+        LOG(FATAL) << "Unsupported input format: " << in_format_;
       }
     } else {
       LOG(FATAL) << "Unsupported input channel number: " << src.channels();
@@ -127,6 +132,22 @@ class OpenCVResizePipeLine : public IResizePipeLine {
       }
     }
   }
+
+  static void bgr_888_to_nv12(const cv::Mat& src, void* dst) {
+    cv::Mat src_nv12;
+    cv::cvtColor(src, src_nv12, cv::COLOR_BGR2YUV_IYUV);
+    cv::merge(std::vector<cv::Mat>{src_nv12.rowRange(src.rows, src.rows * 5 / 4).clone(),
+                                   src_nv12.rowRange(src.rows * 5 / 4, src.rows * 3 / 2).clone()},
+              cv::Mat(src.rows / 4, src.cols, CV_8UC2, src_nv12.data + src.rows * src_nv12.step));
+    auto* dst_data = static_cast<std::uint8_t*>(dst);
+    if (src_nv12.channels() * src_nv12.cols == src_nv12.step) {
+      std::memcpy(dst_data, src_nv12.data, src_nv12.rows * src_nv12.step);
+    } else {
+      for (int h = 0; h < src_nv12.rows; ++h, dst_data += src_nv12.cols) {
+        std::memcpy(dst_data, src_nv12.ptr<uchar>(h), src_nv12.cols);
+      }
+    }
+  }
 };
 
 REGISTER_PIPELINE(OpenCVResizePipeLine, OpenCVResizePipeLine);
@@ -159,7 +180,7 @@ class SMCVResizeCPUPipeLine : public ISMCVResizePipeLine {
         gray_to_gray_u8(src, dst);
       }
     } else if (src->format == sm_image_format_bgr_888) {
-      if (convert_layout_) {
+      if (in_format_ == "bgr_chw") {
         if (to_float_) {
           if (is_bgr_) {
             bgr_888_to_bgr_p<0, float>(src, dst);
@@ -173,15 +194,18 @@ class SMCVResizeCPUPipeLine : public ISMCVResizePipeLine {
             bgr_888_to_bgr_p<2, std::uint8_t>(src, dst);
           }
         }
-      } else {
+      } else if (in_format_ == "bgr_hwc") {
         CHECK(!to_float_);
         if (is_bgr_) {
           bgr_888_to_bgr_888_u8<0>(src, dst);
         } else {
           bgr_888_to_bgr_888_u8<2>(src, dst);
         }
+      } else {
+        LOG(FATAL) << "Unsupported input format: " << in_format_;
       }
     } else if (src->format == sm_image_format_nv12) {
+      CHECK_EQ(in_format_, "nv12");
       nv12_to_nv12_u8(src, dst);
     }
   }

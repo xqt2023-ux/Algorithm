@@ -13,6 +13,8 @@ class DetectFcos final : public IDetectMethod {
 
   VecString GetNetworkInputTypes() const override { return {in_type_}; }
 
+  VecString GetNetworkInputFormats() const override { return {in_format_}; }
+
   std::vector<VecInt> GetNetworkInputShapes() const override { return {in_shape_}; }
 
   void Predict(const std::vector<cv::Mat>& im_mats, std::vector<VecBoxF>* Gboxes) override;

@@ -43,11 +43,13 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param, const Argument&
         argument_.GetRepeatedArgument<float>("padding_value", {103.53f, 116.28f, 123.675f});
   }
 
-  left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 1);
-
   CHECK_EQ(threshold_.size(), num_classes_);
   CHECK_EQ(out_str_.size(), masks_.size());
   CHECK_EQ(anchors_.size(), 2 * std::accumulate(masks_.begin(), masks_.end(), 0));
+
+  left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 1);
+
+  num_data_ /= get_data_length_div(in_format_);
 
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
@@ -93,10 +95,8 @@ void DetectYOLO::Predict(const std::vector<cv::Mat>& im_mats, std::vector<VecBox
 
 #if defined(USE_SMCV)
 void DetectYOLO::Predict(const std::vector<sm_image>& im_srcs, std::vector<VecBoxF>* Gboxes) {
-  int num_data = num_data_ / (im_srcs.empty() ? 1 : get_data_length_div(im_srcs.back()));
   auto data_location = im_srcs.empty() ? DataLocation::kHost : get_data_location(im_srcs.back());
-
-  auto in_data = AllocateData<std::uint8_t>(im_srcs.size() * num_data, data_location);
+  auto in_data = AllocateData<std::uint8_t>(im_srcs.size() * num_data_, data_location);
 
   VecSizeI im_sizes;
   for (int n = 0; n < im_srcs.size(); ++n) {
@@ -105,7 +105,7 @@ void DetectYOLO::Predict(const std::vector<sm_image>& im_srcs, std::vector<VecBo
         [this](const sm_image& im_src, void* data) {
           smcv_pipeline_->Run({&im_src, context_->stream()}, {data});
         },
-        im_src, in_data.get() + n * num_data);
+        im_src, in_data.get() + n * num_data_);
     im_sizes.emplace_back(im_src.width, im_src.height);
   }
 
@@ -113,7 +113,7 @@ void DetectYOLO::Predict(const std::vector<sm_image>& im_srcs, std::vector<VecBo
   while (count < im_srcs.size()) {
     in_shape_[0] = worker_->sync(max_batch_size_);
     std::vector<VecBoxF> Bboxes;
-    Process({{in_str_, in_data.get() + count * num_data}}, {{in_str_, in_shape_}}, &Bboxes);
+    Process({{in_str_, in_data.get() + count * num_data_}}, {{in_str_, in_shape_}}, &Bboxes);
     Gboxes->insert(Gboxes->end(), Bboxes.begin(), Bboxes.end());
     count += in_shape_[0];
   }

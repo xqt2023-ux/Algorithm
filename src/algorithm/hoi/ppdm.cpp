@@ -36,6 +36,8 @@ HOIPPDM::HOIPPDM(const tron::MetaNetParam& meta_net_param, const Argument& argum
     padding_value_ = {0, 0, 0};
   }
 
+  num_data_ /= get_data_length_div(in_format_);
+
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);

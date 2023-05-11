@@ -15,9 +15,8 @@ class IResizePipeLine : public IPipeLine {
     align_center_ = argument.GetSingleArgument<bool>("align_center", true);
     left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 1);
     padding_value_ = argument.GetRepeatedArgument<float>("padding_value", {0, 0, 0});
-    const auto& in_format = argument.GetSingleArgument<std::string>("in_format", "");
-    CHECK(!in_format.empty());
-    convert_layout_ = in_format.find("chw") != std::string::npos;
+    in_format_ = argument.GetSingleArgument<std::string>("in_format", "");
+    CHECK(!in_format_.empty());
     to_float_ = argument.GetSingleArgument<bool>("to_float", true);
   }
 
@@ -25,7 +24,8 @@ class IResizePipeLine : public IPipeLine {
 
  protected:
   int height_, width_, left_alignment_;
-  bool is_bgr_, keep_ratio_, align_center_, convert_layout_, to_float_;
+  bool is_bgr_, keep_ratio_, align_center_, to_float_;
+  std::string in_format_;
   VecFloat padding_value_;
 };
 
