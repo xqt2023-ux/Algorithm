@@ -19,16 +19,6 @@ class IExtractMethod : public IMethod {
  public:
   explicit IExtractMethod(const Argument& argument) : IMethod(argument) {}
 
-  virtual void Predict(const std::vector<cv::Mat>& im_mats,
-                       std::vector<std::map<std::string, VecFloat>>* Gvalues,
-                       std::vector<std::map<std::string, VecInt>>* Gshapes) = 0;
-
-#if defined(USE_SMCV)
-  virtual void Predict(const std::vector<sm_image>& im_srcs,
-                       std::vector<std::map<std::string, VecFloat>>* Gvalues,
-                       std::vector<std::map<std::string, VecInt>>* Gshapes) = 0;
-#endif
-
  private:
   iexchange_sp CallbackProcess(const iexchange_sp& exchange) override {
     auto extract_exchange = std::dynamic_pointer_cast<ExtractExchange>(exchange);
@@ -61,36 +51,40 @@ class ExtractModule : public IModule {
  public:
   DEFINE_MODULE_COMMON_FIELD(Extract);
 
-  DECLARE_MODULE_RUN_FUNCTION(const cv::Mat& im_mat, const VecBoxF& boxes,
+  template <typename T>
+  DECLARE_MODULE_RUN_FUNCTION(const T& input, const VecBoxF& boxes,
                               std::vector<std::map<std::string, VecFloat>>& Gvalues,
-                              std::vector<std::map<std::string, VecInt>>& Gshapes);
+                              std::vector<std::map<std::string, VecInt>>& Gshapes) {
+    Run(ConvertInputs(input, boxes), Gvalues, Gshapes);
+  }
 
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
+  template <typename T>
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<T>& inputs,
                               std::vector<std::map<std::string, VecFloat>>& Gvalues,
-                              std::vector<std::map<std::string, VecInt>>& Gshapes);
+                              std::vector<std::map<std::string, VecInt>>& Gshapes) {
+    std::promise<void> barrier;
+    const CallbackFunc& callback_func =
+        [&Gvalues, &Gshapes, &barrier](
+            const std::vector<std::map<std::string, VecFloat>>& Gvalues_cb,
+            const std::vector<std::map<std::string, VecInt>>& Gshapes_cb) {
+          Gvalues = Gvalues_cb, Gshapes = Gshapes_cb;
+          barrier.set_value();
+        };
 
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
-                              const CallbackFunc& callback_func);
+    method_->PredictAsync(ConvertInputs(inputs), callback_func);
 
-#if defined(USE_SMCV)
-  DECLARE_MODULE_RUN_FUNCTION(const sm_image& im_src, const VecBoxF& boxes,
-                              std::vector<std::map<std::string, VecFloat>>& Gvalues,
-                              std::vector<std::map<std::string, VecInt>>& Gshapes);
+    barrier.get_future().wait();
+  }
 
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
-                              std::vector<std::map<std::string, VecFloat>>& Gvalues,
-                              std::vector<std::map<std::string, VecInt>>& Gshapes);
-
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<sm_image>>& im_srcs,
-                              const CallbackFunc& callback_func);
-#endif
-
- private:
-  std::shared_ptr<IExtractMethod> method_ = nullptr;
+  template <typename T>
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<T>>& inputs,
+                              const CallbackFunc& callback_func) {
+    method_->PredictAsync(inputs, callback_func);
+  }
 };
 
-#define DEFINE_EXTRACT_MODULE_RUN_FUNCTION(...) \
-  DEFINE_MODULE_RUN_FUNCTION(ExtractModule, __VA_ARGS__)
+#define TEMPLATE_EXTRACT_MODULE_RUN_FUNCTION(...) \
+  TEMPLATE_MODULE_RUN_FUNCTION(ExtractModule, __VA_ARGS__)
 
 }  // namespace Algorithm
 

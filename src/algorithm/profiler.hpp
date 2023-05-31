@@ -11,19 +11,20 @@ class Profiler : public IProfiler {
 
   bool is_enable() const { return enable_; }
 
-  void tic(const std::string& profile_name) {
+  void tic(const std::string& profile_name) override {
     if (!enable_) return;
-    if (timers_.count(profile_name)) {
+    if (timers_.count(profile_name) > 0) {
       timers_.at(profile_name).start();
     } else {
       timers_[profile_name] = Timer();
     }
   }
-  void toc(const std::string& profile_name) {
+
+  void toc(const std::string& profile_name) override {
     if (!enable_) return;
     assert(timers_.count(profile_name));
     auto time_cost = timers_.at(profile_name).get_millisecond();
-    if (stats_.count(profile_name)) {
+    if (stats_.count(profile_name) > 0) {
       auto& state = stats_.at(profile_name);
       state.first++;
       state.second += time_cost;
@@ -45,7 +46,7 @@ class Profiler : public IProfiler {
 
   void merge(const Profiler& profiler) {
     for (const auto& state : profiler.stats_) {
-      if (stats_.count(state.first)) {
+      if (stats_.count(state.first) > 0) {
         auto& stat = stats_.at(state.first);
         stat.first += state.second.first;
         stat.second += state.second.second;

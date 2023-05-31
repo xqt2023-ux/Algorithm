@@ -77,9 +77,9 @@ std::vector<T> get_batch_data(const T& src, int batch_size) {
 
 template <typename T>
 void wait_for_result(std::vector<T>& results) {
-  while (results.empty()) {
+  do {
     std::this_thread::sleep_for(std::chrono::seconds(1));
-  }
+  } while (results.empty());
 }
 
 #if defined(USE_SMCV)

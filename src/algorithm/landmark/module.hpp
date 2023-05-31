@@ -13,14 +13,6 @@ class ILandmarkMethod : public IMethod {
  public:
   explicit ILandmarkMethod(const Argument& argument) : IMethod(argument) {}
 
-  virtual void Predict(const std::vector<cv::Mat>& im_mats,
-                       std::vector<VecPolygonF>* Gpolygons) = 0;
-
-#if defined(USE_SMCV)
-  virtual void Predict(const std::vector<sm_image>& im_srcs,
-                       std::vector<VecPolygonF>* Gpolygons) = 0;
-#endif
-
  private:
   iexchange_sp CallbackProcess(const iexchange_sp& exchange) override {
     auto landmark_exchange = std::dynamic_pointer_cast<LandmarkExchange>(exchange);
@@ -56,32 +48,35 @@ class LandmarkModule : public IModule {
  public:
   DEFINE_MODULE_COMMON_FIELD(Landmark);
 
-  DECLARE_MODULE_RUN_FUNCTION(const cv::Mat& im_mat, const VecBoxF& boxes,
-                              std::vector<VecPolygonF>& Gpolygons);
+  template <typename T>
+  DECLARE_MODULE_RUN_FUNCTION(const T& input, const VecBoxF& boxes,
+                              std::vector<VecPolygonF>& Gpolygons) {
+    Run(ConvertInputs(input, boxes), Gpolygons);
+  }
 
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats,
-                              std::vector<VecPolygonF>& Gpolygons);
+  template <typename T>
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<T>& inputs, std::vector<VecPolygonF>& Gpolygons) {
+    std::promise<void> barrier;
+    const CallbackFunc& callback_func = [&Gpolygons,
+                                         &barrier](const std::vector<VecPolygonF>& Gpolygons_cb) {
+      Gpolygons = Gpolygons_cb;
+      barrier.set_value();
+    };
 
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
-                              const CallbackFunc& callback_func);
+    method_->PredictAsync(ConvertInputs(inputs), callback_func);
 
-#if defined(USE_SMCV)
-  DECLARE_MODULE_RUN_FUNCTION(const sm_image& im_src, const VecBoxF& boxes,
-                              std::vector<VecPolygonF>& Gpolygons);
+    barrier.get_future().wait();
+  }
 
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs,
-                              std::vector<VecPolygonF>& Gpolygons);
-
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<sm_image>>& im_srcs,
-                              const CallbackFunc& callback_func);
-#endif
-
- private:
-  std::shared_ptr<ILandmarkMethod> method_ = nullptr;
+  template <typename T>
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<T>>& inputs,
+                              const CallbackFunc& callback_func) {
+    method_->PredictAsync(inputs, callback_func);
+  }
 };
 
-#define DEFINE_LANDMARK_MODULE_RUN_FUNCTION(...) \
-  DEFINE_MODULE_RUN_FUNCTION(LandmarkModule, __VA_ARGS__)
+#define TEMPLATE_LANDMARK_MODULE_RUN_FUNCTION(...) \
+  TEMPLATE_MODULE_RUN_FUNCTION(LandmarkModule, __VA_ARGS__)
 
 }  // namespace Algorithm
 

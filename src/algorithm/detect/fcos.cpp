@@ -18,10 +18,8 @@ DetectFcos::DetectFcos(const tron::MetaNetParam& meta_net_param, const Argument&
   in_shape_ = net_.GetBlobShapeByName(in_str_);
   CHECK_EQ(in_shape_.size(), 4);
 
-  in_c_ = in_shape_[1];
   in_h_ = in_shape_[2];
   in_w_ = in_shape_[3];
-  num_data_ = in_c_ * in_h_ * in_w_ * GetElementSize(in_type_);
 
   argument_ = Argument(net_.GetArgument());
 
@@ -41,8 +39,6 @@ DetectFcos::DetectFcos(const tron::MetaNetParam& meta_net_param, const Argument&
 
   left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 1);
 
-  num_data_ /= get_data_length_div(in_format_);
-
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
@@ -57,107 +53,6 @@ DetectFcos::DetectFcos(const tron::MetaNetParam& meta_net_param, const Argument&
   pipeline_argument.AddSingleArgument<std::string>("pipeline_info", pipeline_info_);
   SetSMCVPipeLine(CreatePipeLine(pipeline_type_, pipeline_argument));
 #endif
-}
-
-void DetectFcos::Predict(const std::vector<cv::Mat>& im_mats, std::vector<VecBoxF>* Gboxes) {
-  auto in_data = AllocateData<std::uint8_t>(im_mats.size() * num_data_);
-
-  VecSizeI im_sizes;
-  for (int n = 0; n < im_mats.size(); ++n) {
-    const auto& im_mat = im_mats[n];
-    worker_->enqueue(
-        [this](const cv::Mat& im_mat, void* data) { ocv_pipeline_->Run({&im_mat}, {data}); },
-        im_mat, in_data.get() + n * num_data_);
-    im_sizes.emplace_back(im_mat.cols, im_mat.rows);
-  }
-
-  int count = 0;
-  while (count < im_mats.size()) {
-    in_shape_[0] = worker_->sync(max_batch_size_);
-    std::vector<VecBoxF> Bboxes;
-    Process({{in_str_, in_data.get() + count * num_data_}}, {{in_str_, in_shape_}}, &Bboxes);
-    Gboxes->insert(Gboxes->end(), Bboxes.begin(), Bboxes.end());
-    count += in_shape_[0];
-  }
-
-  CHECK(worker_->empty());
-
-  AmendBoxes(im_sizes, Gboxes);
-}
-
-#if defined(USE_SMCV)
-void DetectFcos::Predict(const std::vector<sm_image>& im_srcs, std::vector<VecBoxF>* Gboxes) {
-  auto data_location = im_srcs.empty() ? DataLocation::kHost : get_data_location(im_srcs.back());
-  auto in_data = AllocateData<std::uint8_t>(im_srcs.size() * num_data_, data_location);
-
-  VecSizeI im_sizes;
-  for (int n = 0; n < im_srcs.size(); ++n) {
-    const auto& im_src = im_srcs[n];
-    worker_->enqueue(
-        [this](const sm_image& im_src, void* data) {
-          smcv_pipeline_->Run({&im_src, context_->stream()}, {data});
-        },
-        im_src, in_data.get() + n * num_data_);
-    im_sizes.emplace_back(im_src.width, im_src.height);
-  }
-
-  int count = 0;
-  while (count < im_srcs.size()) {
-    in_shape_[0] = worker_->sync(max_batch_size_);
-    std::vector<VecBoxF> Bboxes;
-    Process({{in_str_, in_data.get() + count * num_data_}}, {{in_str_, in_shape_}}, &Bboxes);
-    Gboxes->insert(Gboxes->end(), Bboxes.begin(), Bboxes.end());
-    count += in_shape_[0];
-  }
-
-  CHECK(worker_->empty());
-
-  AmendBoxes(im_sizes, Gboxes);
-}
-#endif
-
-void DetectFcos::Process(const std::map<std::string, void*>& data_map,
-                         const std::map<std::string, VecInt>& shape_map,
-                         std::vector<VecBoxF>* Bboxes) {
-  INJECT_PROFILER("Process", profiler_);
-
-  profiler_->tic("Forward");
-  net_.Run(ConvertDataMap(data_map), shape_map);
-  profiler_->toc("Forward");
-
-  const auto* out_data = net_.GetBlobDataByName<float>(out_str_);
-  const auto& out_shape = net_.GetBlobShapeByName(out_str_);
-
-  int batch = out_shape[0], num_priors = out_shape[1], num_data = out_shape[2];
-
-  CHECK_EQ(num_data, 5 + num_classes_);
-
-  Bboxes->resize(batch);
-
-  auto func = [&](int b) {
-    VecBoxF boxes;
-    const auto* out_data_ptr = out_data + b * num_priors * num_data;
-    for (int n = 0; n < num_priors; ++n, out_data_ptr += num_data) {
-      float x = out_data_ptr[0], y = out_data_ptr[1], w = out_data_ptr[2], h = out_data_ptr[3],
-            centerness = out_data_ptr[4];
-      for (int c = 0; c < num_classes_; ++c) {
-        float score = centerness * out_data_ptr[5 + c];
-        if (score > threshold_[c]) {
-          BoxF box{};
-          box.label = c;
-          box.score = score;
-          box.xmin = x - w / 2;
-          box.ymin = y - h / 2;
-          box.xmax = x + w / 2;
-          box.ymax = y + h / 2;
-          boxes.push_back(box);
-        }
-      }
-    }
-    Bboxes->at(b) = std::move(Helper::NMS(boxes, nms_threshold_));
-  };
-
-  parallel_->Run(0, batch, 1, func);
 }
 
 void DetectFcos::AmendBoxes(const VecSizeI& im_sizes, std::vector<VecBoxF>* Gboxes) const {

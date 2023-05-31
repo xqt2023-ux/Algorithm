@@ -17,19 +17,13 @@ class MapDensity final : public IMapMethod {
 
   std::vector<VecInt> GetNetworkInputShapes() const override { return {in_shape_}; }
 
-  void Predict(const std::vector<cv::Mat>& im_mats, std::vector<cv::Mat>* maps) override;
-
  private:
-  void Process(const std::map<std::string, void*>& data_map,
-               const std::map<std::string, VecInt>& shape_map, std::vector<cv::Mat>* maps);
-
   iexchange_sp ForwardProcess(const iexchange_sp& exchange) override;
   iexchange_sp PostProcess(const iexchange_sp& exchange) override;
 
   Shadow::Network net_;
   VecInt in_shape_;
   std::string in_str_, in_type_, in_format_, out_str_;
-  int in_c_, in_h_, in_w_, num_data_;
   bool is_bgr_;
 };
 

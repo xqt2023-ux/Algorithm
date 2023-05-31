@@ -25,6 +25,9 @@
 
 namespace Algorithm {
 
+template <typename T>
+T shallow_crop(const T& src, const RectI& roi);
+
 #if defined(USE_SMCV)
 
 class AutoSMCV {
@@ -63,34 +66,6 @@ class AutoSMCV {
  private:
   sm_handle_t sm_handle_ = nullptr;
 };
-
-inline sm_image shallow_crop_sm_image(const sm_image& src, const RectI& roi) {
-  CHECK_GE(roi.x, 0);
-  CHECK_GE(roi.y, 0);
-  CHECK_LE(roi.x + roi.w, src.width);
-  CHECK_LE(roi.y + roi.h, src.height);
-
-  sm_image dst{};
-
-  dst.channel = src.channel, dst.height = roi.h, dst.width = roi.w;
-  dst.stride = src.stride, dst.format = src.format;
-
-  if (src.format == sm_image_format_bgr_888 || src.format == sm_image_format_rgb_888) {
-    dst.data[0] = src.data[0] + roi.y * src.stride + roi.x * src.channel;
-  } else if (src.format == sm_image_format_gray || src.format == sm_image_format_bgr_p ||
-             src.format == sm_image_format_rgb_p) {
-    for (int c = 0; c < src.channel; ++c) {
-      dst.data[c] = src.data[c] + roi.y * src.stride + roi.x;
-    }
-  } else if (src.format == sm_image_format_nv12 || src.format == sm_image_format_nv21) {
-    dst.height -= dst.height % 2, dst.width -= dst.width % 2;
-    int x = roi.x - roi.x % 2, y = roi.y - roi.y % 2;
-    dst.data[0] = src.data[0] + y * src.stride + x;
-    dst.data[1] = src.data[1] + y / 2 * src.stride + x;
-  }
-
-  return dst;
-}
 
 inline DataLocation get_data_location(const sm_image& src) {
   switch (src.location) {
@@ -410,12 +385,57 @@ class IModule {
     profiler_ =
         std::make_shared<Profiler>(argument.GetSingleArgument<bool>("enable_profiler", false));
   }
-  virtual ~IModule() = default;
+  virtual ~IModule() { method_->StopRunner(); }
+
+  void SetPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {
+    CHECK(method_->SupportExternalPipeLine()) << "External pipeline is not supported";
+    const auto& pipeline_name = pipeline->Name();
+    if (pipeline_name.find("OpenCV") != std::string::npos) {
+      method_->SetOpenCVPipeLine(pipeline);
+    } else if (pipeline_name.find("SMCV") != std::string::npos) {
+      method_->SetSMCVPipeLine(pipeline);
+    } else {
+      LOG(FATAL) << "Unsupported pipeline: " << pipeline_name
+                 << ", currently only support OpenCV or SMCV pipeline";
+    }
+  }
+
+  void SetProfiler(const std::shared_ptr<IProfiler>& profiler) {
+    profiler_ = profiler;
+    method_->SetProfiler(profiler);
+  }
 
   std::shared_ptr<IProfiler> GetProfiler() const { return profiler_; }
 
+  const Argument& GetNetworkArgument() const { return method_->GetNetworkArgument(); }
+
+  VecString GetNetworkInputNames() const { return method_->GetNetworkInputNames(); }
+
+  VecString GetNetworkInputTypes() const { return method_->GetNetworkInputTypes(); }
+
+  std::vector<VecInt> GetNetworkInputShapes() const { return method_->GetNetworkInputShapes(); }
+
  protected:
+  template <typename T>
+  static std::vector<T> ConvertInputs(const T& input, const VecBoxF& boxes) {
+    std::vector<T> inputs;
+    for (const auto& box : boxes) {
+      inputs.push_back(shallow_crop(input, box.rect<int>()));
+    }
+    return inputs;
+  }
+
+  template <typename T>
+  static std::vector<std::shared_ptr<T>> ConvertInputs(const std::vector<T>& inputs) {
+    std::vector<std::shared_ptr<T>> _inputs;
+    for (const auto& input : inputs) {
+      _inputs.push_back(std::make_shared<T>(input));
+    }
+    return _inputs;
+  }
+
   std::shared_ptr<IProfiler> profiler_ = nullptr;
+  std::shared_ptr<IMethod> method_ = nullptr;
 };
 
 #define INSTANTIATE_MODULE(M)                                                                      \
@@ -477,41 +497,19 @@ class IModule {
     }                                                                                              \
   }
 
-#define DEFINE_MODULE_COMMON_FIELD(Type)                                                           \
-  Type##Module(const tron::MetaNetParam& meta_net_param, const Argument& argument)                 \
-      : IModule(argument) {                                                                        \
-    method_ =                                                                                      \
-        std::dynamic_pointer_cast<I##Type##Method>(CreateMethod(#Type, meta_net_param, argument)); \
-    CHECK_NOTNULL(method_);                                                                        \
-    method_->SetProfiler(GetProfiler());                                                           \
-  }                                                                                                \
-  ~Type##Module() { method_->StopRunner(); }                                                       \
-  void SetPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {                                   \
-    CHECK(method_->SupportExternalPipeLine()) << "External pipeline is not supported";             \
-    const auto& pipeline_name = pipeline->Name();                                                  \
-    if (pipeline_name.find("OpenCV") != std::string::npos) {                                       \
-      method_->SetOpenCVPipeLine(pipeline);                                                        \
-    } else if (pipeline_name.find("SMCV") != std::string::npos) {                                  \
-      method_->SetSMCVPipeLine(pipeline);                                                          \
-    } else {                                                                                       \
-      LOG(FATAL) << "Unsupported pipeline: " << pipeline_name                                      \
-                 << ", currently only support OpenCV or SMCV pipeline";                            \
-    }                                                                                              \
-  }                                                                                                \
-  void SetProfiler(const std::shared_ptr<IProfiler>& profiler) {                                   \
-    profiler_ = profiler;                                                                          \
-    method_->SetProfiler(std::move(profiler));                                                     \
-  }                                                                                                \
-  Argument GetNetworkArgument() const { return method_->GetNetworkArgument(); }                    \
-  VecString GetNetworkInputNames() const { return method_->GetNetworkInputNames(); }               \
-  VecString GetNetworkInputTypes() const { return method_->GetNetworkInputTypes(); }               \
-  std::vector<VecInt> GetNetworkInputShapes() const { return method_->GetNetworkInputShapes(); }
+#define DEFINE_MODULE_COMMON_FIELD(Type)                                           \
+  Type##Module(const tron::MetaNetParam& meta_net_param, const Argument& argument) \
+      : IModule(argument) {                                                        \
+    method_ = CreateMethod(#Type, meta_net_param, argument);                       \
+    CHECK_NOTNULL(method_);                                                        \
+    method_->SetProfiler(GetProfiler());                                           \
+  }
 
 #define DECLARE_MODULE_RUN_FUNCTION(...) void Run(__VA_ARGS__)
 
-#define DEFINE_MODULE_RUN_FUNCTION(M, ...)         \
+#define TEMPLATE_MODULE_RUN_FUNCTION(M, ...)       \
   template void ModuleHandle<M>::Run(__VA_ARGS__); \
-  void M::Run(__VA_ARGS__)
+  template void M::Run(__VA_ARGS__)
 
 }  // namespace Algorithm
 

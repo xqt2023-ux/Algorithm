@@ -13,12 +13,6 @@ class IDetectMethod : public IMethod {
  public:
   explicit IDetectMethod(const Argument& argument) : IMethod(argument) {}
 
-  virtual void Predict(const std::vector<cv::Mat>& im_mats, std::vector<VecBoxF>* Gboxes) = 0;
-
-#if defined(USE_SMCV)
-  virtual void Predict(const std::vector<sm_image>& im_srcs, std::vector<VecBoxF>* Gboxes) = 0;
-#endif
-
  private:
   iexchange_sp CallbackProcess(const iexchange_sp& exchange) override {
     auto detect_exchange = std::dynamic_pointer_cast<DetectExchange>(exchange);
@@ -50,23 +44,28 @@ class DetectModule : public IModule {
  public:
   DEFINE_MODULE_COMMON_FIELD(Detect);
 
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats, std::vector<VecBoxF>& Gboxes);
+  template <typename T>
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<T>& inputs, std::vector<VecBoxF>& Gboxes) {
+    std::promise<void> barrier;
+    const CallbackFunc& callback_func = [&Gboxes, &barrier](const std::vector<VecBoxF>& Gboxes_cb) {
+      Gboxes = Gboxes_cb;
+      barrier.set_value();
+    };
 
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
-                              const CallbackFunc& callback_func);
+    method_->PredictAsync(ConvertInputs(inputs), callback_func);
 
-#if defined(USE_SMCV)
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs, std::vector<VecBoxF>& Gboxes);
+    barrier.get_future().wait();
+  }
 
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<sm_image>>& im_srcs,
-                              const CallbackFunc& callback_func);
-#endif
-
- private:
-  std::shared_ptr<IDetectMethod> method_ = nullptr;
+  template <typename T>
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<T>>& inputs,
+                              const CallbackFunc& callback_func) {
+    method_->PredictAsync(inputs, callback_func);
+  }
 };
 
-#define DEFINE_DETECT_MODULE_RUN_FUNCTION(...) DEFINE_MODULE_RUN_FUNCTION(DetectModule, __VA_ARGS__)
+#define TEMPLATE_DETECT_MODULE_RUN_FUNCTION(...) \
+  TEMPLATE_MODULE_RUN_FUNCTION(DetectModule, __VA_ARGS__)
 
 }  // namespace Algorithm
 

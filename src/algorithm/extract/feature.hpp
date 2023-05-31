@@ -17,22 +17,7 @@ class ExtractFeature final : public IExtractMethod {
 
   std::vector<VecInt> GetNetworkInputShapes() const override { return {in_shape_}; }
 
-  void Predict(const std::vector<cv::Mat>& im_mats,
-               std::vector<std::map<std::string, VecFloat>>* Gvalues,
-               std::vector<std::map<std::string, VecInt>>* Gshapes) override;
-
-#if defined(USE_SMCV)
-  void Predict(const std::vector<sm_image>& im_src,
-               std::vector<std::map<std::string, VecFloat>>* Gvalues,
-               std::vector<std::map<std::string, VecInt>>* Gshapes) override;
-#endif
-
  private:
-  void Process(const std::map<std::string, void*>& data_map,
-               const std::map<std::string, VecInt>& shape_map,
-               std::vector<std::map<std::string, VecFloat>>* Gvalues,
-               std::vector<std::map<std::string, VecInt>>* Gshapes);
-
   iexchange_sp ForwardProcess(const iexchange_sp& exchange) override;
   iexchange_sp PostProcess(const iexchange_sp& exchange) override;
 
@@ -41,7 +26,6 @@ class ExtractFeature final : public IExtractMethod {
   VecString categories_;
   std::string in_str_, in_type_, in_format_;
   VecString out_str_;
-  int in_c_, in_h_, in_w_, num_data_;
   bool is_bgr_;
 };
 

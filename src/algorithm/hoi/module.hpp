@@ -13,8 +13,6 @@ class IHoiMethod : public IMethod {
  public:
   explicit IHoiMethod(const Argument& argument) : IMethod(argument) {}
 
-  virtual void Predict(const std::vector<cv::Mat>& im_mats, std::vector<VecRelF>* Grels) = 0;
-
  private:
   iexchange_sp CallbackProcess(const iexchange_sp& exchange) override {
     auto hoi_exchange = std::dynamic_pointer_cast<HoiExchange>(exchange);
@@ -47,16 +45,27 @@ class HoiModule : public IModule {
  public:
   DEFINE_MODULE_COMMON_FIELD(Hoi);
 
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats, std::vector<VecRelF>& Grels);
+  template <typename T>
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<T>& inputs, std::vector<VecRelF>& Grels) {
+    std::promise<void> barrier;
+    const CallbackFunc& callback_func = [&Grels, &barrier](const std::vector<VecRelF>& Grels_cb) {
+      Grels = Grels_cb;
+      barrier.set_value();
+    };
 
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
-                              const CallbackFunc& callback_func);
+    method_->PredictAsync(ConvertInputs(inputs), callback_func);
 
- private:
-  std::shared_ptr<IHoiMethod> method_ = nullptr;
+    barrier.get_future().wait();
+  }
+
+  template <typename T>
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<T>>& inputs,
+                              const CallbackFunc& callback_func) {
+    method_->PredictAsync(inputs, callback_func);
+  }
 };
 
-#define DEFINE_HOI_MODULE_RUN_FUNCTION(...) DEFINE_MODULE_RUN_FUNCTION(HoiModule, __VA_ARGS__)
+#define TEMPLATE_HOI_MODULE_RUN_FUNCTION(...) TEMPLATE_MODULE_RUN_FUNCTION(HoiModule, __VA_ARGS__)
 
 }  // namespace Algorithm
 

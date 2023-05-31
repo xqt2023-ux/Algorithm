@@ -17,12 +17,7 @@ class HOIQPIC final : public IHoiMethod {
 
   std::vector<VecInt> GetNetworkInputShapes() const override { return {in_shape_}; }
 
-  void Predict(const std::vector<cv::Mat>& im_mats, std::vector<VecRelF>* Grels) override;
-
  private:
-  void Process(const std::map<std::string, void*>& data_map,
-               const std::map<std::string, VecInt>& shape_map, std::vector<VecRelF>* Grels);
-
   void AmendBoxes(const VecSizeI& im_sizes, std::vector<VecRelF>* Grels) const;
 
   void DecodeQPIC(std::vector<const float*> out_datas, const std::vector<VecInt>& out_shapes,
@@ -38,7 +33,7 @@ class HOIQPIC final : public IHoiMethod {
   float threshold_;
   std::string in_str_, in_type_, in_format_;
   VecString out_str_;
-  int in_c_, in_h_, in_w_, num_data_, action_num_;
+  int in_h_, in_w_, action_num_;
   bool is_bgr_, keep_ratio_;
 };
 

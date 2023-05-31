@@ -17,10 +17,8 @@ HOIQPIC::HOIQPIC(const tron::MetaNetParam& meta_net_param, const Argument& argum
   in_shape_ = net_.GetBlobShapeByName(in_str_);
   CHECK_EQ(in_shape_.size(), 4);
 
-  in_c_ = in_shape_[1];
   in_h_ = in_shape_[2];
   in_w_ = in_shape_[3];
-  num_data_ = in_c_ * in_h_ * in_w_ * GetElementSize(in_type_);
 
   argument_ = Argument(net_.GetArgument());
 
@@ -35,8 +33,6 @@ HOIQPIC::HOIQPIC(const tron::MetaNetParam& meta_net_param, const Argument& argum
     padding_value_ = {0, 0, 0};
   }
 
-  num_data_ /= get_data_length_div(in_format_);
-
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
@@ -45,30 +41,6 @@ HOIQPIC::HOIQPIC(const tron::MetaNetParam& meta_net_param, const Argument& argum
   pipeline_argument.AddSingleArgument<std::string>("in_format", in_format_);
   pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
   SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
-}
-
-void HOIQPIC::Predict(const std::vector<cv::Mat>& im_mats, std::vector<VecRelF>* Grels) {
-  auto in_data = AllocateData<std::uint8_t>(im_mats.size() * num_data_);
-
-  VecSizeI im_sizes;
-  for (int n = 0; n < im_mats.size(); ++n) {
-    const auto& im_mat = im_mats[n];
-    worker_->enqueue(
-        [this](const cv::Mat& im_mat, void* data) { ocv_pipeline_->Run({&im_mat}, {data}); },
-        im_mat, in_data.get() + n * num_data_);
-    im_sizes.emplace_back(im_mat.cols, im_mat.rows);
-  }
-
-  int count = 0;
-  while (count < im_mats.size()) {
-    in_shape_[0] = worker_->sync(max_batch_size_);
-    Process({{in_str_, in_data.get() + count * num_data_}}, {{in_str_, in_shape_}}, Grels);
-    count += in_shape_[0];
-  }
-
-  CHECK(worker_->empty());
-
-  AmendBoxes(im_sizes, Grels);
 }
 
 namespace {
@@ -161,38 +133,6 @@ void HOIQPIC::DecodeQPIC(std::vector<const float*> out_datas, const std::vector<
   std::sort(rels.begin(), rels.end(), [](RelF x, RelF y) { return x.score > y.score; });
   rels =
       VecRelF(rels.begin(), rels.size() >= action_num_ ? rels.begin() + action_num_ : rels.end());
-}
-
-void HOIQPIC::Process(const std::map<std::string, void*>& data_map,
-                      const std::map<std::string, VecInt>& shape_map, std::vector<VecRelF>* Grels) {
-  INJECT_PROFILER("Process", profiler_);
-
-  profiler_->tic("Forward");
-  net_.Run(ConvertDataMap(data_map), shape_map);
-  profiler_->toc("Forward");
-
-  std::vector<const float*> out_data;
-  VecInt out_num;
-  std::vector<VecInt> out_shapes;
-  for (const auto& out_str : out_str_) {
-    out_data.push_back(net_.GetBlobDataByName<float>(out_str));
-    const auto& shape = net_.GetBlobShapeByName(out_str);
-    CHECK_GE(shape.size(), 2);
-    CHECK_EQ(shape[0], in_shape_[0]);
-    out_num.push_back(std::accumulate(shape.begin() + 1, shape.end(), 1, std::multiplies<>()));
-    out_shapes.push_back(shape);
-  }
-
-  for (int b = 0; b < in_shape_[0]; ++b) {
-    std::vector<const float*> out_datas;
-    VecRelF rels;
-    for (int n = 0; n < out_str_.size(); ++n) {
-      out_datas.push_back(out_data[n]);
-      out_data[n] += out_num[n];
-    }
-    DecodeQPIC(out_datas, out_shapes, rels);
-    Grels->push_back(std::move(rels));
-  }
 }
 
 void HOIQPIC::AmendBoxes(const VecSizeI& im_sizes, std::vector<VecRelF>* Grels) const {

@@ -20,12 +20,6 @@ class IOCRMethod : public IMethod {
  public:
   explicit IOCRMethod(const Argument& argument) : IMethod(argument) {}
 
-  virtual void Predict(const std::vector<cv::Mat>& im_mats, std::vector<OCRObject>* Gobjects) = 0;
-
-#if defined(USE_SMCV)
-  virtual void Predict(const std::vector<sm_image>& im_srcs, std::vector<OCRObject>* Gobjects) = 0;
-#endif
-
  private:
   iexchange_sp CallbackProcess(const iexchange_sp& exchange) override {
     auto ocr_exchange = std::dynamic_pointer_cast<OCRExchange>(exchange);
@@ -59,35 +53,39 @@ class OCRModule : public IModule {
  public:
   DEFINE_MODULE_COMMON_FIELD(OCR);
 
-  DECLARE_MODULE_RUN_FUNCTION(const cv::Mat& im_mat, const VecBoxF& boxes, VecString& Gcontents,
+  template <typename T>
+  DECLARE_MODULE_RUN_FUNCTION(const T& input, const VecBoxF& boxes, VecString& Gcontents,
                               std::vector<VecFloat>& Gscores,
-                              std::vector<std::map<std::string, VecFloat>>& Gvalues);
+                              std::vector<std::map<std::string, VecFloat>>& Gvalues) {
+    Run(ConvertInputs(input, boxes), Gcontents, Gscores, Gvalues);
+  }
 
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<cv::Mat>& im_mats, VecString& Gcontents,
+  template <typename T>
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<T>& inputs, VecString& Gcontents,
                               std::vector<VecFloat>& Gscores,
-                              std::vector<std::map<std::string, VecFloat>>& Gvalues);
+                              std::vector<std::map<std::string, VecFloat>>& Gvalues) {
+    std::promise<void> barrier;
+    const CallbackFunc& callback_func =
+        [&Gcontents, &Gscores, &Gvalues, &barrier](
+            const VecString& Gcontents_cb, const std::vector<VecFloat>& Gscores_cb,
+            const std::vector<std::map<std::string, VecFloat>>& Gvalues_cb) {
+          Gcontents = Gcontents_cb, Gscores = Gscores_cb, Gvalues = Gvalues_cb;
+          barrier.set_value();
+        };
 
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<cv::Mat>>& im_mats,
-                              const CallbackFunc& callback_func);
+    method_->PredictAsync(ConvertInputs(inputs), callback_func);
 
-#if defined(USE_SMCV)
-  DECLARE_MODULE_RUN_FUNCTION(const sm_image& im_src, const VecBoxF& boxes, VecString& Gcontents,
-                              std::vector<VecFloat>& Gscores,
-                              std::vector<std::map<std::string, VecFloat>>& Gvalues);
+    barrier.get_future().wait();
+  }
 
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<sm_image>& im_srcs, VecString& Gcontents,
-                              std::vector<VecFloat>& Gscores,
-                              std::vector<std::map<std::string, VecFloat>>& Gvalues);
-
-  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<sm_image>>& im_srcs,
-                              const CallbackFunc& callback_func);
-#endif
-
- private:
-  std::shared_ptr<IOCRMethod> method_ = nullptr;
+  template <typename T>
+  DECLARE_MODULE_RUN_FUNCTION(const std::vector<std::shared_ptr<T>>& inputs,
+                              const CallbackFunc& callback_func) {
+    method_->PredictAsync(inputs, callback_func);
+  }
 };
 
-#define DEFINE_OCR_MODULE_RUN_FUNCTION(...) DEFINE_MODULE_RUN_FUNCTION(OCRModule, __VA_ARGS__)
+#define TEMPLATE_OCR_MODULE_RUN_FUNCTION(...) TEMPLATE_MODULE_RUN_FUNCTION(OCRModule, __VA_ARGS__)
 
 }  // namespace Algorithm
 

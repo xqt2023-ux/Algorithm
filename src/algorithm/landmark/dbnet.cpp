@@ -20,10 +20,8 @@ LandmarkDBNET::LandmarkDBNET(const tron::MetaNetParam& meta_net_param, const Arg
   in_shape_ = net_.GetBlobShapeByName(in_str_);
   CHECK_EQ(in_shape_.size(), 4);
 
-  in_c_ = in_shape_[1];
   in_h_ = in_shape_[2];
   in_w_ = in_shape_[3];
-  num_data_ = in_c_ * in_h_ * in_w_ * GetElementSize(in_type_);
 
   argument_ = Argument(net_.GetArgument());
 
@@ -38,8 +36,6 @@ LandmarkDBNET::LandmarkDBNET(const tron::MetaNetParam& meta_net_param, const Arg
   padding_value_ = argument_.GetRepeatedArgument<float>("padding_value", {255.0f, 255.0f, 255.0f});
 
   left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 1);
-
-  num_data_ /= get_data_length_div(in_format_);
 
   Argument pipeline_argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
@@ -56,65 +52,6 @@ LandmarkDBNET::LandmarkDBNET(const tron::MetaNetParam& meta_net_param, const Arg
   SetSMCVPipeLine(CreatePipeLine(pipeline_type_, pipeline_argument));
 #endif
 }
-
-void LandmarkDBNET::Predict(const std::vector<cv::Mat>& im_mats,
-                            std::vector<VecPolygonF>* Gpolygons) {
-  auto in_data = AllocateData<std::uint8_t>(im_mats.size() * num_data_);
-
-  VecSizeI im_sizes;
-  for (int n = 0; n < im_mats.size(); ++n) {
-    const auto& im_mat = im_mats[n];
-    worker_->enqueue(
-        [this](const cv::Mat& im_mat, void* data) { ocv_pipeline_->Run({&im_mat}, {data}); },
-        im_mat, in_data.get() + n * num_data_);
-    im_sizes.emplace_back(im_mat.cols, im_mat.rows);
-  }
-
-  int count = 0;
-  while (count < im_mats.size()) {
-    in_shape_[0] = worker_->sync(max_batch_size_);
-    std::vector<VecPolygonF> Bpolygons;
-    Process({{in_str_, in_data.get() + count * num_data_}}, {{in_str_, in_shape_}}, &Bpolygons);
-    Gpolygons->insert(Gpolygons->end(), Bpolygons.begin(), Bpolygons.end());
-    count += in_shape_[0];
-  }
-
-  CHECK(worker_->empty());
-
-  AmendPolygons(im_sizes, Gpolygons);
-}
-
-#if defined(USE_SMCV)
-void LandmarkDBNET::Predict(const std::vector<sm_image>& im_srcs,
-                            std::vector<VecPolygonF>* Gpolygons) {
-  auto data_location = im_srcs.empty() ? DataLocation::kHost : get_data_location(im_srcs.back());
-  auto in_data = AllocateData<std::uint8_t>(im_srcs.size() * num_data_, data_location);
-
-  VecSizeI im_sizes;
-  for (int n = 0; n < im_srcs.size(); ++n) {
-    const auto& im_src = im_srcs[n];
-    worker_->enqueue(
-        [this](const sm_image& im_src, void* data) {
-          smcv_pipeline_->Run({&im_src, context_->stream()}, {data});
-        },
-        im_src, in_data.get() + n * num_data_);
-    im_sizes.emplace_back(im_src.width, im_src.height);
-  }
-
-  int count = 0;
-  while (count < im_srcs.size()) {
-    in_shape_[0] = worker_->sync(max_batch_size_);
-    std::vector<VecPolygonF> Bpolygons;
-    Process({{in_str_, in_data.get() + count * num_data_}}, {{in_str_, in_shape_}}, &Bpolygons);
-    Gpolygons->insert(Gpolygons->end(), Bpolygons.begin(), Bpolygons.end());
-    count += in_shape_[0];
-  }
-
-  CHECK(worker_->empty());
-
-  AmendPolygons(im_sizes, Gpolygons);
-}
-#endif
 
 namespace {
 
@@ -226,37 +163,6 @@ void post_process(const float* data, int out_h, int out_w, int categories_num, f
 }
 
 }  // namespace
-
-void LandmarkDBNET::Process(const std::map<std::string, void*>& data_map,
-                            const std::map<std::string, VecInt>& shape_map,
-                            std::vector<VecPolygonF>* Bpolygons) {
-  INJECT_PROFILER("Process", profiler_);
-
-  profiler_->tic("Forward");
-  net_.Run(ConvertDataMap(data_map), shape_map);
-  profiler_->toc("Forward");
-
-  const auto* out_data = net_.GetBlobDataByName<float>(out_str_);
-  const auto& out_shape = net_.GetBlobShapeByName(out_str_);
-
-  int batch = out_shape[0];
-  int out_offset, categories_num, mask_h, mask_w;
-  int out_dim_size = out_shape.size();
-  CHECK(out_dim_size == 3 || out_dim_size == 4);
-  categories_num = out_dim_size == 3 ? 1 : out_shape[1];
-  mask_h = out_shape[out_dim_size - 2];
-  mask_w = out_shape[out_dim_size - 1];
-  out_offset = categories_num * mask_h * mask_w;
-
-  Bpolygons->resize(batch);
-
-  auto func = [&](int b) {
-    post_process(out_data + b * out_offset, mask_h, mask_w, categories_num, box_threshold_,
-                 pixel_threshold_, unclip_ratio_, min_size_, &Bpolygons->at(b));
-  };
-
-  parallel_->Run(0, batch, 1, func);
-}
 
 void LandmarkDBNET::AmendPolygons(const VecSizeI& im_sizes,
                                   std::vector<VecPolygonF>* Gpolygons) const {

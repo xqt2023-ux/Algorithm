@@ -17,16 +17,7 @@ class OCRSATRN final : public IOCRMethod {
 
   std::vector<VecInt> GetNetworkInputShapes() const override { return {in_shape_}; }
 
-  void Predict(const std::vector<cv::Mat>& im_mats, std::vector<OCRObject>* Gobjects) override;
-
-#if defined(USE_SMCV)
-  void Predict(const std::vector<sm_image>& im_srcs, std::vector<OCRObject>* Gobjects) override;
-#endif
-
  private:
-  void Process(const std::map<std::string, void*>& data_map,
-               const std::map<std::string, VecInt>& shape_map, std::vector<OCRObject>* Bobjects);
-
   iexchange_sp ForwardProcess(const iexchange_sp& exchange) override;
   iexchange_sp PostProcess(const iexchange_sp& exchange) override;
 
@@ -36,7 +27,6 @@ class OCRSATRN final : public IOCRMethod {
   std::string in_str_, in_type_, in_format_;
   VecString out_str_;
   std::vector<std::string> keys_;
-  int in_c_, in_h_, in_w_, num_data_;
   bool padding_;
 };
 
