@@ -118,7 +118,7 @@ class PyPipeLine : public IPipeLine {
     CHECK(py::hasattr(py_pipeline_, "__call__"));
   }
 
-  std::string Name() const override { return "PyPipeLine"; }
+  std::string Name() const override { return "OpenCVPyPipeLine"; }
 
   int NumInput() const override { return 1; }
   int NumOutput() const override { return 1; }
@@ -128,13 +128,15 @@ class PyPipeLine : public IPipeLine {
     CHECK_EQ(outputs.size(), NumOutput());
 
     const auto& im_src = *static_cast<const cv::Mat*>(inputs[0]);
-    auto& im_dst = *static_cast<cv::Mat*>(outputs[0]);
 
     CHECK(!im_src.empty());
     CHECK(im_src.type() == CV_8UC1 || im_src.type() == CV_8UC3);
 
-    im_dst = convert_array_to_mat(
-        py_pipeline_(convert_mat_to_array<std::uint8_t>(im_src)).cast<py::array_t<std::uint8_t>>());
+    py::gil_scoped_acquire acquire;
+
+    const auto& output = py_pipeline_(convert_mat_to_array<std::uint8_t>(im_src)).cast<py::array>();
+
+    std::memcpy(outputs[0], output.data(), output.nbytes());
   }
 
   bool CanRunAsync() const override { return false; }
@@ -216,6 +218,8 @@ class PyExtractModule : public PyBaseModule<Extract> {
     module_->Run<const std::vector<cv::Mat>&, std::vector<std::map<std::string, VecFloat>>&,
                  std::vector<std::map<std::string, VecInt>>&>(im_mats, Gvalues, Gshapes);
 
+    py::gil_scoped_acquire acquire;
+
     std::vector<std::map<std::string, py::array_t<float>>> Gresults;
     for (int n = 0; n < Gvalues.size(); ++n) {
       const auto& shapes = Gshapes[n];
@@ -272,6 +276,8 @@ class PyMapModule : public PyBaseModule<Map> {
     std::vector<cv::Mat> maps;
     module_->Run<const std::vector<cv::Mat>&, std::vector<cv::Mat>&>(im_mats, maps);
 
+    py::gil_scoped_acquire acquire;
+
     return convert_mat_to_array<float>(maps);
   }
 };
@@ -289,6 +295,8 @@ class PyOCRModule : public PyBaseModule<OCR> {
     module_->Run<const std::vector<cv::Mat>&, VecString&, std::vector<VecFloat>&,
                  std::vector<std::map<std::string, VecFloat>>&>(im_mats, Gcontents, Gscores,
                                                                 Gvalues);
+
+    py::gil_scoped_acquire acquire;
 
     std::vector<py::tuple> Gresults;
     for (int n = 0; n < Gcontents.size(); ++n) {
@@ -362,7 +370,7 @@ PYBIND11_MODULE(_algorithm, m) {
       .def("set_pipeline", &Py##Module::set_pipeline, "pipeline"_a)   \
       .def("get_network_argument", &Py##Module::get_network_argument) \
       .def("get_stats", &Py##Module::get_stats)                       \
-      .def("run", &Py##Module::run, "data"_a);
+      .def("run", &Py##Module::run, "data"_a, py::call_guard<py::gil_scoped_release>());
 
   DEFINE_PY_MODULE(DetectModule);
   DEFINE_PY_MODULE(ExtractModule);
