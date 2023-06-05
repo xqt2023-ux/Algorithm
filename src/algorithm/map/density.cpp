@@ -28,7 +28,13 @@ MapDensity::MapDensity(const tron::MetaNetParam& meta_net_param, const Argument&
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
   pipeline_argument.AddSingleArgument<std::string>("in_format", in_format_);
   pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
-  SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
+  SetPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
+#if defined(USE_SMCV)
+  pipeline_argument.AddSingleArgument<std::string>("pipeline_info", pipeline_info_);
+  SetPipeLine([&pipeline_type = pipeline_type_, &pipeline_argument] {
+    return CreatePipeLine(pipeline_type, pipeline_argument);
+  });
+#endif
 }
 
 iexchange_sp MapDensity::ForwardProcess(const iexchange_sp& exchange) {

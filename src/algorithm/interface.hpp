@@ -78,10 +78,6 @@ inline DataLocation get_data_location(const sm_image& src) {
 
 #endif
 
-inline int get_data_length_div(const std::string& format) {
-  return (format == "nv12" || format == "yuv420p") ? 2 : 1;
-}
-
 template <typename T>
 T align_lo(T size, size_t align) {
   return static_cast<size_t>(static_cast<size_t>(size) & ~(align - 1));
@@ -115,6 +111,8 @@ extern const Shadow::Argument& GetArgument(const Argument& argument);
 
 namespace Algorithm {
 
+using PipeLineCreator = std::function<std::shared_ptr<IPipeLine>()>;
+
 std::shared_ptr<IPipeLine> CreatePipeLine(const std::string& pipeline_type,
                                           const Argument& argument = {});
 
@@ -144,7 +142,7 @@ class IMethod {
     pipeline_type_ =
         argument.GetSingleArgument<std::string>("pipeline_type", "SMCVResizeCPUPipeLine");
     pipeline_info_ = argument.GetSingleArgument<std::string>("pipeline_info", "");
-    worker_ = std::make_shared<Worker>(argument.GetSingleArgument<int>("max_pipeline_thread", 1));
+    worker_ = std::make_shared<Worker>(argument.GetSingleArgument<int>("max_pipeline_thread", 0));
     parallel_ =
         CreateParallel(argument.GetSingleArgument<std::string>("parallel_type", "ThreadPool"),
                        argument.GetSingleArgument<int>("max_parallel_thread", 0));
@@ -159,18 +157,28 @@ class IMethod {
 
   virtual bool SupportExternalPipeLine() const { return true; }
 
-  void SetOpenCVPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {
-    if (!pipeline->CanRunAsync()) {
-      worker_ = std::make_shared<Worker>(0);
+  void SetPipeLine(const PipeLineCreator& pipeline_creator) {
+    std::vector<std::shared_ptr<IPipeLine>> pipelines;
+    for (int b = 0; b < max_batch_size_; ++b) {
+      pipelines.push_back(pipeline_creator());
     }
-    ocv_pipeline_ = pipeline;
+    SetPipeLine(pipelines);
   }
 
-  void SetSMCVPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {
-    if (!pipeline->CanRunAsync()) {
-      worker_ = std::make_shared<Worker>(0);
+  void SetPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {
+    SetPipeLine(std::vector<std::shared_ptr<IPipeLine>>(max_batch_size_, pipeline));
+  }
+
+  void SetPipeLine(const std::vector<std::shared_ptr<IPipeLine>>& pipelines) {
+    const auto& pipeline_name = pipelines.back()->Name();
+    if (pipeline_name.find("OpenCV") != std::string::npos) {
+      pipelines_["OpenCV"] = pipelines;
+    } else if (pipeline_name.find("SMCV") != std::string::npos) {
+      pipelines_["SMCV"] = pipelines;
+    } else {
+      LOG(FATAL) << "Unsupported pipeline: " << pipeline_name
+                 << ", currently only support OpenCV or SMCV pipeline";
     }
-    smcv_pipeline_ = pipeline;
   }
 
   void SetProfiler(const std::shared_ptr<IProfiler>& profiler) { profiler_ = profiler; }
@@ -262,16 +270,17 @@ class IMethod {
     auto in_shape = GetNetworkInputShapes()[0];
 
     auto num_data = std::accumulate(in_shape.begin() + 1, in_shape.end(), 1, std::multiplies<>()) *
-                    GetElementSize(in_type) / get_data_length_div(in_format);
+                    GetElementSize(in_type) / GetDataLengthDiv(in_format);
 
     std::shared_ptr<std::uint8_t> in_data = nullptr;
 
     if (!exchange->im_mats.empty()) {
       in_data = AllocateData<std::uint8_t>(exchange->batch_size * num_data, DataLocation::kHost);
-      for (int n = 0; n < exchange->im_mats.size(); ++n) {
-        worker_->enqueue(
-            [this](const cv::Mat& im_mat, void* data) { ocv_pipeline_->Run({&im_mat}, {data}); },
-            *exchange->im_mats[n], in_data.get() + n * num_data);
+      for (int n = 0; n < exchange->batch_size; ++n) {
+        worker_->enqueue([](const std::shared_ptr<IPipeLine>& pipeline, const cv::Mat& im_mat,
+                            void* data) { pipeline->Run({&im_mat}, {data}); },
+                         pipelines_.at("OpenCV")[n], *exchange->im_mats[n],
+                         in_data.get() + n * num_data);
       }
     }
 
@@ -279,13 +288,14 @@ class IMethod {
     if (!exchange->im_srcs.empty()) {
       in_data = AllocateData<std::uint8_t>(exchange->batch_size * num_data,
                                            get_data_location(*exchange->im_srcs.back()));
-      for (int n = 0; n < exchange->im_srcs.size(); ++n) {
-        const auto& im_src = exchange->im_srcs[n];
+      for (int n = 0; n < exchange->batch_size; ++n) {
         worker_->enqueue(
-            [this](const sm_image& im_src, void* data) {
-              smcv_pipeline_->Run({&im_src, context_->stream()}, {data});
+            [](const std::shared_ptr<IPipeLine>& pipeline, const sm_image& im_src, void* stream,
+               void* data) {
+              pipeline->Run({&im_src, stream}, {data});
             },
-            *im_src, in_data.get() + n * num_data);
+            pipelines_.at("SMCV")[n], *exchange->im_srcs[n], context_->stream(),
+            in_data.get() + n * num_data);
       }
     }
 #endif
@@ -344,13 +354,8 @@ class IMethod {
     }
   }
 
-  static std::map<std::string, std::shared_ptr<void>> ConvertDataMap(
-      const std::map<std::string, void*>& data_map) {
-    std::map<std::string, std::shared_ptr<void>> _data_map;
-    for (const auto& data_blob : data_map) {
-      _data_map.insert({data_blob.first, std::shared_ptr<void>(data_blob.second, [](void*) {})});
-    }
-    return _data_map;
+  static int GetDataLengthDiv(const std::string& format) {
+    return (format == "nv12" || format == "yuv420p") ? 2 : 1;
   }
 
   int max_batch_size_ = 8;
@@ -361,7 +366,7 @@ class IMethod {
 
   std::shared_ptr<IProfiler> profiler_ = nullptr;
   std::shared_ptr<Worker> worker_ = nullptr;
-  std::shared_ptr<IPipeLine> ocv_pipeline_ = nullptr, smcv_pipeline_ = nullptr;
+  std::map<std::string, std::vector<std::shared_ptr<IPipeLine>>> pipelines_;
   std::shared_ptr<IParallel> parallel_ = nullptr;
   std::shared_ptr<IContext> context_ = nullptr;
   std::shared_ptr<Runner<iexchange_sp>> runner_ = nullptr;
@@ -387,17 +392,14 @@ class IModule {
   }
   virtual ~IModule() { method_->StopRunner(); }
 
+  void SetPipeLine(const PipeLineCreator& pipeline_creator) {
+    CHECK(method_->SupportExternalPipeLine()) << "External pipeline is not supported";
+    method_->SetPipeLine(pipeline_creator);
+  }
+
   void SetPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {
     CHECK(method_->SupportExternalPipeLine()) << "External pipeline is not supported";
-    const auto& pipeline_name = pipeline->Name();
-    if (pipeline_name.find("OpenCV") != std::string::npos) {
-      method_->SetOpenCVPipeLine(pipeline);
-    } else if (pipeline_name.find("SMCV") != std::string::npos) {
-      method_->SetSMCVPipeLine(pipeline);
-    } else {
-      LOG(FATAL) << "Unsupported pipeline: " << pipeline_name
-                 << ", currently only support OpenCV or SMCV pipeline";
-    }
+    method_->SetPipeLine(pipeline);
   }
 
   void SetProfiler(const std::shared_ptr<IProfiler>& profiler) {
@@ -451,6 +453,12 @@ class IModule {
   void ModuleHandle<M>::Run(Args&&... args) {                                                      \
     INJECT_PROFILER(#M, impl_->GetProfiler());                                                     \
     impl_->Run(std::forward<Args>(args)...);                                                       \
+  }                                                                                                \
+  template <>                                                                                      \
+  template <>                                                                                      \
+  void ModuleHandle<M>::Run(const std::string& name, const PipeLineCreator& pipeline_creator) {    \
+    CHECK_EQ(name, "SetPipeLine");                                                                 \
+    impl_->SetPipeLine(pipeline_creator);                                                          \
   }                                                                                                \
   template <>                                                                                      \
   template <>                                                                                      \

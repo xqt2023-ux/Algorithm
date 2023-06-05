@@ -178,8 +178,6 @@ class IPipeLine {
   virtual int NumOutput() const = 0;
 
   virtual void Run(const std::vector<const void*> inputs, std::vector<void*> outputs) = 0;
-
-  virtual bool CanRunAsync() const { return true; }
 };
 ```
 
@@ -252,6 +250,7 @@ using OCR = ModuleHandle<OCRModule>;
  - 所有调用入口为 `ModuleHandle` 中的 `Run` 函数，该函数为不定长模板函数，每个模块支持的模板参数个数及类型都不相同
  - 所有模块均支持如下的 `Run` 函数:
    - `Run<const std::string&, const std::shared_ptr<IPipeLine>&>("SetPipeLine", pipeline)`
+   - `Run<const std::string&, const std::function<std::shared_ptr<IPipeLine>()>&>("SetPipeLine", pipeline)`
    - `Run<const std::string&, const std::shared_ptr<IProfiler>&>("SetProfiler", profiler)`
    - `Run<const std::string&, Argument&>("GetNetworkArgument", network_argument)`
    - `Run<const std::string&, VecString&>("GetNetworkInputNames", network_input_names)`
@@ -308,8 +307,7 @@ using OCR = ModuleHandle<OCRModule>;
  - 调用者实现的预处理方法必须继承于 `IPipeLine` 基类，并实现 `IPipeLine` 中的纯虚函数
  - `IPipeLine` 中的 `Run` 函数输入向量中的指针必须为 `cv::Mat` 类型，并且其数值类型为 `CV_8UC1` 或者 `CV_8UC3`
  - `IPipeLine` 中的 `Run` 函数输出向量中的指针必须为 `void` 类型，并且其数值类型为网络输入需要的类型 `float` 或者 `uint8`
- - 如果自定义预处理不支持异步运行，则需要重载 `IPipeLine` 基类中的 `CanRunAsync` 函数，并使其返回 `false`
- - 使用 `ModuleHandle` 中的公共 `Run` 函数来设置自定义预处理实例
+ - 使用 `ModuleHandle` 中的公共 `Run` 函数来设置自定义预处理实例或者创建函数
 
 ## PyAlgorithm
 

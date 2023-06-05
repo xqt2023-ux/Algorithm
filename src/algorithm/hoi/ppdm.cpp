@@ -41,7 +41,7 @@ HOIPPDM::HOIPPDM(const tron::MetaNetParam& meta_net_param, const Argument& argum
   pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
   pipeline_argument.AddSingleArgument<std::string>("in_format", in_format_);
   pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
-  SetOpenCVPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
+  SetPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
 }
 
 namespace {

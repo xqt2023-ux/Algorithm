@@ -113,6 +113,12 @@ namespace Algorithm {
   }                                                                                  \
   template <>                                                                        \
   template <>                                                                        \
+  void ModuleHandle<M>::Run(const std::string&,                                      \
+                            const std::function<std::shared_ptr<IPipeLine>()>&) {    \
+    ALGORITHM_STUB_IMPL;                                                             \
+  }                                                                                  \
+  template <>                                                                        \
+  template <>                                                                        \
   void ModuleHandle<M>::Run(const std::string&, const std::shared_ptr<IPipeLine>&) { \
     ALGORITHM_STUB_IMPL;                                                             \
   }                                                                                  \

@@ -139,8 +139,6 @@ class PyPipeLine : public IPipeLine {
     std::memcpy(outputs[0], output.data(), output.nbytes());
   }
 
-  bool CanRunAsync() const override { return false; }
-
  private:
   py::object py_pipeline_;
 };

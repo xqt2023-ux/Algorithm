@@ -181,8 +181,6 @@ class IPipeLine {
   virtual int NumOutput() const = 0;
 
   virtual void Run(const std::vector<const void*> inputs, std::vector<void*> outputs) = 0;
-
-  virtual bool CanRunAsync() const { return true; }
 };
 
 class IProfiler {
