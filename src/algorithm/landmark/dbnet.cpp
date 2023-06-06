@@ -222,7 +222,7 @@ iexchange_sp LandmarkDBNET::PostProcess(const iexchange_sp& exchange) {
   CHECK_EQ(out_shape[0], exchange->batch_size);
 
   int out_offset, categories_num, mask_h, mask_w;
-  int out_dim_size = out_shape.size();
+  auto out_dim_size = out_shape.size();
   CHECK(out_dim_size == 3 || out_dim_size == 4);
   categories_num = out_dim_size == 3 ? 1 : out_shape[1];
   mask_h = out_shape[out_dim_size - 2];

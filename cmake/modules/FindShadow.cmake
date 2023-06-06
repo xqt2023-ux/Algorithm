@@ -8,25 +8,13 @@ find_path(Shadow_INCLUDE_DIRS
           PATH_SUFFIXES include
           NO_DEFAULT_PATH)
 
-find_library(Shadow_LIBRARY
+find_library(Shadow_LIBRARIES
              NAMES shadow
              PATHS ${Shadow_DIR}
              PATH_SUFFIXES lib
              NO_DEFAULT_PATH)
 
-set(Shadow_LIBRARIES ${Shadow_LIBRARY})
-
-set(__looked_for Shadow_INCLUDE_DIRS Shadow_LIBRARY)
-
-if (WIN32)
-  find_library(Shadow_PROTO_LIBRARY
-               NAMES proto
-               PATHS ${Shadow_DIR}
-               PATH_SUFFIXES lib
-               NO_DEFAULT_PATH)
-  list(APPEND Shadow_LIBRARIES ${Shadow_PROTO_LIBRARY})
-  list(APPEND __looked_for Shadow_PROTO_LIBRARY)
-endif ()
+set(__looked_for Shadow_INCLUDE_DIRS Shadow_LIBRARIES)
 
 mark_as_advanced(Shadow_ROOT_DIR ${__looked_for})
 unset(Shadow_DIR)
@@ -42,10 +30,10 @@ if (Shadow_INCLUDE_DIRS)
   endif ()
 endif ()
 
-if (Shadow_LIBRARY)
+if (Shadow_LIBRARIES)
   set(Shadow_BACKEND_LIBRARIES)
-  get_filename_component(fil_dir ${Shadow_LIBRARY} DIRECTORY)
-  file(GLOB backends "${fil_dir}/libshadow_*.so")
+  get_filename_component(fil_dir ${Shadow_LIBRARIES} DIRECTORY)
+  file(GLOB backends "${fil_dir}/libshadow_*.so" "${fil_dir}/shadow_*.dll")
   foreach (backend ${backends})
     if (NOT IS_DIRECTORY ${backend})
       list(APPEND Shadow_BACKEND_LIBRARIES ${backend})

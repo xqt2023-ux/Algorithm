@@ -47,7 +47,7 @@ std::shared_ptr<void> BufferToParam(const std::vector<char>& buffer, const std::
   } else {
     LOG(FATAL) << "Unsupported param type: " << type;
   }
-  CHECK(IO::ReadProtoFromArray(buffer.data(), buffer.size(),
+  CHECK(IO::ReadProtoFromArray(buffer.data(), static_cast<int>(buffer.size()),
                                static_cast<google::protobuf::Message*>(param.get())));
   return param;
 }
