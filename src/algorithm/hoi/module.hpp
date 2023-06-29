@@ -18,17 +18,18 @@ class IHoiMethod : public IMethod {
     auto hoi_exchange = std::dynamic_pointer_cast<HoiExchange>(exchange);
     CHECK_NOTNULL(hoi_exchange);
 
+    for (int n = 0; n < hoi_exchange->batch_size; ++n) {
+      const auto& im_size = hoi_exchange->im_sizes[n];
+      for (auto& rel : hoi_exchange->results[n]) {
+        Helper::Clip(rel.box_sub, &rel.box_sub, 0.f, 0.f, im_size.w - 1.f, im_size.h - 1.f);
+        Helper::Clip(rel.box_obj, &rel.box_obj, 0.f, 0.f, im_size.w - 1.f, im_size.h - 1.f);
+      }
+    }
+
     rels_.insert(rels_.end(), hoi_exchange->results.begin(), hoi_exchange->results.end());
 
     if (hoi_exchange->callback_func) {
       CHECK_EQ(rels_.size(), hoi_exchange->num_input);
-      for (int n = 0; n < rels_.size(); ++n) {
-        const auto& im_size = hoi_exchange->im_sizes[n];
-        for (auto& rel : rels_[n]) {
-          Helper::Clip(rel.box_sub, &rel.box_sub, 0.f, 0.f, im_size.w - 1.f, im_size.h - 1.f);
-          Helper::Clip(rel.box_obj, &rel.box_obj, 0.f, 0.f, im_size.w - 1.f, im_size.h - 1.f);
-        }
-      }
       hoi_exchange->callback_func(rels_);
       rels_.clear();
     }

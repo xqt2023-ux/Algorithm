@@ -18,20 +18,21 @@ class ILandmarkMethod : public IMethod {
     auto landmark_exchange = std::dynamic_pointer_cast<LandmarkExchange>(exchange);
     CHECK_NOTNULL(landmark_exchange);
 
+    for (int n = 0; n < landmark_exchange->batch_size; ++n) {
+      const auto& im_size = landmark_exchange->im_sizes[n];
+      for (auto& polygon : landmark_exchange->results[n]) {
+        for (auto& point : polygon.points) {
+          point.x = Util::constrain(0.f, im_size.w - 1.f, point.x);
+          point.y = Util::constrain(0.f, im_size.h - 1.f, point.y);
+        }
+      }
+    }
+
     polygons_.insert(polygons_.end(), landmark_exchange->results.begin(),
                      landmark_exchange->results.end());
 
     if (landmark_exchange->callback_func) {
       CHECK_EQ(polygons_.size(), landmark_exchange->num_input);
-      for (int n = 0; n < polygons_.size(); ++n) {
-        const auto& im_size = landmark_exchange->im_sizes[n];
-        for (auto& polygon : polygons_[n]) {
-          for (auto& point : polygon.points) {
-            point.x = Util::constrain(0.f, im_size.w - 1.f, point.x);
-            point.y = Util::constrain(0.f, im_size.h - 1.f, point.y);
-          }
-        }
-      }
       landmark_exchange->callback_func(polygons_);
       polygons_.clear();
     }
