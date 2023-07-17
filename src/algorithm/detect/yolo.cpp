@@ -218,6 +218,8 @@ iexchange_sp DetectYOLO::PostProcess(const iexchange_sp& exchange) {
   for (const auto& out_str : out_str_) {
     out_data.push_back(exchange->out_data_map[out_str].data());
     out_shape.push_back(exchange->out_shape_map[out_str]);
+    CHECK_EQ(out_shape.back().size(), 4);
+    CHECK_EQ(out_shape.back()[0], exchange->batch_size);
   }
 
   auto callback_exchange = std::dynamic_pointer_cast<CallbackExchange>(exchange);
@@ -232,8 +234,6 @@ iexchange_sp DetectYOLO::PostProcess(const iexchange_sp& exchange) {
     const auto* anchors_ptr = anchors_.data();
     for (int n = 0; n < out_data.size(); ++n) {
       const auto& shape = out_shape[n];
-      CHECK_EQ(shape.size(), 4);
-      CHECK_EQ(shape[0], in_shape_[0]);
       int out_num = std::accumulate(shape.begin() + 1, shape.end(), 1, std::multiplies<>());
       ConvertDetections(const_cast<float*>(out_data[n]) + b * out_num, anchors_ptr, masks_[n],
                         shape[1], shape[2], &boxes);
