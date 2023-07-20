@@ -218,10 +218,9 @@ class IMethod {
             return CallbackProcess(input);
           })
           ->Done([this](const iexchange_sp& input) {
-            auto* in_profiler = dynamic_cast<Profiler*>(input->profiler.get());
-            auto* profiler = dynamic_cast<Profiler*>(profiler_.get());
-            if (in_profiler != nullptr && profiler != nullptr) {
-              profiler->merge(*in_profiler);
+            auto profiler = std::dynamic_pointer_cast<Profiler>(profiler_);
+            if (profiler != nullptr) {
+              profiler->merge(*std::dynamic_pointer_cast<Profiler>(input->profiler));
             }
           });
     }
@@ -243,12 +242,11 @@ class IMethod {
       exchange->batch_size = batch;
       exchange->num_input = num_input;
       exchange->callback_func = count == num_input ? callback_func : nullptr;
-      auto* profiler = dynamic_cast<Profiler*>(profiler_.get());
-      if (profiler == nullptr && profiler_ != nullptr) {
-        exchange->profiler = profiler_;
+      auto profiler = std::dynamic_pointer_cast<Profiler>(profiler_);
+      if (profiler != nullptr) {
+        exchange->profiler = std::make_shared<Profiler>(profiler->enable(), profiler->slide_size());
       } else {
-        exchange->profiler =
-            std::make_shared<Profiler>(profiler != nullptr && profiler->is_enable());
+        exchange->profiler = profiler_;
       }
       runner_->FeedInput(exchange);
     }
@@ -388,7 +386,8 @@ class IModule {
  public:
   explicit IModule(const Argument& argument) {
     profiler_ =
-        std::make_shared<Profiler>(argument.GetSingleArgument<bool>("enable_profiler", false));
+        std::make_shared<Profiler>(argument.GetSingleArgument<bool>("enable_profiler", false),
+                                   argument.GetSingleArgument<int>("slide_size", 0));
   }
   virtual ~IModule() { method_->StopRunner(); }
 
@@ -403,6 +402,7 @@ class IModule {
   }
 
   void SetProfiler(const std::shared_ptr<IProfiler>& profiler) {
+    CHECK_NOTNULL(profiler);
     profiler_ = profiler;
     method_->SetProfiler(profiler);
   }
@@ -499,7 +499,7 @@ class IModule {
   template <>                                                                                      \
   void ModuleHandle<M>::Run(const std::string& name, std::string& stats) {                         \
     CHECK_EQ(name, "GetStats");                                                                    \
-    auto* profiler = dynamic_cast<Profiler*>(impl_->GetProfiler().get());                          \
+    auto profiler = std::dynamic_pointer_cast<Profiler>(impl_->GetProfiler());                     \
     if (profiler != nullptr) {                                                                     \
       stats = profiler->get_stats_str();                                                           \
     }                                                                                              \
