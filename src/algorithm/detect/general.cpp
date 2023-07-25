@@ -1,8 +1,8 @@
-#include "ssd.hpp"
+#include "general.hpp"
 
 namespace Algorithm {
 
-DetectSSD::DetectSSD(const tron::MetaNetParam& meta_net_param, const Argument& argument)
+DetectGeneral::DetectGeneral(const tron::MetaNetParam& meta_net_param, const Argument& argument)
     : IDetectMethod(argument) {
   net_.LoadXModel(ParamToBuffer(meta_net_param.network(0)), GetArgument(argument));
 
@@ -27,17 +27,18 @@ DetectSSD::DetectSSD(const tron::MetaNetParam& meta_net_param, const Argument& a
   num_classes_ = argument_.GetSingleArgument<int>("num_classes", 80);
   threshold_ = argument_.GetRepeatedArgument<float>("threshold");
   if (threshold_.empty()) {
-    threshold_ = VecFloat(num_classes_, argument_.GetSingleArgument<float>("threshold", 0.6f));
+    threshold_ = VecFloat(num_classes_, argument_.GetSingleArgument<float>("threshold", 0.2f));
   }
   CHECK_EQ(threshold_.size(), num_classes_);
   nms_threshold_ = argument_.GetSingleArgument<float>("nms_threshold", 0.3f);
-  background_label_id_ = argument_.GetSingleArgument<int>("background_label_id", 0);
-  const auto& selected_labels = argument_.GetRepeatedArgument<int>("selected_labels");
-  selected_labels_.insert(selected_labels.begin(), selected_labels.end());
-  output_max_score_ = argument_.GetSingleArgument<bool>("output_max_score", true);
-  output_normalized_box_ = argument_.GetSingleArgument<bool>("output_normalized_box", true);
+  const auto& ignored_labels = argument_.GetRepeatedArgument<int>("ignored_labels");
+  ignored_labels_.insert(ignored_labels.begin(), ignored_labels.end());
+  output_max_score_ = argument_.GetSingleArgument<bool>("output_max_score", false);
+  output_object_score_ = argument_.GetSingleArgument<bool>("output_object_score", false);
+  output_min_max_box_ = argument_.GetSingleArgument<bool>("output_min_max_box", true);
+  output_normalized_box_ = argument_.GetSingleArgument<bool>("output_normalized_box", false);
   is_bgr_ = argument_.GetSingleArgument<bool>("is_bgr", true);
-  keep_ratio_ = argument_.GetSingleArgument<bool>("keep_ratio", false);
+  keep_ratio_ = argument_.GetSingleArgument<bool>("keep_ratio", true);
   align_center_ = argument_.GetSingleArgument<bool>("align_center", true);
   padding_value_ =
       argument_.GetRepeatedArgument<float>("padding_value", {103.53f, 116.28f, 123.675f});
@@ -62,19 +63,10 @@ DetectSSD::DetectSSD(const tron::MetaNetParam& meta_net_param, const Argument& a
 #endif
 }
 
-void DetectSSD::AmendBoxes(const VecSizeI& im_sizes, std::vector<VecBoxF>* Gboxes) const {
+void DetectGeneral::AmendBoxes(const VecSizeI& im_sizes, std::vector<VecBoxF>* Gboxes) const {
   CHECK_EQ(im_sizes.size(), Gboxes->size());
 
-  if (!output_normalized_box_) {
-    for (int n = 0; n < im_sizes.size(); ++n) {
-      for (auto& box : Gboxes->at(n)) {
-        box.xmin /= in_w_;
-        box.xmax /= in_w_;
-        box.ymin /= in_h_;
-        box.ymax /= in_h_;
-      }
-    }
-  }
+  CustomAmendBoxes(Gboxes);
 
   for (int n = 0; n < im_sizes.size(); ++n) {
     const auto& im_size = im_sizes[n];
@@ -87,23 +79,38 @@ void DetectSSD::AmendBoxes(const VecSizeI& im_sizes, std::vector<VecBoxF>* Gboxe
           left = align_center_ ? (pad_w - pad_w / 2) : 0;
       left = align_lo(left, left_alignment_);
       for (auto& box : Gboxes->at(n)) {
-        box.xmin = (box.xmin * in_w_ - left) * r;
-        box.xmax = (box.xmax * in_w_ - left) * r;
-        box.ymin = (box.ymin * in_h_ - top) * r;
-        box.ymax = (box.ymax * in_h_ - top) * r;
+        box.xmin = (box.xmin - left) * r;
+        box.xmax = (box.xmax - left) * r;
+        box.ymin = (box.ymin - top) * r;
+        box.ymax = (box.ymax - top) * r;
       }
     } else {
+      float r_h = static_cast<float>(im_size.h) / in_h_,
+            r_w = static_cast<float>(im_size.w) / in_w_;
       for (auto& box : Gboxes->at(n)) {
-        box.xmin *= im_size.w;
-        box.xmax *= im_size.w;
-        box.ymin *= im_size.h;
-        box.ymax *= im_size.h;
+        box.xmin *= r_w;
+        box.xmax *= r_w;
+        box.ymin *= r_h;
+        box.ymax *= r_h;
       }
     }
   }
 }
 
-iexchange_sp DetectSSD::ForwardProcess(const iexchange_sp& exchange) {
+void DetectGeneral::CustomAmendBoxes(std::vector<VecBoxF>* Gboxes) const {
+  if (output_normalized_box_) {
+    for (auto& boxes : *Gboxes) {
+      for (auto& box : boxes) {
+        box.xmin *= in_w_;
+        box.xmax *= in_w_;
+        box.ymin *= in_h_;
+        box.ymax *= in_h_;
+      }
+    }
+  }
+}
+
+iexchange_sp DetectGeneral::ForwardProcess(const iexchange_sp& exchange) {
   CHECK_NOTNULL(exchange);
 
   net_.Run(exchange->in_data_map, exchange->in_shape_map);
@@ -117,7 +124,7 @@ iexchange_sp DetectSSD::ForwardProcess(const iexchange_sp& exchange) {
   return exchange;
 }
 
-iexchange_sp DetectSSD::PostProcess(const iexchange_sp& exchange) {
+iexchange_sp DetectGeneral::PostProcess(const iexchange_sp& exchange) {
   CHECK_NOTNULL(exchange);
 
   const auto* out_data = exchange->out_data_map[out_str_].data();
@@ -126,7 +133,7 @@ iexchange_sp DetectSSD::PostProcess(const iexchange_sp& exchange) {
   int num_priors = out_shape[1], num_data = out_shape[2];
 
   CHECK_EQ(out_shape[0], exchange->batch_size);
-  CHECK_EQ(num_data, output_max_score_ ? 6 : (4 + num_classes_));
+  CHECK_EQ(num_data, output_max_score_ ? 6 : ((output_object_score_ ? 5 : 4) + num_classes_));
 
   auto callback_exchange = std::dynamic_pointer_cast<CallbackExchange>(exchange);
   CHECK_NOTNULL(callback_exchange);
@@ -135,56 +142,70 @@ iexchange_sp DetectSSD::PostProcess(const iexchange_sp& exchange) {
 
   detect_exchange->results.resize(detect_exchange->batch_size);
 
+  auto generate_box = [output_min_max_box = output_min_max_box_](const float* data) {
+    BoxF box{};
+    float loc_0 = data[0], loc_1 = data[1], loc_2 = data[2], loc_3 = data[3];
+    if (output_min_max_box) {
+      box.xmin = loc_0;
+      box.ymin = loc_1;
+      box.xmax = loc_2;
+      box.ymax = loc_3;
+    } else {
+      box.xmin = loc_0 - loc_2 / 2;
+      box.ymin = loc_1 - loc_3 / 2;
+      box.xmax = loc_0 + loc_2 / 2;
+      box.ymax = loc_1 + loc_3 / 2;
+    }
+    return box;
+  };
+
   auto func = [&](int b) {
     VecBoxF boxes;
     const auto* out_data_ptr = out_data + b * num_priors * num_data;
     for (int n = 0; n < num_priors; ++n, out_data_ptr += num_data) {
       if (output_max_score_) {
         int label = static_cast<int>(out_data_ptr[0]);
-        if (label == background_label_id_) continue;
-        if (!selected_labels_.empty() && selected_labels_.count(label) == 0) continue;
+        if (ignored_labels_.count(label) > 0) continue;
         float score = out_data_ptr[1];
         if (score > threshold_[label]) {
-          BoxF box{};
+          auto box = generate_box(out_data_ptr + 2);
           box.label = label;
           box.score = score;
-          box.xmin = out_data_ptr[2];
-          box.ymin = out_data_ptr[3];
-          box.xmax = out_data_ptr[4];
-          box.ymax = out_data_ptr[5];
           boxes.push_back(box);
         }
       } else {
         for (int c = 0; c < num_classes_; ++c) {
-          if (c == background_label_id_) continue;
-          if (!selected_labels_.empty() && selected_labels_.count(c) == 0) continue;
-          float score = out_data_ptr[4 + c];
+          if (ignored_labels_.count(c) > 0) continue;
+          float score =
+              output_object_score_ ? out_data_ptr[4] * out_data_ptr[5 + c] : out_data_ptr[4 + c];
           if (score > threshold_[c]) {
-            BoxF box{};
+            auto box = generate_box(out_data_ptr);
             box.label = c;
             box.score = score;
-            box.xmin = out_data_ptr[0];
-            box.ymin = out_data_ptr[1];
-            box.xmax = out_data_ptr[2];
-            box.ymax = out_data_ptr[3];
             boxes.push_back(box);
           }
         }
       }
     }
-    detect_exchange->results[b] = std::move(Helper::NMS(boxes, nms_threshold_));
+    detect_exchange->results[b] = std::move(boxes);
   };
 
   parallel_->Run(0, detect_exchange->batch_size, 1, func);
 
   AmendBoxes(detect_exchange->im_sizes, &detect_exchange->results);
 
+  parallel_->Run(0, detect_exchange->batch_size, 1, [&](int b) {
+    detect_exchange->results[b] =
+        std::move(Helper::NMS(detect_exchange->results[b], nms_threshold_));
+  });
+
   return detect_exchange;
 }
 
-REGISTER_DETECT_METHOD(ssd, DetectSSD);
-REGISTER_DETECT_METHOD(refinedet, DetectSSD);
-REGISTER_DETECT_METHOD(sparsercnn, DetectSSD);
-REGISTER_DETECT_METHOD(centernet, DetectSSD);
+REGISTER_DETECT_METHOD(ssd, DetectGeneral);
+REGISTER_DETECT_METHOD(refinedet, DetectGeneral);
+REGISTER_DETECT_METHOD(sparsercnn, DetectGeneral);
+REGISTER_DETECT_METHOD(centernet, DetectGeneral);
+REGISTER_DETECT_METHOD(general, DetectGeneral);
 
 }  // namespace Algorithm
