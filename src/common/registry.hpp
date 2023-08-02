@@ -46,7 +46,7 @@ class Registry {
     if (help_message_.count(key)) {
       return help_message_[key];
     } else {
-      return std::string();
+      return {};
     }
   }
 
@@ -74,7 +74,7 @@ class Register {
 
 #define ALGORITHM_DECLARE_TYPED_REGISTRY(RegistryName, SrcType, ObjectType, ...) \
   Registry<SrcType, ObjectType, ##__VA_ARGS__>* RegistryName();                  \
-  using Register##RegistryName = Register<SrcType, ObjectType, ##__VA_ARGS__>;
+  using Register##RegistryName = Register<SrcType, ObjectType, ##__VA_ARGS__>
 
 #define ALGORITHM_DEFINE_TYPED_REGISTRY(RegistryName, SrcType, ObjectType, ...)              \
   Registry<SrcType, ObjectType, ##__VA_ARGS__>* RegistryName() {                             \

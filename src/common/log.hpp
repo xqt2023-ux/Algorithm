@@ -101,9 +101,9 @@ class LogMessage {
     }
 #else
     if (severity_ == "INFO") {
-      std::cout << msg << std::endl;
+      std::cout << msg << '\n';
     } else {
-      std::cerr << msg << std::endl;
+      std::cerr << msg << '\n';
     }
 #endif
     if (severity_ == "FATAL") {
@@ -130,7 +130,7 @@ class LogMessage {
       const auto& func_symbol = symbol_str.substr(func_start, func_end - func_start);
       int status = 0;
       size_t length = 0;
-      auto demangle_func_symbol =
+      auto* demangle_func_symbol =
           abi::__cxa_demangle(func_symbol.c_str(), nullptr, &length, &status);
       if (demangle_func_symbol != nullptr && status == 0 && length > 0) {
         symbol_str =
@@ -148,13 +148,13 @@ class LogMessage {
 #if !defined(__ANDROID__) && !defined(ANDROID)
     std::vector<void*> stack(stack_size, nullptr);
     stack_size = backtrace(stack.data(), stack_size);
-    ss << "Stack trace:" << std::endl;
-    auto symbols = backtrace_symbols(stack.data(), stack_size);
+    ss << "Stack trace:\n";
+    auto* symbols = backtrace_symbols(stack.data(), stack_size);
     if (symbols != nullptr) {
       for (int n = start_frame; n < stack_size; ++n) {
         const auto& demangle_symbol = demangle(symbols[n]);
         if (demangle_symbol.find("LogMessage") == std::string::npos) {
-          ss << "  [bt] " << demangle_symbol << std::endl;
+          ss << "  [bt] " << demangle_symbol << '\n';
         }
       }
     }

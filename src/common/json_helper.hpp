@@ -16,7 +16,7 @@ namespace Algorithm {
 
 #define JSON_DICT_ENTRY(out, prefix, T) \
   out << "\"" #T "\":";                 \
-  JsonForwarder<std::decay<decltype((prefix).T)>::type>::encode(out, (prefix).T)
+  JsonForwarder<std::decay_t<decltype((prefix).T)>>::encode(out, (prefix).T)
 #define JSON_DICT_ENTRIES2(out, prefix, T1, T2) \
   JSON_DICT_ENTRY(out, prefix, T1);             \
   out << ",";                                   \
@@ -81,7 +81,7 @@ template <typename T>
 inline void json_encode_iterable(std::stringstream& out, const T& t) {
   out << "[";
   for (auto it = t.begin(); it != t.end(); ++it) {
-    JsonForwarder<typename std::decay<decltype(*it)>::type>::encode(out, *it);
+    JsonForwarder<std::decay_t<decltype(*it)>>::encode(out, *it);
     if (std::next(it) != t.end()) {
       out << ",";
     }
@@ -93,9 +93,9 @@ template <typename T>
 inline void json_encode_map(std::stringstream& out, const T& t) {
   out << "{";
   for (auto it = t.begin(); it != t.end(); ++it) {
-    JsonForwarder<typename std::decay<decltype(it->first)>::type>::encode(out, it->first);
+    JsonForwarder<std::decay_t<decltype(it->first)>>::encode(out, it->first);
     out << ":";
-    JsonForwarder<typename std::decay<decltype(it->second)>::type>::encode(out, it->second);
+    JsonForwarder<std::decay_t<decltype(it->second)>>::encode(out, it->second);
     if (std::next(it) != t.end()) {
       out << ",";
     }

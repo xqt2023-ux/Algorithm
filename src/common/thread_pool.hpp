@@ -33,8 +33,8 @@ class ThreadPool {
   }
 
   template <typename F, typename... Args>
-  auto enqueue(F&& f, Args&&... args) -> std::future<typename std::result_of<F(Args...)>::type> {
-    auto task = std::make_shared<std::packaged_task<typename std::result_of<F(Args...)>::type()>>(
+  auto enqueue(F&& f, Args&&... args) -> std::future<std::result_of_t<F(Args...)>> {
+    auto task = std::make_shared<std::packaged_task<std::result_of_t<F(Args...)>()>>(
         std::bind(std::forward<F>(f), std::forward<Args>(args)...));
 
     auto res = task->get_future();

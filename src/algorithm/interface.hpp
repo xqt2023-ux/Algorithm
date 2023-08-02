@@ -56,11 +56,11 @@ class AutoSMCV {
     auto* image = new sm_image();
     auto res = sm_create_image(sm_handle_, height, width, image_format, image);
     CHECK_EQ(res, sm_result_ok);
-    return std::shared_ptr<sm_image>(image, [this](sm_image* image) {
-      auto res = sm_destroy_image(sm_handle_, image);
-      CHECK_EQ(res, sm_result_ok);
-      delete image;
-    });
+    return std::shared_ptr<sm_image>{image, [this](sm_image* image) {
+                                       auto res = sm_destroy_image(sm_handle_, image);
+                                       CHECK_EQ(res, sm_result_ok);
+                                       delete image;
+                                     }};
   }
 
  private:
@@ -103,7 +103,7 @@ class AutoProfiler {
 };
 
 #define INJECT_PROFILER(Name, Profiler) \
-  AutoProfiler ALGORITHM_ANONYMOUS_VARIABLE(l_auto_profiler)(Name, Profiler);
+  AutoProfiler ALGORITHM_ANONYMOUS_VARIABLE(l_auto_profiler)(Name, Profiler)
 
 extern const Shadow::Argument& GetArgument(const Argument& argument);
 
@@ -220,6 +220,7 @@ class IMethod {
           ->Done([this](const iexchange_sp& input) {
             auto profiler = std::dynamic_pointer_cast<Profiler>(profiler_);
             if (profiler != nullptr) {
+              CHECK_NOTNULL(input->profiler);
               profiler->merge(*std::dynamic_pointer_cast<Profiler>(input->profiler));
             }
           });
@@ -254,6 +255,7 @@ class IMethod {
     if (inputs.empty()) {
       auto exchange = std::make_shared<ICallbackExchange<std::function<void()>>>();
       exchange->callback_func = [callback_func]() { RunCallback<F>::Run(callback_func); };
+      exchange->profiler = profiler_;
       runner_->FeedInput(exchange);
     }
   }

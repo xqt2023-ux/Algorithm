@@ -36,7 +36,7 @@ namespace Algorithm {
 namespace Util {
 
 template <typename T>
-inline int round(T x) {
+int round(T x) {
 #if (defined(__linux__) && !defined(ANDROID)) || defined(__APPLE__)
   return std::round(x);
 #elif defined(_WIN32) || defined(ANDROID)
@@ -51,7 +51,7 @@ inline float rand_uniform(float min, float max) {
 }
 
 template <typename T>
-inline T constrain(T min, T max, T value) {
+T constrain(T min, T max, T value) {
   if (value < min) return min;
   if (value > max) return max;
   return value;
@@ -97,7 +97,7 @@ inline float stof(const std::string& str) {
 }
 
 template <typename T>
-inline std::string to_string(const T& val) {
+std::string to_string(const T& val) {
   std::stringstream ss;
   ss << val;
   return ss.str();
@@ -117,17 +117,15 @@ inline std::string format_process(int current, int total) {
 }
 
 template <typename T>
-inline std::string format_vector(const std::vector<T>& vector, const std::string& split = ",",
-                                 const std::string& prefix = "", const std::string& postfix = "") {
+std::string format_vector(const std::vector<T>& vector, const std::string& split = ",",
+                          const std::string& prefix = "", const std::string& postfix = "") {
   std::stringstream ss;
   ss << prefix;
   if (!vector.empty()) {
     for (int i = 0; i < vector.size() - 1; ++i) {
       ss << vector.at(i) << split;
     }
-    if (vector.size() >= 1) {
-      ss << vector.at(vector.size() - 1);
-    }
+    ss << vector.back();
   }
   ss << postfix;
   return ss.str();
@@ -190,14 +188,15 @@ inline std::vector<std::string> tokenize(const std::string& str, const std::stri
 inline std::string ltrim(const std::string& str) {
   std::string origin(str);
   origin.erase(origin.begin(), std::find_if(origin.begin(), origin.end(),
-                                            [](int ch) { return !std::isspace(ch); }));
+                                            [](int ch) { return std::isspace(ch) == 0; }));
   return origin;
 }
 
 inline std::string rtrim(const std::string& str) {
   std::string origin(str);
   origin.erase(
-      std::find_if(origin.rbegin(), origin.rend(), [](int ch) { return !std::isspace(ch); }).base(),
+      std::find_if(origin.rbegin(), origin.rend(), [](int ch) { return std::isspace(ch) == 0; })
+          .base(),
       origin.end());
   return origin;
 }
@@ -224,12 +223,12 @@ inline std::string read_text_from_file(const std::string& filename) {
   std::ifstream file(filename);
   if (!file.is_open()) {
     std::cerr << "Can't open text file " << filename;
-    return std::string();
+    return {};
   }
   std::stringstream ss;
   std::string tmp;
   while (std::getline(file, tmp)) {
-    ss << tmp << std::endl;
+    ss << tmp << '\n';
   }
   file.close();
   return ss.str();
@@ -309,14 +308,14 @@ class Path {
 
   std::string file_name() const {
     if (path_.empty() || !is_file()) {
-      return std::string();
+      return {};
     }
     return path_[path_.size() - 1];
   }
 
   std::string folder_name() const {
     if (path_.empty() || !is_directory()) {
-      return std::string();
+      return {};
     }
     return path_[path_.size() - 1];
   }
@@ -385,21 +384,21 @@ class Path {
 
   std::wstring wstr(PathType type = KNative) const {
     const auto& temp = str(type);
-    return std::wstring(temp.begin(), temp.end());
+    return std::wstring{temp.begin(), temp.end()};
   }
 
   void set(const std::string& str, PathType type = KNative) {
     type_ = type;
     if (type == kWindows) {
       path_ = Util::tokenize(str, "/\\");
-      absolute_ = str.size() >= 2 && std::isalpha(str[0]) && str[1] == ':';
+      absolute_ = str.size() >= 2 && std::isalpha(str[0]) != 0 && str[1] == ':';
     } else {
       path_ = Util::tokenize(str, "/");
       absolute_ = !str.empty() && str[0] == '/';
     }
   }
 
-  bool remove_file() {
+  bool remove_file() const {
 #if defined(__linux__) || defined(__APPLE__)
     return std::remove(str().c_str()) == 0;
 #elif defined(_WIN32)
@@ -407,9 +406,9 @@ class Path {
 #endif
   }
 
-  bool resize_file(size_t target_length) {
+  bool resize_file(size_t target_length) const {
 #if defined(__linux__) || defined(__APPLE__)
-    return ::truncate(str().c_str(), (off_t)target_length) == 0;
+    return ::truncate(str().c_str(), static_cast<off_t>(target_length)) == 0;
 #elif defined(_WIN32)
     HANDLE handle =
         CreateFileW(wstr().c_str(), GENERIC_WRITE, 0, nullptr, 0, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -542,20 +541,14 @@ class Timer {
     return tm{sec, min, hour, day, month, year - 1900};
   }
 
-  static std::string get_compile_time_str() {
-    tm ltm = get_compile_time();
-    return Util::find_replace(std::string(asctime(&ltm)).substr(4), "\n", "");
-  }
+  static std::string get_compile_time_str() { return tm_to_str(get_compile_time()); }
 
   static tm get_current_time() {
     time_t now = time(nullptr);
     return *localtime(&now);
   }
 
-  static std::string get_current_time_str() {
-    tm ltm = get_current_time();
-    return Util::find_replace(std::string(asctime(&ltm)).substr(4), "\n", "");
-  }
+  static std::string get_current_time_str() { return tm_to_str(get_current_time()); }
 
   static bool is_expired(int year = 0, int mon = 3, int day = 0) {
     tm compile_tm = get_compile_time(), current_tm = get_current_time();
@@ -578,6 +571,12 @@ class Timer {
   }
 
  private:
+  static std::string tm_to_str(const tm& ltm) {
+    char buffer[32];
+    strftime(buffer, sizeof(buffer), "%b %e %T %Y", &ltm);
+    return buffer;
+  }
+
 #if defined(__linux__) || defined(__APPLE__)
   std::chrono::time_point<std::chrono::system_clock> tstart_, tend_;
 #elif defined(_WIN32)

@@ -37,7 +37,7 @@ class Runner {
   template <typename F>
   Runner* Chain(F&& func) {
     CHECK(!is_ready_);
-    static_assert(std::is_same<typename std::result_of<F(T)>::type, T>::value,
+    static_assert(std::is_same<std::result_of_t<F(T)>, T>::value,
                   "func must have same input output type");
     auto queue_size = queue_sizes_.size() > queues_.size() ? queue_sizes_[queues_.size()] : 2;
     auto input = queues_.back(), output = std::make_shared<Queue<T>>(queue_size);
