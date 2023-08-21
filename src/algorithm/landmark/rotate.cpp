@@ -1,5 +1,9 @@
 #include "rotate.hpp"
 
+#if defined(_WIN32)
+#include <corecrt_math_defines.h>
+#endif
+
 namespace Algorithm {
 
 LandmarkROTATE::LandmarkROTATE(const tron::MetaNetParam& meta_net_param, const Argument& argument)
@@ -137,7 +141,7 @@ iexchange_sp LandmarkROTATE::PostProcess(const iexchange_sp& exchange) {
             auto value_iter = std::max_element(angle_pred.begin(), angle_pred.end());
             auto angle_cls_inds = std::distance(angle_pred.begin(), value_iter);
             int angle_pred_value =
-                (int)((angle_cls_inds + 0.5) * omega_) % angle_range_ - angle_offset_;
+                static_cast<int>((angle_cls_inds + 0.5) * omega_) % angle_range_ - angle_offset_;
             float angle = angle_pred_value * (M_PI / 180);
             angles.push_back(angle);
           } else {
