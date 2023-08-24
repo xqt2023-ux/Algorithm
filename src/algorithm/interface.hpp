@@ -219,7 +219,7 @@ class IMethod {
           })
           ->Done([this](const iexchange_sp& input) {
             auto profiler = std::dynamic_pointer_cast<Profiler>(profiler_);
-            if (profiler != nullptr) {
+            if (input->num_input > 0 && profiler != nullptr) {
               CHECK_NOTNULL(input->profiler);
               profiler->merge(*std::dynamic_pointer_cast<Profiler>(input->profiler));
             }
