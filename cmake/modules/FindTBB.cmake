@@ -1,6 +1,6 @@
-set(TBB_ROOT_DIR ${PROJECT_SOURCE_DIR}/third_party/tbb CACHE PATH "Folder contains TBB")
+set(TBB_ROOT_DIR ${PROJECT_SOURCE_DIR}/third_party/tbb/build CACHE PATH "Folder contains TBB")
 
-set(TBB_DIR ${TBB_ROOT_DIR} ${TBB_ROOT_DIR}/build /usr /usr/local)
+set(TBB_DIR ${TBB_ROOT_DIR} /usr /usr/local)
 
 find_path(TBB_INCLUDE_DIRS
           NAMES tbb/parallel_for.h
