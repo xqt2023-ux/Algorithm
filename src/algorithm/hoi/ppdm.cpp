@@ -34,14 +34,15 @@ HOIPPDM::HOIPPDM(const tron::MetaNetParam& meta_net_param, const Argument& argum
     padding_value_ = {0, 0, 0};
   }
 
-  Argument pipeline_argument;
+  auto pipeline_argument = argument;
   pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
   pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
   pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
   pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
   pipeline_argument.AddSingleArgument<std::string>("in_format", in_format_);
   pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
-  SetPipeLine(CreatePipeLine("OpenCVResizePipeLine", pipeline_argument));
+  SetPipeLine(CreatePipeLine(pipeline_argument, "Resize(OpenCV|CPU)"));
+  SetPipeLine([&pipeline_argument] { return CreatePipeLine(pipeline_argument); });
 }
 
 namespace {

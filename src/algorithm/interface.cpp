@@ -44,21 +44,6 @@ sm_image shallow_crop(const sm_image& src, const RectI& roi) {
 
 namespace Algorithm {
 
-std::shared_ptr<IPipeLine> CreatePipeLine(const std::string& pipeline_type,
-                                          const Argument& argument) {
-  auto pipeline = std::shared_ptr<IPipeLine>(PipeLineRegistry()->Create(pipeline_type, argument));
-  CHECK_NOTNULL(pipeline) << "PipeLine: " << pipeline_type
-                          << " is not registered, currently registered nodes: "
-                          << Util::format_vector(PipeLineRegistry()->Keys(), ", ", "[", "]");
-  return pipeline;
-}
-
-ALGORITHM_DEFINE_REGISTRY(PipeLineRegistry, IPipeLine, const Argument&);
-
-}  // namespace Algorithm
-
-namespace Algorithm {
-
 std::shared_ptr<IMethod> CreateMethod(const std::string& module_name,
                                       const tron::MetaNetParam& meta_net_param,
                                       const Argument& argument) {

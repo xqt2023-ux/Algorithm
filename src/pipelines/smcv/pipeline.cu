@@ -1,6 +1,6 @@
 #include "pipeline.hpp"
 
-#include "external.hpp"
+#include "algorithm/external.hpp"
 
 namespace Algorithm {
 
@@ -79,9 +79,9 @@ __global__ void kernel_nv12_to_bgr_p(int count, int width, int stride, const std
 
 }  // namespace
 
-class SMCVResizeCUDAPipeLine : public ISMCVResizePipeLine {
+class ResizeSMCVCUDA : public ISMCVResizePipeLine {
  public:
-  explicit SMCVResizeCUDAPipeLine(const Argument& argument) : ISMCVResizePipeLine(argument) {
+  explicit ResizeSMCVCUDA(const Argument& argument) : ISMCVResizePipeLine(argument) {
     if (keep_ratio_) {
       crop_resize_pad_ = std::make_shared<AutoSMCV>(
           R"({"module_name": "CropResizePad", "device_type": "CUDA", "acc_type": "Npp", "use_memory_pool": true})",
@@ -93,7 +93,7 @@ class SMCVResizeCUDAPipeLine : public ISMCVResizePipeLine {
     }
   }
 
-  std::string Name() const override { return "SMCVResizeCUDAPipeLine"; }
+  std::string Name() const override { return "ResizeSMCVCUDA"; }
 
   void ConvertData(const std::shared_ptr<sm_image>& src, void* dst, void* stream) override {
     if (src->format == sm_image_format_gray) {
@@ -191,7 +191,7 @@ class SMCVResizeCUDAPipeLine : public ISMCVResizePipeLine {
   }
 };
 
-REGISTER_PIPELINE(SMCVResizeCUDAPipeLine, SMCVResizeCUDAPipeLine);
+REGISTER_PIPELINE_SMCV(Resize, CUDA, ResizeSMCVCUDA);
 
 #endif
 

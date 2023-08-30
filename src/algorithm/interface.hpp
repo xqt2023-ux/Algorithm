@@ -5,6 +5,7 @@
 #include "context.hpp"
 #include "exchange.hpp"
 #include "parallel.hpp"
+#include "pipeline.hpp"
 #include "profiler.hpp"
 #include "runner.hpp"
 #include "version.hpp"
@@ -111,19 +112,6 @@ extern const Shadow::Argument& GetArgument(const Argument& argument);
 
 namespace Algorithm {
 
-using PipeLineCreator = std::function<std::shared_ptr<IPipeLine>()>;
-
-std::shared_ptr<IPipeLine> CreatePipeLine(const std::string& pipeline_type,
-                                          const Argument& argument = {});
-
-ALGORITHM_DECLARE_REGISTRY(PipeLineRegistry, IPipeLine, const Argument&);
-
-#define REGISTER_PIPELINE(name, ...) ALGORITHM_REGISTER_CLASS(PipeLineRegistry, name, __VA_ARGS__)
-
-}  // namespace Algorithm
-
-namespace Algorithm {
-
 template <typename T>
 struct RunCallback;
 
@@ -139,9 +127,6 @@ class IMethod {
  public:
   explicit IMethod(const Argument& argument) {
     max_batch_size_ = argument.GetSingleArgument<int>("max_batch_size", max_batch_size_);
-    pipeline_type_ =
-        argument.GetSingleArgument<std::string>("pipeline_type", "SMCVResizeCPUPipeLine");
-    pipeline_info_ = argument.GetSingleArgument<std::string>("pipeline_info", "");
     worker_ = std::make_shared<Worker>(argument.GetSingleArgument<int>("max_pipeline_thread", 0));
     parallel_ =
         CreateParallel(argument.GetSingleArgument<std::string>("parallel_type", "ThreadPool"),
@@ -361,8 +346,6 @@ class IMethod {
   int max_batch_size_ = 8;
 
   Argument argument_;
-
-  std::string pipeline_type_, pipeline_info_;
 
   std::shared_ptr<IProfiler> profiler_ = nullptr;
   std::shared_ptr<Worker> worker_ = nullptr;

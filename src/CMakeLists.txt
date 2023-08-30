@@ -4,6 +4,7 @@ set(algorithm_examples_src)
 add_subdirectory(algorithm)
 add_subdirectory(common)
 add_subdirectory(examples)
+add_subdirectory(pipelines)
 add_subdirectory(proto)
 add_subdirectory(stub)
 
