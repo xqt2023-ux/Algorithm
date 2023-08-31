@@ -6,6 +6,100 @@ namespace Algorithm {
 
 namespace {
 
+void* cuda_malloc_func(size_t size) {
+  void* ptr = nullptr;
+  if (size > 0) {
+    CUDA_CHECK(cudaMalloc(&ptr, size));
+  }
+  return ptr;
+}
+
+void cuda_free_func(void* ptr) {
+  if (ptr != nullptr) {
+    CUDA_CHECK(cudaFree(ptr));
+  }
+}
+
+void* cuda_malloc_host_func(size_t size) {
+  void* ptr = nullptr;
+  if (size > 0) {
+    CUDA_CHECK(cudaMallocHost(&ptr, size));
+  }
+  return ptr;
+}
+
+void cuda_free_host_func(void* ptr) {
+  if (ptr != nullptr) {
+    CUDA_CHECK(cudaFreeHost(ptr));
+  }
+}
+
+class CUDAAllocator : public IAllocator {
+ public:
+  explicit CUDAAllocator(const Argument& argument) {
+    device_memory_pool_ = std::make_shared<MemoryPool>(cuda_malloc_func, cuda_free_func);
+    host_memory_pool_ = std::make_shared<MemoryPool>(cuda_malloc_host_func, cuda_free_host_func);
+  }
+
+  DataLocation data_location() const override { return DataLocation::kDevice; }
+
+  void* malloc(size_t size) const override {
+    void* ptr = nullptr;
+    if (size > 0) {
+      CUDA_CHECK(cudaMalloc(&ptr, size));
+    }
+    return ptr;
+  }
+
+  void read(size_t size, const void* src, void* dst, void* stream) const override {
+    if (stream == nullptr) {
+      CUDA_CHECK(cudaMemcpy(dst, src, size, cudaMemcpyDeviceToHost));
+    } else {
+      CUDA_CHECK(cudaMemcpyAsync(dst, src, size, cudaMemcpyDeviceToHost,
+                                 static_cast<cudaStream_t>(stream)));
+    }
+  }
+
+  void write(size_t size, const void* src, void* dst, void* stream) const override {
+    if (stream == nullptr) {
+      CUDA_CHECK(cudaMemcpy(dst, src, size, cudaMemcpyHostToDevice));
+    } else {
+      CUDA_CHECK(cudaMemcpyAsync(dst, src, size, cudaMemcpyHostToDevice,
+                                 static_cast<cudaStream_t>(stream)));
+    }
+  }
+
+  void copy(size_t size, const void* src, void* dst, void* stream) const override {
+    if (stream == nullptr) {
+      CUDA_CHECK(cudaMemcpy(dst, src, size, cudaMemcpyDeviceToDevice));
+    } else {
+      CUDA_CHECK(cudaMemcpyAsync(dst, src, size, cudaMemcpyDeviceToDevice,
+                                 static_cast<cudaStream_t>(stream)));
+    }
+  }
+
+  void free(void* ptr) const override {
+    if (ptr != nullptr) {
+      CUDA_CHECK(cudaFree(ptr));
+    }
+  }
+
+  std::shared_ptr<IMemoryPool> memory_pool(DataLocation data_location) override {
+    switch (data_location) {
+      case DataLocation::kDevice:
+        return device_memory_pool_;
+      case DataLocation::kHost:
+        return host_memory_pool_;
+      default:
+        return nullptr;
+    }
+  }
+
+ private:
+  std::shared_ptr<IMemoryPool> device_memory_pool_ = nullptr;
+  std::shared_ptr<IMemoryPool> host_memory_pool_ = nullptr;
+};
+
 class CUDAContext : public IContext {
  public:
   explicit CUDAContext(const Argument& argument) {
@@ -24,8 +118,7 @@ class CUDAContext : public IContext {
 
     CHECK_NOTNULL(cuda_stream_);
 
-    allocator_ = CreateAllocator<DeviceType::kCUDA>(argument);
-    allocator_->set_stream(cuda_stream_);
+    allocator_ = std::make_shared<CUDAAllocator>(argument);
   }
   ~CUDAContext() override {
     if (cuda_stream_ != nullptr && !default_cuda_stream_) {
@@ -35,8 +128,6 @@ class CUDAContext : public IContext {
   }
 
   IAllocator* allocator() const override { return allocator_.get(); }
-
-  DeviceType device_type() const override { return DeviceType::kCUDA; }
 
   int device_id() const override { return device_id_; }
 
@@ -74,9 +165,6 @@ class CUDAContext : public IContext {
 
 }  // namespace
 
-template <>
-std::shared_ptr<IContext> CreateContext<DeviceType::kCUDA>(const Argument& argument) {
-  return std::make_shared<CUDAContext>(argument);
-}
+REGISTER_CONTEXT(CUDA, CUDAContext);
 
 }  // namespace Algorithm

@@ -23,6 +23,7 @@
 #include "tron.pb.h"
 
 #include <numeric>
+#include <regex>
 
 namespace Algorithm {
 
@@ -131,11 +132,7 @@ class IMethod {
     parallel_ =
         CreateParallel(argument.GetSingleArgument<std::string>("parallel_type", "ThreadPool"),
                        argument.GetSingleArgument<int>("max_parallel_thread", 0));
-#if defined(USE_CUDA)
-    context_ = CreateContext<DeviceType::kCUDA>(argument);
-#else
-    context_ = CreateContext<DeviceType::kCPU>(argument);
-#endif
+    context_ = CreateContext(GetContextType(argument), argument);
     runner_ = std::make_shared<Runner<iexchange_sp>>(argument);
   }
   virtual ~IMethod() = default;
@@ -313,6 +310,15 @@ class IMethod {
                               });
   }
 
+  static std::string GetContextType(const Argument& argument) {
+    const auto& pipeline_type =
+        argument.GetSingleArgument<std::string>("pipeline_type", "Resize(SMCV|CPU)");
+    std::smatch match;
+    LOG_IF(FATAL, !std::regex_match(pipeline_type, match, std::regex(R"(^\w+\(\w+\|(\w+)\)$)")))
+        << "Unsupported pipeline type: " << pipeline_type;
+    return match[1].str();
+  }
+
   static int GetElementSize(const std::string& data_type) {
     if (data_type == "int64") {
       return static_cast<int>(sizeof(std::int64_t));
@@ -349,10 +355,11 @@ class IMethod {
 
   std::shared_ptr<IProfiler> profiler_ = nullptr;
   std::shared_ptr<Worker> worker_ = nullptr;
-  std::map<std::string, std::vector<std::shared_ptr<IPipeLine>>> pipelines_;
   std::shared_ptr<IParallel> parallel_ = nullptr;
   std::shared_ptr<IContext> context_ = nullptr;
   std::shared_ptr<Runner<iexchange_sp>> runner_ = nullptr;
+
+  std::map<std::string, std::vector<std::shared_ptr<IPipeLine>>> pipelines_;
 };
 
 std::shared_ptr<IMethod> CreateMethod(const std::string& module_name,

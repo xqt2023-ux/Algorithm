@@ -5,18 +5,6 @@
 namespace Algorithm {
 
 template <>
-std::string EnumToStr(const DeviceType& enum_value) {
-  switch (enum_value) {
-    case DeviceType::kCPU:
-      return "CPU";
-    case DeviceType::kCUDA:
-      return "CUDA";
-    default:
-      return "";
-  }
-}
-
-template <>
 std::string EnumToStr(const DataLocation& enum_value) {
   switch (enum_value) {
     case DataLocation::kHost:
@@ -25,18 +13,6 @@ std::string EnumToStr(const DataLocation& enum_value) {
       return "Device";
     default:
       return "";
-  }
-}
-
-template <>
-DeviceType StrToEnum(const std::string& enum_str) {
-  if (enum_str == "CPU") {
-    return DeviceType::kCPU;
-  } else if (enum_str == "CUDA") {
-    return DeviceType::kCUDA;
-  } else {
-    LOG(FATAL) << "Unsupported device type: " << enum_str;
-    return {};
   }
 }
 

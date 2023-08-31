@@ -5,8 +5,6 @@
 
 namespace Algorithm {
 
-enum class DeviceType { kCPU, kCUDA };
-
 enum class DataLocation { kHost, kDevice };
 
 template <typename T>
