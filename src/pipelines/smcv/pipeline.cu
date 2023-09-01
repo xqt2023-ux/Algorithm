@@ -4,8 +4,6 @@
 
 namespace Algorithm {
 
-#if defined(USE_SMCV)
-
 namespace {
 
 template <typename T>
@@ -192,7 +190,5 @@ class ResizeSMCVCUDA : public ISMCVResizePipeLine {
 };
 
 REGISTER_PIPELINE_SMCV(Resize, CUDA, ResizeSMCVCUDA);
-
-#endif
 
 }  // namespace Algorithm

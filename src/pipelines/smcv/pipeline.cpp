@@ -2,8 +2,6 @@
 
 namespace Algorithm {
 
-#if defined(USE_SMCV)
-
 class ResizeSMCVCPU : public ISMCVResizePipeLine {
  public:
   explicit ResizeSMCVCPU(const Argument& argument) : ISMCVResizePipeLine(argument) {
@@ -139,7 +137,5 @@ class ResizeSMCVCPU : public ISMCVResizePipeLine {
 };
 
 REGISTER_PIPELINE_SMCV(Resize, CPU, ResizeSMCVCPU);
-
-#endif
 
 }  // namespace Algorithm

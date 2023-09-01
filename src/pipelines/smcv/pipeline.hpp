@@ -5,21 +5,6 @@
 
 namespace Algorithm {
 
-#if defined(USE_SMCV)
-
-template <int b_idx, int u_idx>
-void bgr_to_yuv(const float* bgr, std::uint8_t* yuv) {
-  yuv[0] = static_cast<std::uint8_t>(std::min(
-      std::max(std::round(0.098 * bgr[b_idx] + 0.504 * bgr[1] + 0.257 * bgr[2 - b_idx] + 16), 0.),
-      255.));
-  yuv[1 + u_idx] = static_cast<std::uint8_t>(std::min(
-      std::max(std::round(0.439 * bgr[b_idx] - 0.291 * bgr[1] - 0.148 * bgr[2 - b_idx] + 128), 0.),
-      255.));
-  yuv[2 - u_idx] = static_cast<std::uint8_t>(std::min(
-      std::max(std::round(-0.071 * bgr[b_idx] - 0.368 * bgr[1] + 0.439 * bgr[2 - b_idx] + 128), 0.),
-      255.));
-}
-
 class ISMCVResizePipeLine : public IResizePipeLine {
  public:
   explicit ISMCVResizePipeLine(const Argument& argument) : IResizePipeLine(argument) {
@@ -95,8 +80,6 @@ class ISMCVResizePipeLine : public IResizePipeLine {
 
   std::shared_ptr<AutoSMCV> crop_resize_pad_ = nullptr, resize_ = nullptr;
 };
-
-#endif
 
 }  // namespace Algorithm
 

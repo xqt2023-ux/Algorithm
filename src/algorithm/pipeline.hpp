@@ -6,7 +6,25 @@
 #include "common/log.hpp"
 #include "common/registry.hpp"
 
+#include <cmath>
+
 namespace Algorithm {
+
+template <int b_idx, int u_idx>
+void bgr_to_yuv(const float* bgr, std::uint8_t* yuv) {
+  yuv[0] = static_cast<std::uint8_t>(std::min(
+      std::max(std::round(0.098f * bgr[b_idx] + 0.504f * bgr[1] + 0.257f * bgr[2 - b_idx] + 16),
+               0.f),
+      255.f));
+  yuv[1 + u_idx] = static_cast<std::uint8_t>(std::min(
+      std::max(std::round(0.439f * bgr[b_idx] - 0.291f * bgr[1] - 0.148f * bgr[2 - b_idx] + 128),
+               0.f),
+      255.f));
+  yuv[2 - u_idx] = static_cast<std::uint8_t>(std::min(
+      std::max(std::round(-0.071f * bgr[b_idx] - 0.368f * bgr[1] + 0.439f * bgr[2 - b_idx] + 128),
+               0.f),
+      255.f));
+}
 
 class IResizePipeLine : public IPipeLine {
  public:
