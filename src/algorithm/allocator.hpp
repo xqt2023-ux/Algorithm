@@ -171,6 +171,8 @@ class IAllocator {
 
   virtual void* malloc(size_t size) const = 0;
 
+  virtual void set(size_t size, int val, void* dst, void* stream) const = 0;
+
   virtual void read(size_t size, const void* src, void* dst, void* stream) const = 0;
 
   virtual void write(size_t size, const void* src, void* dst, void* stream) const = 0;

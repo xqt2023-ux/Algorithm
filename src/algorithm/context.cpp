@@ -42,6 +42,10 @@ class CPUAllocator : public IAllocator {
 
   void* malloc(size_t size) const override { return fast_malloc(size); }
 
+  void set(size_t size, int val, void* dst, void* stream) const override {
+    std::memset(dst, val, size);
+  }
+
   void read(size_t size, const void* src, void* dst, void* stream) const override {
     std::memcpy(dst, src, size);
   }

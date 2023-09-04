@@ -51,6 +51,14 @@ class CUDAAllocator : public IAllocator {
     return ptr;
   }
 
+  void set(size_t size, int val, void* dst, void* stream) const override {
+    if (stream == nullptr) {
+      CUDA_CHECK(cudaMemset(dst, val, size));
+    } else {
+      CUDA_CHECK(cudaMemsetAsync(dst, val, size, static_cast<cudaStream_t>(stream)));
+    }
+  }
+
   void read(size_t size, const void* src, void* dst, void* stream) const override {
     if (stream == nullptr) {
       CUDA_CHECK(cudaMemcpy(dst, src, size, cudaMemcpyDeviceToHost));
