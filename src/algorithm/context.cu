@@ -114,7 +114,8 @@ class CUDAContext : public IContext {
     device_id_ = argument.GetSingleArgument<int>("device_id", 0);
     default_cuda_stream_ = argument.GetSingleArgument<bool>("default_cuda_stream", false);
 
-    check_device(device_id_, argument.GetSingleArgument<bool>("debug", false));
+    static auto device_info = check_device(device_id_);
+    LOG_IF(INFO, argument.GetSingleArgument<bool>("debug", false)) << device_info;
 
     CUDA_CHECK(cudaSetDevice(device_id_));
 
@@ -149,18 +150,19 @@ class CUDAContext : public IContext {
   }
 
  private:
-  static void check_device(int device_id, bool debug) {
+  static std::string check_device(int device_id) {
     int num_devices = 0;
     CUDA_CHECK(cudaGetDeviceCount(&num_devices));
     CHECK_GE(device_id, 0);
     CHECK_LT(device_id, num_devices);
     cudaDeviceProp prop{};
     CUDA_CHECK(cudaGetDeviceProperties(&prop, device_id));
-    LOG_IF(INFO, debug) << "Device ID: " << device_id << ", Type: " << prop.name
-                        << ", Capability: " << prop.major << "." << prop.minor
-                        << ", MP: " << prop.multiProcessorCount
-                        << ", Thread/Block: " << prop.maxThreadsPerBlock
-                        << ", Thread/MP: " << prop.maxThreadsPerMultiProcessor;
+    std::stringstream ss;
+    ss << "Device ID: " << device_id << ", Type: " << prop.name << ", Capability: " << prop.major
+       << "." << prop.minor << ", MP: " << prop.multiProcessorCount
+       << ", Thread/Block: " << prop.maxThreadsPerBlock
+       << ", Thread/MP: " << prop.maxThreadsPerMultiProcessor;
+    return ss.str();
   }
 
   int device_id_ = 0;
