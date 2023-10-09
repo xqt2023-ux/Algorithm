@@ -5,7 +5,7 @@
 
 namespace Algorithm {
 
-enum class DeviceType { kCPU, kCUDA };
+enum class DeviceType { kCPU, kCUDA, kMetaX };
 
 enum class DataLocation { kHost, kDevice };
 

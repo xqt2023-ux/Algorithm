@@ -12,6 +12,7 @@ ExternalProject_Add(smcv
                     CMAKE_ARGS "-DCMAKE_INSTALL_PREFIX=@PROJECT_SOURCE_DIR@/third_party/smcv"
                                "-DUSE_CUDA=@SMCV_USE_CUDA@"
                                "-DUSE_CANN=@USE_CANN@"
+                               "-DUSE_MetaX=@USE_MetaX@"
                                "-DSMCV_VERSION=0.2.0"
                                "-DSMCV_PLATFORM=@CMAKE_SYSTEM_NAME@"
                                "-DSMCV_ARCH=@CMAKE_SYSTEM_PROCESSOR@"
