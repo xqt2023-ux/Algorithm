@@ -63,6 +63,8 @@ class AutoSMCV {
     });
   }
 
+  sm_handle_t sm_handle() const noexcept { return sm_handle_; }
+
  private:
   sm_handle_t sm_handle_ = nullptr;
 };
@@ -148,6 +150,8 @@ class IMethod {
                        argument.GetSingleArgument<int>("max_parallel_thread", 0));
 #if defined(USE_CUDA)
     context_ = CreateContext<DeviceType::kCUDA>(argument);
+#elif defined(USE_MetaX)
+    context_ = CreateContext<DeviceType::kMetaX>(argument);
 #else
     context_ = CreateContext<DeviceType::kCPU>(argument);
 #endif
@@ -218,9 +222,10 @@ class IMethod {
             return CallbackProcess(input);
           })
           ->Done([this](const iexchange_sp& input) {
-            auto profiler = std::dynamic_pointer_cast<Profiler>(profiler_);
-            if (profiler != nullptr) {
-              profiler->merge(*std::dynamic_pointer_cast<Profiler>(input->profiler));
+            auto* in_profiler = dynamic_cast<Profiler*>(input->profiler.get());
+            auto* profiler = dynamic_cast<Profiler*>(profiler_.get());
+            if (in_profiler != nullptr && profiler != nullptr) {
+              profiler->merge(*in_profiler);
             }
           });
     }
@@ -242,11 +247,12 @@ class IMethod {
       exchange->batch_size = batch;
       exchange->num_input = num_input;
       exchange->callback_func = count == num_input ? callback_func : nullptr;
-      auto profiler = std::dynamic_pointer_cast<Profiler>(profiler_);
-      if (profiler != nullptr) {
-        exchange->profiler = std::make_shared<Profiler>(profiler->enable(), profiler->slide_size());
-      } else {
+      auto* profiler = dynamic_cast<Profiler*>(profiler_.get());
+      if (profiler == nullptr && profiler_ != nullptr) {
         exchange->profiler = profiler_;
+      } else {
+        exchange->profiler =
+            std::make_shared<Profiler>(profiler != nullptr && profiler->is_enable());
       }
       runner_->FeedInput(exchange);
     }
@@ -386,8 +392,7 @@ class IModule {
  public:
   explicit IModule(const Argument& argument) {
     profiler_ =
-        std::make_shared<Profiler>(argument.GetSingleArgument<bool>("enable_profiler", false),
-                                   argument.GetSingleArgument<int>("slide_size", 0));
+        std::make_shared<Profiler>(argument.GetSingleArgument<bool>("enable_profiler", false));
   }
   virtual ~IModule() { method_->StopRunner(); }
 
@@ -402,7 +407,6 @@ class IModule {
   }
 
   void SetProfiler(const std::shared_ptr<IProfiler>& profiler) {
-    CHECK_NOTNULL(profiler);
     profiler_ = profiler;
     method_->SetProfiler(profiler);
   }
@@ -499,7 +503,7 @@ class IModule {
   template <>                                                                                      \
   void ModuleHandle<M>::Run(const std::string& name, std::string& stats) {                         \
     CHECK_EQ(name, "GetStats");                                                                    \
-    auto profiler = std::dynamic_pointer_cast<Profiler>(impl_->GetProfiler());                     \
+    auto* profiler = dynamic_cast<Profiler*>(impl_->GetProfiler().get());                          \
     if (profiler != nullptr) {                                                                     \
       stats = profiler->get_stats_str();                                                           \
     }                                                                                              \

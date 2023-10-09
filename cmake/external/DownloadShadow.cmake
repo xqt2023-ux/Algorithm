@@ -12,6 +12,7 @@ ExternalProject_Add(shadow
                     CMAKE_ARGS "-DCMAKE_INSTALL_PREFIX=@PROJECT_SOURCE_DIR@/third_party/shadow"
                                "-DUSE_CUDA=@USE_CUDA@"
                                "-DUSE_CANN=@USE_CANN@"
+                               "-DUSE_MetaX=@USE_MetaX@"
                                "-DSHADOW_VERSION=0.5.0"
                                "-DSHADOW_PLATFORM=@CMAKE_SYSTEM_NAME@"
                                "-DSHADOW_ARCH=@CMAKE_SYSTEM_PROCESSOR@"
