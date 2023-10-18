@@ -24,8 +24,8 @@ message Argument {
 message OpParam {
   optional string name = 1;
   optional string type = 2;
-  repeated string bottom = 3;
-  repeated string top = 4;
+  repeated string input = 3;
+  repeated string output = 4;
 
   repeated Argument arg = 11;
 }
