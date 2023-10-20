@@ -22,17 +22,17 @@ class AscendCLInitProtector {
   bool is_init_ = false;
 };
 
-void* aclrt_malloc_func(size_t size) {
+void* acldvpp_malloc_func(size_t size) {
   void* ptr = nullptr;
   if (size > 0) {
-    CANN_CHECK(aclrtMalloc(&ptr, size, ACL_MEM_MALLOC_NORMAL_ONLY));
+    CANN_CHECK(acldvppMalloc(&ptr, size));
   }
   return ptr;
 }
 
-void aclrt_free_func(void* ptr) {
+void acldvpp_free_func(void* ptr) {
   if (ptr != nullptr) {
-    CANN_CHECK(aclrtFree(ptr));
+    CANN_CHECK(acldvppFree(ptr));
   }
 }
 
@@ -54,7 +54,7 @@ class AscendCLAllocator : public IAllocator {
  public:
   explicit AscendCLAllocator(const Argument& argument) {
     CANN_CHECK(aclrtGetRunMode(&run_mode_));
-    device_memory_pool_ = std::make_shared<MemoryPool>(aclrt_malloc_func, aclrt_free_func);
+    device_memory_pool_ = std::make_shared<MemoryPool>(acldvpp_malloc_func, acldvpp_free_func);
     host_memory_pool_ = std::make_shared<MemoryPool>(aclrt_malloc_host_func, aclrt_free_host_func);
   }
 
@@ -65,7 +65,7 @@ class AscendCLAllocator : public IAllocator {
   void* malloc(size_t size) const override {
     void* ptr = nullptr;
     if (size > 0) {
-      CANN_CHECK(aclrtMalloc(&ptr, size, ACL_MEM_MALLOC_NORMAL_ONLY));
+      CANN_CHECK(acldvppMalloc(&ptr, size));
     }
     return ptr;
   }
@@ -123,7 +123,7 @@ class AscendCLAllocator : public IAllocator {
 
   void free(void* ptr) const override {
     if (ptr != nullptr) {
-      CANN_CHECK(aclrtFree(ptr));
+      CANN_CHECK(acldvppFree(ptr));
     }
   }
 
