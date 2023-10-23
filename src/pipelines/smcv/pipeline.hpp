@@ -5,6 +5,45 @@
 
 namespace Algorithm {
 
+class AutoSMCV {
+ public:
+  explicit AutoSMCV(const std::string& config_str, const std::string& config_extra_str = "") {
+    auto _config_str = config_str;
+    if (!config_extra_str.empty()) {
+      auto pos = _config_str.find_last_of('}');
+      _config_str.insert(pos, ", " + config_extra_str);
+    }
+    auto res = sm_create_handle(&sm_handle_, _config_str.c_str());
+    CHECK_EQ(res, sm_result_ok);
+  }
+  ~AutoSMCV() {
+    auto res = sm_destroy_handle(&sm_handle_);
+    CHECK_EQ(res, sm_result_ok);
+  }
+
+  template <typename F, typename... Args>
+  void Run(F func, Args&&... args) {
+    auto res = func(sm_handle_, args...);
+    CHECK_EQ(res, sm_result_ok);
+  }
+
+  std::shared_ptr<sm_image> MakeSMImage(int height, int width, sm_image_format image_format) const {
+    auto image = std::shared_ptr<sm_image>(new sm_image{}, [this](sm_image* ptr) {
+      if (ptr != nullptr) {
+        auto res = sm_destroy_image(sm_handle_, ptr);
+        CHECK_EQ(res, sm_result_ok);
+      }
+      delete ptr;
+    });
+    auto res = sm_create_image(sm_handle_, height, width, image_format, image.get());
+    CHECK_EQ(res, sm_result_ok);
+    return image;
+  }
+
+ private:
+  sm_handle_t sm_handle_ = nullptr;
+};
+
 class ISMCVResizePipeLine : public IResizePipeLine {
  public:
   explicit ISMCVResizePipeLine(const Argument& argument) : IResizePipeLine(argument) {

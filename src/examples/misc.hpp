@@ -3,34 +3,30 @@
 
 #include "algorithm/interface.hpp"
 
-#include "common/log.hpp"
-#include "common/util.hpp"
-
 #include "cxxopts.hpp"
-
-#include <opencv2/opencv.hpp>
-
-#include <thread>
 
 namespace Algorithm {
 
 inline cxxopts::ParseResult parse_options(int argc, char const* argv[]) {
   cxxopts::Options options(argv[0]);
 
-  options.add_options("common")("model_file", "", cxxopts::value<std::string>())(
-      "im_file", "", cxxopts::value<std::string>())("net_id", "",
-                                                    cxxopts::value<int>()->default_value("-1"))(
-      "method", "", cxxopts::value<std::string>()->default_value(""))(
-      "backend_type", "", cxxopts::value<std::string>()->default_value("Native"))(
-      "device_id", "", cxxopts::value<int>()->default_value("0"))(
-      "max_batch_size", "", cxxopts::value<int>()->default_value("-1"))(
-      "batch_size", "", cxxopts::value<int>()->default_value("1"))(
-      "loop_count", "", cxxopts::value<int>()->default_value("1"))(
-      "use_fp16", "", cxxopts::value<bool>()->default_value("false"))(
-      "enable_profiler", "", cxxopts::value<bool>()->default_value("true"))(
-      "cache_engine", "", cxxopts::value<bool>()->default_value("false"))(
-      "cache_engine_dir", "", cxxopts::value<std::string>()->default_value("/tmp"))(
-      "run_async", "", cxxopts::value<bool>()->default_value("false"));
+  options.add_options("common")
+    ("model_file", "", cxxopts::value<std::string>())
+    ("im_file", "", cxxopts::value<std::string>())
+    ("net_id", "", cxxopts::value<int>()->default_value("-1"))
+    ("method", "", cxxopts::value<std::string>()->default_value(""))
+    ("backend_type", "", cxxopts::value<std::string>()->default_value("Native"))
+    ("device_id", "", cxxopts::value<int>()->default_value("0"))
+    ("max_batch_size", "", cxxopts::value<int>()->default_value("-1"))
+    ("batch_size", "", cxxopts::value<int>()->default_value("1"))
+    ("loop_count", "", cxxopts::value<int>()->default_value("1"))
+    ("use_fp16", "", cxxopts::value<bool>()->default_value("false"))
+    ("use_int8", "", cxxopts::value<bool>()->default_value("false"))
+    ("device_input", "", cxxopts::value<bool>()->default_value("false"))
+    ("enable_profiler", "", cxxopts::value<bool>()->default_value("true"))
+    ("timing_cache", "", cxxopts::value<bool>()->default_value("false"))
+    ("cache_dir", "", cxxopts::value<std::string>()->default_value("/tmp"))
+    ("run_async", "", cxxopts::value<bool>()->default_value("false"));
 
   return options.parse(argc, argv);
 }
@@ -57,10 +53,11 @@ inline Argument get_common_argument(const cxxopts::ParseResult& options) {
   argument.AddSingleArgument<int>(
       "max_batch_size", max_batch_size > 0 ? max_batch_size : options["batch_size"].as<int>());
   argument.AddSingleArgument<bool>("use_fp16", options["use_fp16"].as<bool>());
+  argument.AddSingleArgument<bool>("use_int8", options["use_int8"].as<bool>());
+  argument.AddSingleArgument<bool>("device_input", options["device_input"].as<bool>());
   argument.AddSingleArgument<bool>("enable_profiler", options["enable_profiler"].as<bool>());
-  argument.AddSingleArgument<bool>("cache_engine", options["cache_engine"].as<bool>());
-  argument.AddSingleArgument<std::string>("cache_engine_dir",
-                                          options["cache_engine_dir"].as<std::string>());
+  argument.AddSingleArgument<bool>("timing_cache", options["timing_cache"].as<bool>());
+  argument.AddSingleArgument<std::string>("cache_dir", options["cache_dir"].as<std::string>());
   argument.AddSingleArgument<int>("max_pipeline_thread", 1);
 
   return argument;
@@ -85,20 +82,30 @@ void wait_for_result(std::vector<T>& results) {
 #if defined(USE_SMCV)
 
 inline std::shared_ptr<sm_image> cv_mat_to_sm_image(
-    const cxxopts::ParseResult& options, const std::shared_ptr<cv::Mat>& src,
-    sm_image_format image_format = sm_image_format_bgr_888) {
-  std::string config_extra_str;
-  if (options["backend_type"].as<std::string>() == "CANN") {
-    config_extra_str = R"("device_type": "CANN")";
-  }
+    const Argument& argument, const std::shared_ptr<cv::Mat>& src,
+    sm_image_format image_format = sm_image_format_bgr_888, int alignment = 16) {
+  auto device_input = argument.GetSingleArgument<bool>("device_input", false);
 
-  static AutoSMCV auto_smcv(R"({"module_name": "Resize"})", config_extra_str);
+  auto context = CreateContext(IMethod::GetContextType(argument), argument);
+  auto memory_pool =
+      context->allocator()->memory_pool(device_input ? DataLocation::kDevice : DataLocation::kHost);
 
-  auto dst = auto_smcv.MakeSMImage(src->rows, src->cols, image_format);
+  auto dst = std::shared_ptr<sm_image>(new sm_image{}, [memory_pool](sm_image* ptr) {
+    if (ptr != nullptr) {
+      memory_pool->free(ptr->data[0]);
+    }
+    delete ptr;
+  });
+
+  dst->channel = 3, dst->height = src->rows, dst->width = src->cols, dst->format = image_format;
+  dst->location = device_input ? sm_data_location_device : sm_data_location_host;
 
   if (image_format == sm_image_format_bgr_888) {
+    dst->stride = align_hi(dst->channel * dst->width, alignment);
+    dst->data[0] = static_cast<unsigned char*>(memory_pool->malloc(dst->height * dst->stride));
     for (int h = 0; h < dst->height; ++h) {
-      std::memcpy(dst->data[0] + h * dst->stride, src->ptr<uchar>(h), 3 * dst->width);
+      context->allocator()->write(3 * dst->width, src->ptr<uchar>(h),
+                                  dst->data[0] + h * dst->stride, context->stream());
     }
   } else if (image_format == sm_image_format_nv12) {
     cv::Mat src_nv12;
@@ -108,11 +115,17 @@ inline std::shared_ptr<sm_image> cv_mat_to_sm_image(
                              src_nv12.rowRange(src->rows * 5 / 4, src->rows * 3 / 2).clone()},
         cv::Mat(src->rows / 4, src->cols, CV_8UC2, src_nv12.data + src->rows * src_nv12.step));
 
+    dst->stride = align_hi(dst->width, alignment);
+    dst->data[0] =
+        static_cast<unsigned char*>(memory_pool->malloc(dst->height * dst->stride * 3 / 2));
+    dst->data[1] = dst->data[0] + dst->height * dst->stride;
     for (int h = 0; h < dst->height; ++h) {
-      std::memcpy(dst->data[0] + h * dst->stride, src_nv12.ptr<uchar>(h), dst->width);
+      context->allocator()->write(dst->width, src_nv12.ptr<uchar>(h),
+                                  dst->data[0] + h * dst->stride, context->stream());
     }
     for (int h = 0; h < dst->height / 2; ++h) {
-      std::memcpy(dst->data[1] + h * dst->stride, src_nv12.ptr<uchar>(dst->height + h), dst->width);
+      context->allocator()->write(dst->width, src_nv12.ptr<uchar>(dst->height + h),
+                                  dst->data[1] + h * dst->stride, context->stream());
     }
   }
 

@@ -30,59 +30,14 @@ namespace Algorithm {
 template <typename T>
 T shallow_crop(const T& src, const RectI& roi);
 
-#if defined(USE_SMCV)
-
-class AutoSMCV {
- public:
-  explicit AutoSMCV(const std::string& config_str, const std::string& config_extra_str = "") {
-    auto _config_str = config_str;
-    if (!config_extra_str.empty()) {
-      auto pos = _config_str.find_last_of('}');
-      _config_str.insert(pos, ", " + config_extra_str);
-    }
-    auto res = sm_create_handle(&sm_handle_, _config_str.c_str());
-    CHECK_EQ(res, sm_result_ok);
-  }
-  ~AutoSMCV() {
-    auto res = sm_destroy_handle(&sm_handle_);
-    CHECK_EQ(res, sm_result_ok);
-  }
-
-  template <typename F, typename... Args>
-  void Run(F func, Args&&... args) {
-    auto res = func(sm_handle_, args...);
-    CHECK_EQ(res, sm_result_ok);
-  }
-
-  std::shared_ptr<sm_image> MakeSMImage(int height, int width, sm_image_format image_format) const {
-    auto* image = new sm_image();
-    auto res = sm_create_image(sm_handle_, height, width, image_format, image);
-    CHECK_EQ(res, sm_result_ok);
-    return std::shared_ptr<sm_image>{image, [this](sm_image* image) {
-                                       auto res = sm_destroy_image(sm_handle_, image);
-                                       CHECK_EQ(res, sm_result_ok);
-                                       delete image;
-                                     }};
-  }
-
- private:
-  sm_handle_t sm_handle_ = nullptr;
-};
-
-inline DataLocation get_data_location(const sm_image& src) {
-  switch (src.location) {
-    case sm_data_location_device:
-      return DataLocation::kDevice;
-    default:
-      return DataLocation::kHost;
-  }
+template <typename T>
+T align_hi(T size, size_t align) {
+  return static_cast<T>((static_cast<size_t>(size) + align - 1) & ~(align - 1));
 }
-
-#endif
 
 template <typename T>
 T align_lo(T size, size_t align) {
-  return static_cast<size_t>(static_cast<size_t>(size) & ~(align - 1));
+  return static_cast<T>(static_cast<size_t>(size) & ~(align - 1));
 }
 
 class AutoProfiler {
@@ -242,6 +197,15 @@ class IMethod {
     }
   }
 
+  static std::string GetContextType(const Argument& argument) {
+    const auto& pipeline_type =
+        argument.GetSingleArgument<std::string>("pipeline_type", "Resize(SMCV|CPU)");
+    std::smatch match;
+    LOG_IF(FATAL, !std::regex_match(pipeline_type, match, std::regex(R"(^\w+\(\w+\|(\w+)\)$)")))
+        << "Unsupported pipeline type: " << pipeline_type;
+    return match[1].str();
+  }
+
  protected:
   virtual iexchange_sp PreProcess(const iexchange_sp& exchange) {
     CHECK_NOTNULL(exchange);
@@ -268,6 +232,15 @@ class IMethod {
 
 #if defined(USE_SMCV)
     if (!exchange->im_srcs.empty()) {
+      static auto get_data_location = [](const sm_image& src) {
+        switch (src.location) {
+          case sm_data_location_device:
+            return DataLocation::kDevice;
+          default:
+            return DataLocation::kHost;
+        }
+      };
+
       in_data = AllocateData<std::uint8_t>(exchange->batch_size * num_data,
                                            get_data_location(*exchange->im_srcs.back()));
       for (int n = 0; n < exchange->batch_size; ++n) {
@@ -308,15 +281,6 @@ class IMethod {
                                   memory_pool->free(ptr);
                                 }
                               });
-  }
-
-  static std::string GetContextType(const Argument& argument) {
-    const auto& pipeline_type =
-        argument.GetSingleArgument<std::string>("pipeline_type", "Resize(SMCV|CPU)");
-    std::smatch match;
-    LOG_IF(FATAL, !std::regex_match(pipeline_type, match, std::regex(R"(^\w+\(\w+\|(\w+)\)$)")))
-        << "Unsupported pipeline type: " << pipeline_type;
-    return match[1].str();
   }
 
   static int GetElementSize(const std::string& data_type) {

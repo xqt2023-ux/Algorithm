@@ -17,7 +17,7 @@ class ResizeSMCVCANN : public IResizePipeLine {
     resize_config_ = CANN_DVPP_CREATE(ResizeConfig);
     CHECK_NOTNULL(resize_config_);
   }
-  ~ResizeSMCVCANN() {
+  ~ResizeSMCVCANN() override {
     context_->switch_device();
     CANN_CHECK(acldvppDestroyChannel(channel_desc_.get()));
   }
