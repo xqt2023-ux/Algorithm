@@ -25,11 +25,11 @@ class LandmarkROTATE final : public ILandmarkMethod {
 
   Shadow::Network net_;
   VecInt in_shape_;
-  VecFloat threshold_, padding_value_;
   std::string in_str_, in_type_, in_format_, out_str_;
-  int in_h_, in_w_, left_alignment_, num_classes_, omega_, angle_range_, angle_offset_;
-  bool is_bgr_, keep_ratio_, align_center_;
+  int in_h_, in_w_, num_classes_, omega_, angle_range_, angle_offset_, left_alignment_;
+  bool keep_ratio_, align_center_;
   float nms_threshold_;
+  VecFloat threshold_;
 };
 
 }  // namespace Algorithm

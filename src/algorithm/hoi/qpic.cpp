@@ -22,26 +22,17 @@ HOIQPIC::HOIQPIC(const tron::MetaNetParam& meta_net_param, const Argument& argum
 
   argument_ = Argument(net_.GetArgument());
 
-  in_format_ = argument_.GetSingleArgument<std::string>("in_format", "");
-  threshold_ = argument_.GetSingleArgument<float>("threshold", 0.1f);
-  rel_correct_ = {{{0}, {2}}, {{0}, {1}}, {{0}, {1}}, {{0}, {4}}, {{0}, {3}}};
-  is_bgr_ = argument_.GetSingleArgument<bool>("is_bgr", false);
-  keep_ratio_ = argument_.GetSingleArgument<bool>("keep_ratio", false);
-  action_num_ = argument_.GetSingleArgument<int>("action_num", 3);
-  padding_value_ = argument_.GetRepeatedArgument<float>("padding_value");
-  if (padding_value_.empty()) {
-    padding_value_ = {0, 0, 0};
-  }
+  auto merged_argument = argument_.Merge(argument);
 
-  auto pipeline_argument = argument;
-  pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
-  pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
-  pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
-  pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
-  pipeline_argument.AddSingleArgument<std::string>("in_format", in_format_);
-  pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
-  SetPipeLine(CreatePipeLine(pipeline_argument, "Resize(OpenCV|CPU)"));
-  SetPipeLine([&pipeline_argument] { return CreatePipeLine(pipeline_argument); });
+  in_format_ = merged_argument.GetSingleArgument<std::string>("in_format", "");
+  threshold_ = merged_argument.GetSingleArgument<float>("threshold", 0.1f);
+  action_num_ = merged_argument.GetSingleArgument<int>("action_num", 3);
+  keep_ratio_ = merged_argument.GetSingleArgument<bool>("keep_ratio", false);
+
+  merged_argument.AddSingleArgument<std::string>("in_type", in_type_);
+  merged_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
+  SetPipeLine(CreatePipeLine(merged_argument, "Resize(OpenCV|CPU)"));
+  SetPipeLine([&merged_argument] { return CreatePipeLine(merged_argument); });
 }
 
 namespace {

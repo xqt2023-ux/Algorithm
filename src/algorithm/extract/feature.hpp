@@ -23,10 +23,8 @@ class ExtractFeature final : public IExtractMethod {
 
   Shadow::Network net_;
   VecInt in_shape_;
-  VecString categories_;
   std::string in_str_, in_type_, in_format_;
-  VecString out_str_;
-  bool is_bgr_;
+  VecString out_str_, categories_;
 };
 
 }  // namespace Algorithm

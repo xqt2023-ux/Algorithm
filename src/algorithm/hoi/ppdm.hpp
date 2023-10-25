@@ -28,13 +28,13 @@ class HOIPPDM final : public IHoiMethod {
 
   Shadow::Network net_;
   VecInt in_shape_;
-  VecFloat padding_value_;
-  std::vector<std::vector<VecInt>> rel_correct_;
-  float threshold_;
   std::string in_str_, in_type_, in_format_;
   VecString out_str_;
   int in_h_, in_w_, top_k_num_, action_num_;
-  bool is_bgr_, keep_ratio_;
+  bool keep_ratio_;
+  float threshold_;
+  std::vector<std::vector<VecInt>> rel_correct_ = {
+      {{0}, {2}}, {{0}, {1}}, {{0}, {1}}, {{0}, {4}}, {{0}, {3}}};
 };
 
 }  // namespace Algorithm

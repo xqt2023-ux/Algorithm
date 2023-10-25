@@ -26,35 +26,35 @@ LandmarkROTATE::LandmarkROTATE(const tron::MetaNetParam& meta_net_param, const A
   in_w_ = in_shape_[3];
 
   argument_ = Argument(net_.GetArgument());
-  num_classes_ = argument_.GetSingleArgument<int>("num_classes", 2);
-  omega_ = argument_.GetSingleArgument<int>("omega", 1);
-  angle_range_ = argument_.GetSingleArgument<int>("angle_range", 180);
-  angle_offset_ = argument_.GetSingleArgument<int>("angle_offset", 90);
 
-  in_format_ = argument_.GetSingleArgument<std::string>("in_format", "");
-  threshold_ = argument_.GetRepeatedArgument<float>("threshold");
-  nms_threshold_ = argument_.GetSingleArgument<float>("nms_threshold", 0.3f);
+  auto merged_argument = argument_.Merge(argument);
+
+  in_format_ = merged_argument.GetSingleArgument<std::string>("in_format", "");
+  num_classes_ = merged_argument.GetSingleArgument<int>("num_classes", 2);
+  threshold_ = merged_argument.GetRepeatedArgument<float>("threshold");
   if (threshold_.empty()) {
-    threshold_ = VecFloat(num_classes_, argument_.GetSingleArgument<float>("threshold", 0.6f));
+    threshold_ =
+        VecFloat(num_classes_, merged_argument.GetSingleArgument<float>("threshold", 0.6f));
   }
   CHECK_EQ(threshold_.size(), num_classes_);
-  is_bgr_ = argument_.GetSingleArgument<bool>("is_bgr", true);
-  keep_ratio_ = argument_.GetSingleArgument<bool>("keep_ratio", true);
-  align_center_ = argument_.GetSingleArgument<bool>("align_center", true);
-  padding_value_ = argument_.GetRepeatedArgument<float>("padding_value", {255.0f, 255.0f, 255.0f});
+  nms_threshold_ = merged_argument.GetSingleArgument<float>("nms_threshold", 0.3f);
+  omega_ = merged_argument.GetSingleArgument<int>("omega", 1);
+  angle_range_ = merged_argument.GetSingleArgument<int>("angle_range", 180);
+  angle_offset_ = merged_argument.GetSingleArgument<int>("angle_offset", 90);
+  keep_ratio_ = merged_argument.GetSingleArgument<bool>("keep_ratio", true);
+  align_center_ = merged_argument.GetSingleArgument<bool>("align_center", true);
+  left_alignment_ = merged_argument.GetSingleArgument<int>("left_alignment", 1);
 
-  left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 1);
-
-  auto pipeline_argument = argument;
-  pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
-  pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
-  pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
-  pipeline_argument.AddSingleArgument<bool>("align_center", align_center_);
-  pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
-  pipeline_argument.AddSingleArgument<std::string>("in_format", in_format_);
-  pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
-  SetPipeLine(CreatePipeLine(pipeline_argument, "Resize(OpenCV|CPU)"));
-  SetPipeLine([&pipeline_argument] { return CreatePipeLine(pipeline_argument); });
+  merged_argument.AddSingleArgument<std::string>("in_type", in_type_);
+  merged_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
+  if (!merged_argument.HasArgument("keep_ratio")) {
+    merged_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
+  }
+  if (!merged_argument.HasArgument("padding_value")) {
+    merged_argument.AddRepeatedArgument<float>("padding_value", {255.f, 255.f, 255.f});
+  }
+  SetPipeLine(CreatePipeLine(merged_argument, "Resize(OpenCV|CPU)"));
+  SetPipeLine([&merged_argument] { return CreatePipeLine(merged_argument); });
 }
 
 void LandmarkROTATE::AmendPolygons(const VecSizeI& im_sizes,

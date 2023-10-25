@@ -36,9 +36,9 @@ class IResizePipeLine : public IPipeLine {
     align_center_ = argument.GetSingleArgument<bool>("align_center", true);
     left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 1);
     padding_value_ = argument.GetRepeatedArgument<float>("padding_value", {0, 0, 0});
+    to_float_ = argument.GetSingleArgument<std::string>("in_type", "") == "float";
     in_format_ = argument.GetSingleArgument<std::string>("in_format", "");
     CHECK(!in_format_.empty());
-    to_float_ = argument.GetSingleArgument<bool>("to_float", true);
   }
 
   int NumOutput() const override { return 1; }

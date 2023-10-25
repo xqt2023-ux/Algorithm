@@ -25,28 +25,27 @@ LandmarkDBNET::LandmarkDBNET(const tron::MetaNetParam& meta_net_param, const Arg
 
   argument_ = Argument(net_.GetArgument());
 
-  in_format_ = argument_.GetSingleArgument<std::string>("in_format", "");
-  box_threshold_ = argument_.GetSingleArgument<float>("box_threshold", 0.5f);
-  pixel_threshold_ = argument_.GetSingleArgument<float>("pixel_threshold", 0.3f);
-  unclip_ratio_ = argument_.GetSingleArgument<float>("unclip_ratio", 1.8f);
-  min_size_ = argument_.GetSingleArgument<int>("min_size", 3);
-  is_bgr_ = argument_.GetSingleArgument<bool>("is_bgr", true);
-  keep_ratio_ = argument_.GetSingleArgument<bool>("keep_ratio", true);
-  align_center_ = argument_.GetSingleArgument<bool>("align_center", true);
-  padding_value_ = argument_.GetRepeatedArgument<float>("padding_value", {255.0f, 255.0f, 255.0f});
+  auto merged_argument = argument_.Merge(argument);
 
-  left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 1);
+  in_format_ = merged_argument.GetSingleArgument<std::string>("in_format", "");
+  box_threshold_ = merged_argument.GetSingleArgument<float>("box_threshold", 0.5f);
+  pixel_threshold_ = merged_argument.GetSingleArgument<float>("pixel_threshold", 0.3f);
+  unclip_ratio_ = merged_argument.GetSingleArgument<float>("unclip_ratio", 1.8f);
+  min_size_ = merged_argument.GetSingleArgument<int>("min_size", 3);
+  keep_ratio_ = merged_argument.GetSingleArgument<bool>("keep_ratio", true);
+  align_center_ = merged_argument.GetSingleArgument<bool>("align_center", true);
+  left_alignment_ = merged_argument.GetSingleArgument<int>("left_alignment", 1);
 
-  auto pipeline_argument = argument;
-  pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
-  pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
-  pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
-  pipeline_argument.AddSingleArgument<bool>("align_center", align_center_);
-  pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
-  pipeline_argument.AddSingleArgument<std::string>("in_format", in_format_);
-  pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
-  SetPipeLine(CreatePipeLine(pipeline_argument, "Resize(OpenCV|CPU)"));
-  SetPipeLine([&pipeline_argument] { return CreatePipeLine(pipeline_argument); });
+  merged_argument.AddSingleArgument<std::string>("in_type", in_type_);
+  merged_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
+  if (!merged_argument.HasArgument("keep_ratio")) {
+    merged_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
+  }
+  if (!merged_argument.HasArgument("padding_value")) {
+    merged_argument.AddRepeatedArgument<float>("padding_value", {255.f, 255.f, 255.f});
+  }
+  SetPipeLine(CreatePipeLine(merged_argument, "Resize(OpenCV|CPU)"));
+  SetPipeLine([&merged_argument] { return CreatePipeLine(merged_argument); });
 }
 
 namespace {

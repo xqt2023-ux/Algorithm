@@ -30,11 +30,11 @@ class DetectYOLO final : public IDetectMethod {
   VecInt in_shape_;
   std::string in_str_, in_type_, in_format_;
   VecString out_str_;
-  VecInt masks_;
-  VecFloat threshold_, anchors_, padding_value_;
-  int in_h_, in_w_, num_classes_, left_alignment_, version_;
+  int in_h_, in_w_, num_classes_, version_, left_alignment_;
+  bool keep_ratio_, align_center_;
   float nms_threshold_;
-  bool is_bgr_, keep_ratio_, align_center_;
+  VecInt masks_;
+  VecFloat threshold_, anchors_;
 };
 
 }  // namespace Algorithm

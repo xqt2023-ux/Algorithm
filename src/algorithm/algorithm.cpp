@@ -77,6 +77,20 @@ Argument::Argument(const Shadow::Argument& def) {
   impl_ = std::make_shared<ArgumentImpl>(static_cast<const ArgumentImpl&>(def));
 }
 
+Argument::Argument(const Argument& argument)
+    : impl_(std::make_shared<ArgumentImpl>(*argument.impl_)) {}
+
+Argument& Argument::operator=(const Argument& argument) {
+  if (&argument != this) {
+    impl_ = std::make_shared<ArgumentImpl>(*argument.impl_);
+  }
+  return *this;
+}
+
+Argument Argument::Merge(const Argument& argument, bool overwrite) {
+  return Argument(impl_->Merge(*argument.impl_, overwrite));
+}
+
 bool Argument::HasArgument(const std::string& name) const { return impl_->HasArgument(name); }
 
 #define INSTANTIATE_GET_ADD_ARGUMENT(T)                                                         \

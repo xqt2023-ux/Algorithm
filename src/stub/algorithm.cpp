@@ -66,6 +66,20 @@ template Argument::Argument(const tron::MetaNetParam&);
 template Argument::Argument(const tron::NetParam&);
 template Argument::Argument(const Shadow::Argument&);
 
+Argument::Argument(const Argument&) { ALGORITHM_STUB_IMPL; }
+
+Argument& Argument::operator=(const Argument& argument) {
+  if (&argument != this) {
+    ALGORITHM_STUB_IMPL;
+  }
+  return *this;
+}
+
+Argument Argument::Merge(const Argument&, bool) {
+  ALGORITHM_STUB_IMPL;
+  return {};
+}
+
 bool Argument::HasArgument(const std::string&) const {
   ALGORITHM_STUB_IMPL;
   return false;
@@ -81,7 +95,7 @@ bool Argument::HasArgument(const std::string&) const {
   std::vector<T> Argument::GetRepeatedArgument<T>(const std::string&, const std::vector<T>&) \
       const {                                                                                \
     ALGORITHM_STUB_IMPL;                                                                     \
-    return std::vector<T>{};                                                                 \
+    return {};                                                                               \
   }                                                                                          \
   template <>                                                                                \
   void Argument::AddSingleArgument<T>(const std::string&, const T&) {                        \

@@ -151,13 +151,19 @@ class Argument {
   template <typename T>
   explicit Argument(const T& def);
 
+  Argument(const Argument& argument);
+
+  Argument& operator=(const Argument& argument);
+
+  Argument Merge(const Argument& argument, bool overwrite = true);
+
   bool HasArgument(const std::string& name) const;
 
   template <typename T>
   T GetSingleArgument(const std::string& name, const T& default_value) const;
   template <typename T>
   std::vector<T> GetRepeatedArgument(const std::string& name,
-                                     const std::vector<T>& default_value = std::vector<T>()) const;
+                                     const std::vector<T>& default_value = {}) const;
 
   template <typename T>
   void AddSingleArgument(const std::string& name, const T& value);

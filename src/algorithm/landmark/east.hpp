@@ -27,9 +27,9 @@ class LandmarkEAST final : public ILandmarkMethod {
   VecInt in_shape_;
   std::string in_str_, in_type_, in_format_, out_str_;
   int in_h_, in_w_, left_alignment_;
-  bool is_bgr_, keep_ratio_, align_center_, use_keypoint_;
+  bool keep_ratio_, align_center_, use_keypoint_;
   float box_threshold_, mean_threshold_;
-  std::vector<float> heatmap_peak_threshold_;
+  VecFloat heatmap_peak_threshold_;
 };
 
 }  // namespace Algorithm

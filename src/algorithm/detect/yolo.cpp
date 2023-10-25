@@ -21,42 +21,41 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param, const Argument&
 
   argument_ = Argument(net_.GetArgument());
 
-  in_format_ = argument_.GetSingleArgument<std::string>("in_format", "");
-  num_classes_ = argument_.GetSingleArgument<int>("num_classes", 80);
-  threshold_ = argument_.GetRepeatedArgument<float>("threshold");
-  if (threshold_.empty()) {
-    threshold_ = VecFloat(num_classes_, argument_.GetSingleArgument<float>("threshold", 0.3f));
-  }
-  nms_threshold_ = argument_.GetSingleArgument<float>("nms_threshold", 0.3f);
-  version_ = argument_.GetSingleArgument<int>("version", 5);
-  masks_ = argument_.GetRepeatedArgument<int>("masks");
-  anchors_ = argument_.GetRepeatedArgument<float>("anchors");
-  is_bgr_ = argument_.GetSingleArgument<bool>("is_bgr", false);
-  keep_ratio_ = argument_.GetSingleArgument<bool>("keep_ratio", true);
-  align_center_ = argument_.GetSingleArgument<bool>("align_center", true);
-  if (version_ == 5) {
-    padding_value_ = argument_.GetRepeatedArgument<float>("padding_value", {114.f, 114.f, 114.f});
-  } else {
-    padding_value_ =
-        argument_.GetRepeatedArgument<float>("padding_value", {103.53f, 116.28f, 123.675f});
-  }
+  auto merged_argument = argument_.Merge(argument);
 
+  in_format_ = merged_argument.GetSingleArgument<std::string>("in_format", "");
+  num_classes_ = merged_argument.GetSingleArgument<int>("num_classes", 80);
+  threshold_ = merged_argument.GetRepeatedArgument<float>("threshold");
+  if (threshold_.empty()) {
+    threshold_ =
+        VecFloat(num_classes_, merged_argument.GetSingleArgument<float>("threshold", 0.3f));
+  }
   CHECK_EQ(threshold_.size(), num_classes_);
+  nms_threshold_ = merged_argument.GetSingleArgument<float>("nms_threshold", 0.3f);
+  version_ = merged_argument.GetSingleArgument<int>("version", 5);
+  masks_ = merged_argument.GetRepeatedArgument<int>("masks");
+  anchors_ = merged_argument.GetRepeatedArgument<float>("anchors");
+  keep_ratio_ = merged_argument.GetSingleArgument<bool>("keep_ratio", true);
+  align_center_ = merged_argument.GetSingleArgument<bool>("align_center", true);
+  left_alignment_ = merged_argument.GetSingleArgument<int>("left_alignment", 1);
+
   CHECK_EQ(out_str_.size(), masks_.size());
   CHECK_EQ(anchors_.size(), 2 * std::accumulate(masks_.begin(), masks_.end(), 0));
 
-  left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 1);
-
-  auto pipeline_argument = argument;
-  pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
-  pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
-  pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
-  pipeline_argument.AddSingleArgument<bool>("align_center", align_center_);
-  pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
-  pipeline_argument.AddSingleArgument<std::string>("in_format", in_format_);
-  pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
-  SetPipeLine(CreatePipeLine(pipeline_argument, "Resize(OpenCV|CPU)"));
-  SetPipeLine([&pipeline_argument] { return CreatePipeLine(pipeline_argument); });
+  merged_argument.AddSingleArgument<std::string>("in_type", in_type_);
+  merged_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
+  if (!merged_argument.HasArgument("keep_ratio")) {
+    merged_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
+  }
+  if (!merged_argument.HasArgument("padding_value")) {
+    if (version_ == 5) {
+      merged_argument.AddRepeatedArgument<float>("padding_value", {114.f, 114.f, 114.f});
+    } else {
+      merged_argument.AddRepeatedArgument<float>("padding_value", {103.53f, 116.28f, 123.675f});
+    }
+  }
+  SetPipeLine(CreatePipeLine(merged_argument, "Resize(OpenCV|CPU)"));
+  SetPipeLine([&merged_argument] { return CreatePipeLine(merged_argument); });
 }
 
 void DetectYOLO::AmendBoxes(const VecSizeI& im_sizes, std::vector<VecBoxF>* Gboxes) const {

@@ -23,38 +23,37 @@ DetectGeneral::DetectGeneral(const tron::MetaNetParam& meta_net_param, const Arg
 
   argument_ = Argument(net_.GetArgument());
 
-  in_format_ = argument_.GetSingleArgument<std::string>("in_format", "");
-  num_classes_ = argument_.GetSingleArgument<int>("num_classes", 80);
-  threshold_ = argument_.GetRepeatedArgument<float>("threshold");
+  auto merged_argument = argument_.Merge(argument);
+
+  in_format_ = merged_argument.GetSingleArgument<std::string>("in_format", "");
+  num_classes_ = merged_argument.GetSingleArgument<int>("num_classes", 80);
+  threshold_ = merged_argument.GetRepeatedArgument<float>("threshold");
   if (threshold_.empty()) {
-    threshold_ = VecFloat(num_classes_, argument_.GetSingleArgument<float>("threshold", 0.2f));
+    threshold_ =
+        VecFloat(num_classes_, merged_argument.GetSingleArgument<float>("threshold", 0.2f));
   }
   CHECK_EQ(threshold_.size(), num_classes_);
-  nms_threshold_ = argument_.GetSingleArgument<float>("nms_threshold", 0.3f);
-  const auto& ignored_labels = argument_.GetRepeatedArgument<int>("ignored_labels");
+  nms_threshold_ = merged_argument.GetSingleArgument<float>("nms_threshold", 0.3f);
+  const auto& ignored_labels = merged_argument.GetRepeatedArgument<int>("ignored_labels");
   ignored_labels_.insert(ignored_labels.begin(), ignored_labels.end());
-  output_max_score_ = argument_.GetSingleArgument<bool>("output_max_score", false);
-  output_object_score_ = argument_.GetSingleArgument<bool>("output_object_score", false);
-  output_min_max_box_ = argument_.GetSingleArgument<bool>("output_min_max_box", true);
-  output_normalized_box_ = argument_.GetSingleArgument<bool>("output_normalized_box", false);
-  is_bgr_ = argument_.GetSingleArgument<bool>("is_bgr", true);
-  keep_ratio_ = argument_.GetSingleArgument<bool>("keep_ratio", true);
-  align_center_ = argument_.GetSingleArgument<bool>("align_center", true);
-  padding_value_ =
-      argument_.GetRepeatedArgument<float>("padding_value", {103.53f, 116.28f, 123.675f});
+  output_max_score_ = merged_argument.GetSingleArgument<bool>("output_max_score", false);
+  output_object_score_ = merged_argument.GetSingleArgument<bool>("output_object_score", false);
+  output_min_max_box_ = merged_argument.GetSingleArgument<bool>("output_min_max_box", true);
+  output_normalized_box_ = merged_argument.GetSingleArgument<bool>("output_normalized_box", false);
+  keep_ratio_ = merged_argument.GetSingleArgument<bool>("keep_ratio", true);
+  align_center_ = merged_argument.GetSingleArgument<bool>("align_center", true);
+  left_alignment_ = merged_argument.GetSingleArgument<int>("left_alignment", 1);
 
-  left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 1);
-
-  auto pipeline_argument = argument;
-  pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
-  pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
-  pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
-  pipeline_argument.AddSingleArgument<bool>("align_center", align_center_);
-  pipeline_argument.AddRepeatedArgument<float>("padding_value", padding_value_);
-  pipeline_argument.AddSingleArgument<std::string>("in_format", in_format_);
-  pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
-  SetPipeLine(CreatePipeLine(pipeline_argument, "Resize(OpenCV|CPU)"));
-  SetPipeLine([&pipeline_argument] { return CreatePipeLine(pipeline_argument); });
+  merged_argument.AddSingleArgument<std::string>("in_type", in_type_);
+  merged_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
+  if (!merged_argument.HasArgument("keep_ratio")) {
+    merged_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
+  }
+  if (!merged_argument.HasArgument("padding_value")) {
+    merged_argument.AddRepeatedArgument<float>("padding_value", {103.53f, 116.28f, 123.675f});
+  }
+  SetPipeLine(CreatePipeLine(merged_argument, "Resize(OpenCV|CPU)"));
+  SetPipeLine([&merged_argument] { return CreatePipeLine(merged_argument); });
 }
 
 void DetectGeneral::AmendBoxes(const VecSizeI& im_sizes, std::vector<VecBoxF>* Gboxes) const {

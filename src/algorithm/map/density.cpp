@@ -20,16 +20,14 @@ MapDensity::MapDensity(const tron::MetaNetParam& meta_net_param, const Argument&
 
   argument_ = Argument(net_.GetArgument());
 
-  in_format_ = argument_.GetSingleArgument<std::string>("in_format", "");
-  is_bgr_ = argument_.GetSingleArgument<bool>("is_bgr", true);
+  auto merged_argument = argument_.Merge(argument);
 
-  auto pipeline_argument = argument;
-  pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
-  pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
-  pipeline_argument.AddSingleArgument<std::string>("in_format", in_format_);
-  pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
-  SetPipeLine(CreatePipeLine(pipeline_argument, "Resize(OpenCV|CPU)"));
-  SetPipeLine([&pipeline_argument] { return CreatePipeLine(pipeline_argument); });
+  in_format_ = merged_argument.GetSingleArgument<std::string>("in_format", "");
+
+  merged_argument.AddSingleArgument<std::string>("in_type", in_type_);
+  merged_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
+  SetPipeLine(CreatePipeLine(merged_argument, "Resize(OpenCV|CPU)"));
+  SetPipeLine([&merged_argument] { return CreatePipeLine(merged_argument); });
 }
 
 iexchange_sp MapDensity::ForwardProcess(const iexchange_sp& exchange) {

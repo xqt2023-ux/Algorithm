@@ -25,26 +25,27 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param, const Argum
 
   argument_ = Argument(net_.GetArgument());
 
-  in_format_ = argument_.GetSingleArgument<std::string>("in_format", "");
-  heatmap_peak_threshold_ = argument_.GetRepeatedArgument<float>("heatmap_peak_thresh", {});
-  use_keypoint_ = argument_.GetSingleArgument<bool>("use_keypoint", false);
-  box_threshold_ = argument_.GetSingleArgument<float>("box_threshold", 0.2f);
-  mean_threshold_ = argument_.GetSingleArgument<float>("mean_threshold", 0.1f);
-  is_bgr_ = argument_.GetSingleArgument<bool>("is_bgr", false);
-  keep_ratio_ = argument_.GetSingleArgument<bool>("keep_ratio", true);
-  align_center_ = argument_.GetSingleArgument<bool>("align_center", false);
+  auto merged_argument = argument_.Merge(argument);
 
-  left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 1);
+  in_format_ = merged_argument.GetSingleArgument<std::string>("in_format", "");
+  heatmap_peak_threshold_ = merged_argument.GetRepeatedArgument<float>("heatmap_peak_thresh");
+  use_keypoint_ = merged_argument.GetSingleArgument<bool>("use_keypoint", false);
+  box_threshold_ = merged_argument.GetSingleArgument<float>("box_threshold", 0.2f);
+  mean_threshold_ = merged_argument.GetSingleArgument<float>("mean_threshold", 0.1f);
+  keep_ratio_ = merged_argument.GetSingleArgument<bool>("keep_ratio", true);
+  align_center_ = merged_argument.GetSingleArgument<bool>("align_center", false);
+  left_alignment_ = merged_argument.GetSingleArgument<int>("left_alignment", 1);
 
-  auto pipeline_argument = argument;
-  pipeline_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
-  pipeline_argument.AddSingleArgument<bool>("is_bgr", is_bgr_);
-  pipeline_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
-  pipeline_argument.AddSingleArgument<bool>("align_center", align_center_);
-  pipeline_argument.AddSingleArgument<std::string>("in_format", in_format_);
-  pipeline_argument.AddSingleArgument<bool>("to_float", in_type_ == "float");
-  SetPipeLine(CreatePipeLine(pipeline_argument, "Resize(OpenCV|CPU)"));
-  SetPipeLine([&pipeline_argument] { return CreatePipeLine(pipeline_argument); });
+  merged_argument.AddSingleArgument<std::string>("in_type", in_type_);
+  merged_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
+  if (!merged_argument.HasArgument("keep_ratio")) {
+    merged_argument.AddSingleArgument<bool>("keep_ratio", keep_ratio_);
+  }
+  if (!merged_argument.HasArgument("align_center")) {
+    merged_argument.AddSingleArgument<bool>("align_center", align_center_);
+  }
+  SetPipeLine(CreatePipeLine(merged_argument, "Resize(OpenCV|CPU)"));
+  SetPipeLine([&merged_argument] { return CreatePipeLine(merged_argument); });
 }
 
 namespace {

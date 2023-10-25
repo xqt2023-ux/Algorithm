@@ -24,7 +24,6 @@ class MapDensity final : public IMapMethod {
   Shadow::Network net_;
   VecInt in_shape_;
   std::string in_str_, in_type_, in_format_, out_str_;
-  bool is_bgr_;
 };
 
 }  // namespace Algorithm
