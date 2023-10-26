@@ -34,7 +34,6 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param, const Argum
   mean_threshold_ = merged_argument.GetSingleArgument<float>("mean_threshold", 0.1f);
   keep_ratio_ = merged_argument.GetSingleArgument<bool>("keep_ratio", true);
   align_center_ = merged_argument.GetSingleArgument<bool>("align_center", false);
-  left_alignment_ = merged_argument.GetSingleArgument<int>("left_alignment", 1);
 
   merged_argument.AddSingleArgument<std::string>("in_type", in_type_);
   merged_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
@@ -46,6 +45,8 @@ LandmarkEAST::LandmarkEAST(const tron::MetaNetParam& meta_net_param, const Argum
   }
   SetPipeLine(CreatePipeLine(merged_argument, "Resize(OpenCV|CPU)"));
   SetPipeLine([&merged_argument] { return CreatePipeLine(merged_argument); });
+
+  left_alignment_ = merged_argument.GetSingleArgument<int>("left_alignment", 1);
 }
 
 namespace {

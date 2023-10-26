@@ -26,15 +26,14 @@ void bgr_to_yuv(const float* bgr, std::uint8_t* yuv) {
       255.f));
 }
 
-class IResizePipeLine : public IPipeLine {
+class ICommonPipeLine : public IPipeLine {
  public:
-  explicit IResizePipeLine(const Argument& argument) {
+  explicit ICommonPipeLine(const Argument& argument) {
     const auto& in_shape = argument.GetRepeatedArgument<int>("in_shape");
     height_ = in_shape[2], width_ = in_shape[3];
     is_bgr_ = argument.GetSingleArgument<bool>("is_bgr", true);
     keep_ratio_ = argument.GetSingleArgument<bool>("keep_ratio", false);
     align_center_ = argument.GetSingleArgument<bool>("align_center", true);
-    left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 1);
     padding_value_ = argument.GetRepeatedArgument<float>("padding_value", {0, 0, 0});
     to_float_ = argument.GetSingleArgument<std::string>("in_type", "") == "float";
     in_format_ = argument.GetSingleArgument<std::string>("in_format", "");
@@ -44,7 +43,7 @@ class IResizePipeLine : public IPipeLine {
   int NumOutput() const override { return 1; }
 
  protected:
-  int height_, width_, left_alignment_;
+  int height_, width_;
   bool is_bgr_, keep_ratio_, align_center_, to_float_;
   std::string in_format_;
   VecFloat padding_value_;

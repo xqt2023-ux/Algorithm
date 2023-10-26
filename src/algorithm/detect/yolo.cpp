@@ -37,7 +37,6 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param, const Argument&
   anchors_ = merged_argument.GetRepeatedArgument<float>("anchors");
   keep_ratio_ = merged_argument.GetSingleArgument<bool>("keep_ratio", true);
   align_center_ = merged_argument.GetSingleArgument<bool>("align_center", true);
-  left_alignment_ = merged_argument.GetSingleArgument<int>("left_alignment", 1);
 
   CHECK_EQ(out_str_.size(), masks_.size());
   CHECK_EQ(anchors_.size(), 2 * std::accumulate(masks_.begin(), masks_.end(), 0));
@@ -56,6 +55,8 @@ DetectYOLO::DetectYOLO(const tron::MetaNetParam& meta_net_param, const Argument&
   }
   SetPipeLine(CreatePipeLine(merged_argument, "Resize(OpenCV|CPU)"));
   SetPipeLine([&merged_argument] { return CreatePipeLine(merged_argument); });
+
+  left_alignment_ = merged_argument.GetSingleArgument<int>("left_alignment", 1);
 }
 
 void DetectYOLO::AmendBoxes(const VecSizeI& im_sizes, std::vector<VecBoxF>* Gboxes) const {

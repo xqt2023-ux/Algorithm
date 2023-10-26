@@ -1,5 +1,5 @@
-#ifndef SRC_PIPELINES_METAX_COMMON_H_
-#define SRC_PIPELINES_METAX_COMMON_H_
+#ifndef SRC_PIPELINES_METAX_COMMON_HPP_
+#define SRC_PIPELINES_METAX_COMMON_HPP_
 
 #include <memory>
 
@@ -37,4 +37,4 @@ auto metax_create_memory_pool() -> std::unique_ptr<MemoryPool>;
 
 }  // namespace Algorithm
 
-#endif  // ifndef SRC_PIPELINES_METAX_COMMON_H_
+#endif  // SRC_PIPELINES_METAX_COMMON_HPP_

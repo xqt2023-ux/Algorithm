@@ -42,7 +42,6 @@ DetectGeneral::DetectGeneral(const tron::MetaNetParam& meta_net_param, const Arg
   output_normalized_box_ = merged_argument.GetSingleArgument<bool>("output_normalized_box", false);
   keep_ratio_ = merged_argument.GetSingleArgument<bool>("keep_ratio", true);
   align_center_ = merged_argument.GetSingleArgument<bool>("align_center", true);
-  left_alignment_ = merged_argument.GetSingleArgument<int>("left_alignment", 1);
 
   merged_argument.AddSingleArgument<std::string>("in_type", in_type_);
   merged_argument.AddRepeatedArgument<int>("in_shape", in_shape_);
@@ -54,6 +53,8 @@ DetectGeneral::DetectGeneral(const tron::MetaNetParam& meta_net_param, const Arg
   }
   SetPipeLine(CreatePipeLine(merged_argument, "Resize(OpenCV|CPU)"));
   SetPipeLine([&merged_argument] { return CreatePipeLine(merged_argument); });
+
+  left_alignment_ = merged_argument.GetSingleArgument<int>("left_alignment", 1);
 }
 
 void DetectGeneral::AmendBoxes(const VecSizeI& im_sizes, std::vector<VecBoxF>* Gboxes) const {

@@ -2,9 +2,9 @@
 
 namespace Algorithm {
 
-class ResizeSMCVCANN : public IResizePipeLine {
+class ResizeSMCVCANN : public ICommonPipeLine {
  public:
-  explicit ResizeSMCVCANN(const Argument& argument) : IResizePipeLine(argument) {
+  explicit ResizeSMCVCANN(const Argument& argument) : ICommonPipeLine(argument) {
     context_ = CreateContext("CANN", argument);
 
     channel_desc_ = CANN_DVPP_CREATE(ChannelDesc);
@@ -16,19 +16,24 @@ class ResizeSMCVCANN : public IResizePipeLine {
     CHECK_NOTNULL(output_pic_desc_);
     resize_config_ = CANN_DVPP_CREATE(ResizeConfig);
     CHECK_NOTNULL(resize_config_);
+
+    left_alignment_ = argument.GetSingleArgument<int>("left_alignment", 16);
+    if (!argument.HasArgument("left_alignment")) {
+      const_cast<Argument&>(argument).AddSingleArgument<int>("left_alignment", left_alignment_);
+    }
   }
   ~ResizeSMCVCANN() override {
     context_->switch_device();
     CANN_CHECK(acldvppDestroyChannel(channel_desc_.get()));
   }
 
-  std::string Name() const override { return "ResizeSMCVCANN"; }
+  std::string Name() const override { return "Resize(SMCV|CANN)"; }
 
   int NumInput() const override { return 2; }
 
   void Run(const std::vector<const void*> inputs, std::vector<void*> outputs) override {
-    CHECK_EQ(inputs.size(), NumInput());
-    CHECK_EQ(outputs.size(), NumOutput());
+    CHECK_EQ(static_cast<int>(inputs.size()), NumInput());
+    CHECK_EQ(static_cast<int>(outputs.size()), NumOutput());
 
     const auto& im_src = *static_cast<const sm_image*>(inputs[0]);
     sm_image im_dst{3, height_, width_, width_, im_src.format};
@@ -189,8 +194,8 @@ class ResizeSMCVCANN : public IResizePipeLine {
     }
   }
 
+  int left_alignment_;
   std::shared_ptr<IContext> context_ = nullptr;
-
   std::shared_ptr<acldvppChannelDesc> channel_desc_ = nullptr;
   std::shared_ptr<acldvppPicDesc> input_pic_desc_ = nullptr;
   std::shared_ptr<acldvppPicDesc> output_pic_desc_ = nullptr;

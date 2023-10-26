@@ -24,9 +24,9 @@ using PoolMemPtr = std::unique_ptr<void, MemoryPoolFree>;
 
 }  // namespace
 
-class MetaXPipeLine : public IResizePipeLine {
+class MetaXPipeLine : public ICommonPipeLine {
  public:
-  explicit MetaXPipeLine(const Argument& argument) : IResizePipeLine(argument) {
+  explicit MetaXPipeLine(const Argument& argument) : ICommonPipeLine(argument) {
     CHECK(!to_float_);
     for (auto i = 0u; i != padding_value_.size(); ++i) {
       pad_val_u8_[i] = std::round(padding_value_[i]);
@@ -34,7 +34,7 @@ class MetaXPipeLine : public IResizePipeLine {
     memory_pool_ = metax_create_memory_pool();
   }
 
-  std::string Name() const override { return "SMCVMetaXPipeLine"; }
+  std::string Name() const override { return "Resize(SMCV|MetaX)"; }
 
   int NumInput() const override { return 2; }
 
@@ -112,8 +112,8 @@ auto create_bgr_p_aligned(IMemoryPool& pool, int width, int height)
 }
 
 void MetaXPipeLine::Run(const std::vector<const void*> inputs, std::vector<void*> outputs) {
-  CHECK_EQ(inputs.size(), NumInput());
-  CHECK_EQ(outputs.size(), NumOutput());
+  CHECK_EQ(static_cast<int>(inputs.size()), NumInput());
+  CHECK_EQ(static_cast<int>(outputs.size()), NumOutput());
 
   auto im_src = *static_cast<sm_image const*>(inputs[0]);
   CHECK_NOTNULL(im_src.data[0]);
@@ -158,5 +158,101 @@ void MetaXPipeLine::Run(const std::vector<const void*> inputs, std::vector<void*
 
   MX_CHECK(mcStreamSynchronize(stream));
 }
+
+}  // namespace Algorithm
+
+namespace Algorithm {
+
+struct SmcvDestroy {
+  auto operator()(sm_handle_t handle) const noexcept -> void { sm_destroy_handle(&handle); }
+};
+using Smcv = std::unique_ptr<sm_handle_body, SmcvDestroy>;
+
+class TrafficLightSMCVMetaX : public ICommonPipeLine {
+ public:
+  TrafficLightSMCVMetaX(const Argument& argument) : ICommonPipeLine(argument) {
+    resize_shape_ = argument.GetRepeatedArgument<int>("resize", {40, 40});
+    CHECK_EQ(resize_shape_.size(), 2);
+
+    auto smcv = sm_handle_t();
+    {
+      auto err = sm_create_handle(
+          &smcv,
+          R"({"module_name": "CropResizeRotatePad", "device_type": "MetaX", "acc_type": "Base", "use_memory_pool": true})");
+      CHECK_EQ(err, sm_result_ok);
+    }
+    smcv_.reset(smcv);
+  }
+
+ public:
+  std::string Name() const override { return "TrafficLight(SMCV|MetaX)"; }
+
+  int NumInput() const override { return 2; }
+
+  void Run(const std::vector<const void*> inputs, std::vector<void*> outputs) override {
+    CHECK_EQ(static_cast<int>(inputs.size()), NumInput());
+    CHECK_EQ(static_cast<int>(outputs.size()), NumOutput());
+
+    auto const im_src = *static_cast<sm_image const*>(inputs[0]);
+    // auto const stream = const_cast<void *>(inputs[1]);
+
+    CHECK_NOTNULL(im_src.data[0]);
+    CHECK(im_src.format == sm_image_format_nv12);
+    constexpr auto metax_nv12_align = 4;
+    CHECK(im_src.stride % metax_nv12_align == 0);
+
+    auto rotate_type =
+        im_src.width < im_src.height ? sm_rotate_type_clockwise_270 : sm_rotate_type_clockwise_0;
+    auto scale_w = width_ / static_cast<float>(resize_shape_[0]);
+    auto scale_h = height_ / static_cast<float>(resize_shape_[1]);
+    if (rotate_type == sm_rotate_type_clockwise_270) {
+      std::swap(scale_w, scale_h);
+    }
+    auto roi = sm_rect_i();
+    roi.w = static_cast<int>(im_src.width * scale_w);
+    roi.h = static_cast<int>(im_src.height * scale_h);
+    roi.x = (im_src.width - roi.w) / 2;
+    roi.y = (im_src.height - roi.h) / 2;
+
+    auto out = sm_image();
+    out.width = width_;
+    out.height = height_;
+    out.stride = out.width;
+    out.format = sm_image_format_bgr_p;
+    out.channel = 3;
+    out.location = sm_data_location_device;
+    out.data[0] = static_cast<uint8_t*>(outputs[0]);
+    out.data[1] = out.data[0] + out.stride * out.height;
+    out.data[2] = out.data[1] + out.stride * out.height;
+    auto im_dst_buf = sm_image();
+    auto im_dst = out;
+    constexpr auto metax_bgr_p_align = 32;
+    if (im_dst.stride % metax_bgr_p_align != 0) {
+      auto err = sm_create_image(smcv_.get(), im_dst.height, im_dst.width, sm_image_format_bgr_p,
+                                 &im_dst_buf);
+      CHECK_EQ(err, sm_result_ok);
+      im_dst = im_dst_buf;
+    }
+    auto pad_val = std::array<uint8_t, SMCV_MAX_CHANNEL_NUM>();
+    {
+      auto err = sm_vision_crop_resize_rotate_pad(smcv_.get(), &im_src, &im_dst, roi,
+                                                  sm_inter_type_nearest, rotate_type, 0, 0, 0, 0,
+                                                  sm_border_type_constant, pad_val.data());
+      CHECK_EQ(err, sm_result_ok);
+    }
+
+    if (im_dst_buf.data[0] != nullptr) {
+      auto err = sm_copy_image(smcv_.get(), &im_dst, &out);
+      CHECK_EQ(err, sm_result_ok);
+      sm_destroy_image(smcv_.get(), &im_dst_buf);
+    }
+  }
+
+ private:
+  std::vector<int> resize_shape_;
+  Smcv smcv_;
+};
+
+REGISTER_PIPELINE_SMCV(TrafficLight, MetaX, MetaXPipeLine);
 
 }  // namespace Algorithm
