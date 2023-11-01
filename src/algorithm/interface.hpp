@@ -83,6 +83,7 @@ class IMethod {
  public:
   explicit IMethod(const Argument& argument) {
     max_batch_size_ = argument.GetSingleArgument<int>("max_batch_size", max_batch_size_);
+    CHECK_GT(max_batch_size_, 0);
     worker_ = std::make_shared<Worker>(argument.GetSingleArgument<int>("max_pipeline_thread", 0));
     parallel_ =
         CreateParallel(argument.GetSingleArgument<std::string>("parallel_type", "ThreadPool"),
@@ -91,8 +92,6 @@ class IMethod {
     runner_ = std::make_shared<Runner<iexchange_sp>>(argument);
   }
   virtual ~IMethod() = default;
-
-  virtual bool SupportExternalPipeLine() const { return true; }
 
   void SetPipeLine(const PipeLineCreator& pipeline_creator) {
     std::vector<std::shared_ptr<IPipeLine>> pipelines;
@@ -221,7 +220,7 @@ class IMethod {
     std::shared_ptr<std::uint8_t> in_data = nullptr;
 
     if (!exchange->im_mats.empty()) {
-      in_data = AllocateData<std::uint8_t>(exchange->batch_size * num_data, DataLocation::kHost);
+      in_data = AllocateData<std::uint8_t>(max_batch_size_ * num_data, DataLocation::kHost);
       for (int n = 0; n < exchange->batch_size; ++n) {
         worker_->enqueue([](const std::shared_ptr<IPipeLine>& pipeline, const cv::Mat& im_mat,
                             void* data) { pipeline->Run({&im_mat}, {data}); },
@@ -241,7 +240,7 @@ class IMethod {
         }
       };
 
-      in_data = AllocateData<std::uint8_t>(exchange->batch_size * num_data,
+      in_data = AllocateData<std::uint8_t>(max_batch_size_ * num_data,
                                            get_data_location(*exchange->im_srcs.back()));
       for (int n = 0; n < exchange->batch_size; ++n) {
         worker_->enqueue(
@@ -348,14 +347,10 @@ class IModule {
   virtual ~IModule() { method_->StopRunner(); }
 
   void SetPipeLine(const PipeLineCreator& pipeline_creator) {
-    CHECK(method_->SupportExternalPipeLine()) << "External pipeline is not supported";
     method_->SetPipeLine(pipeline_creator);
   }
 
-  void SetPipeLine(const std::shared_ptr<IPipeLine>& pipeline) {
-    CHECK(method_->SupportExternalPipeLine()) << "External pipeline is not supported";
-    method_->SetPipeLine(pipeline);
-  }
+  void SetPipeLine(const std::shared_ptr<IPipeLine>& pipeline) { method_->SetPipeLine(pipeline); }
 
   void SetProfiler(const std::shared_ptr<IProfiler>& profiler) {
     CHECK_NOTNULL(profiler);
