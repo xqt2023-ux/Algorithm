@@ -8,7 +8,6 @@
 #include "pipeline.hpp"
 #include "profiler.hpp"
 #include "runner.hpp"
-#include "version.hpp"
 #include "worker.hpp"
 
 #include "common/common.hpp"

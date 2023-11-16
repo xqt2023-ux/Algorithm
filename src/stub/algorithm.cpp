@@ -33,6 +33,8 @@ class sm_image;
 
 namespace Algorithm {
 
+void Version(std::string&, std::string&) { ALGORITHM_STUB_IMPL; }
+
 bool ReadBinaryFile(const std::string&, std::vector<char>*) {
   ALGORITHM_STUB_IMPL;
   return false;

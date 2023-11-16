@@ -1,4 +1,5 @@
 #include "algorithm.hpp"
+#include "version.hpp"
 
 #include "common/common.hpp"
 #include "common/io.hpp"
@@ -11,6 +12,10 @@
 #include <fstream>
 
 namespace Algorithm {
+
+void Version(std::string& str, std::string& hash) {
+  str = ALGORITHM_VERSION_STRING, hash = ALGORITHM_VERSION_HASH;
+}
 
 bool ReadBinaryFile(const std::string& binary_file, std::vector<char>* binary_data) {
   std::ifstream ifs(binary_file, std::ios::binary);

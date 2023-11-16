@@ -144,13 +144,19 @@ class Argument {
   template <typename T>
   explicit Argument(const T& def);
 
+  Argument(const Argument& argument);
+
+  Argument& operator=(const Argument& argument);
+
+  Argument Merge(const Argument& argument, bool overwrite = true);
+
   bool HasArgument(const std::string& name) const;
 
   template <typename T>
   T GetSingleArgument(const std::string& name, const T& default_value) const;
   template <typename T>
   std::vector<T> GetRepeatedArgument(const std::string& name,
-                                     const std::vector<T>& default_value = std::vector<T>()) const;
+                                     const std::vector<T>& default_value = {}) const;
 
   template <typename T>
   void AddSingleArgument(const std::string& name, const T& value);
@@ -194,6 +200,12 @@ class IProfiler {
 ```
 
 ## 帮助函数定义
+
+### 获得版本信息
+
+```c++
+void Version(std::string& str, std::string& hash);
+```
 
 ### 二进制数据读取
 
@@ -324,7 +336,7 @@ python setup.py install
  - 所有方法均支持如下参数:
    - `enable_profiler`: 打开性能测试
    - `net_id`: 模型id
-   - `method`: 模型方法，比如分类的 `classify`，检测的 `ssd` 或者 `yolo`
+   - `method`: 模型方法，比如分类的 `classify`，检测的 `general` 等
    - `backend_type`: 后端推理引擎，比如 `Native`
    - `device_id`: 推理设备id
    - `max_batch_size`: 推理支持的最大 `batch_size`
@@ -380,7 +392,7 @@ result = module.run(data=[cv2.imread('cat.jpg')])
 ### 内置属性和帮助函数
 
 ```python
-# 查看版本号
+# 查看版本信息
 print(pyalgorithm.__version__)
 
 # 查看所有支持的方法

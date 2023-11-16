@@ -133,6 +133,8 @@ using VecString = std::vector<std::string>;
 
 namespace Algorithm {
 
+void Version(std::string& str, std::string& hash);
+
 bool ReadBinaryFile(const std::string& binary_file, std::vector<char>* binary_data);
 
 template <typename T>

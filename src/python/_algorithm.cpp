@@ -315,7 +315,11 @@ class PyOCRModule : public PyBaseModule<OCR> {
 using namespace py::literals;
 
 PYBIND11_MODULE(_algorithm, m) {
-  m.attr("__version__") = ALGORITHM_VERSION_STRING;
+  m.attr("__version__") = []() {
+    std::string str, hash;
+    Version(str, hash);
+    return py::make_tuple(str, hash);
+  }();
   m.attr("__methods__") = []() { return MethodRegistry()->Keys(); }();
 
   py::class_<PointF>(m, "Point")
